@@ -294,8 +294,9 @@ class ImportHandler(NotificationHandler):
         if offer.status != OfferStatus.IMPORT.value:
             return self._send_error(chat_id, "finalize_import_wrong_status", "wrong_status", status=offer.status)
 
-        # Mark all boxes as ORDERED and update order statuses
-        boxes = self.db.get_boxes_by_offer(offer.offer_id)
+        # Mark all boxes as ORDERED and update order statuses. A delivered box stays delivered: its orders are past
+        # that, so it could not be delivered again
+        boxes = [b for b in self.db.get_boxes_by_offer(offer.offer_id) if b.status != BoxStatus.DELIVERED.value]
         if boxes:
             box_ids = [b.box_id for b in boxes]
             self.box_status_manager.mark_boxes_as_ordered(box_ids)

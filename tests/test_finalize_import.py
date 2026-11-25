@@ -64,3 +64,18 @@ def test_offer_status_with_an_unknown_status_names_it(db):
     assert editing.handle_offer_status(ADMIN_ID, ["7", "bogus"]) == {"status": "invalid_status"}
 
     assert "bogus" in editing._send_message.call_args.args[1]
+
+
+def test_a_delivered_box_stays_delivered(handler, db):
+    """A delivered box set back to ordered cannot be delivered again: its orders are past that (offer 868)"""
+    assert db.create_box(Box(box_id="dlvr", offer_id=7, max_capacity=6, current_quantity=6, status="delivered"))
+    assert db.create_box(Box(box_id="open", offer_id=7, max_capacity=6, current_quantity=2))
+    assert db.create_box(Box(box_id="full", offer_id=7, max_capacity=6, current_quantity=6, status="full"))
+
+    handler.handle_finalize_import(ADMIN_ID, ["7"])
+
+    assert {box_id: db.get_box(box_id).status for box_id in ("dlvr", "open", "full")} == {
+        "dlvr": "delivered",
+        "open": "ordered",
+        "full": "ordered",
+    }
