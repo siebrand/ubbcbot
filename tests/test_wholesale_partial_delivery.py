@@ -269,3 +269,80 @@ class TestRestCancelled:
         assert statuses[filled.order_id] == OrderStatus.READY_FOR_LABELING.value
         assert statuses[cancelled.order_id] == OrderStatus.CANCELLED.value
         assert db.get_order(filled.order_id).total_price == Decimal("7.5")
+
+
+class TestABoxWhoseOrdersWereAllDelivered:
+    """Offer 868: the box was still ordered while all its orders were delivered (a delivery that stopped before the box
+    was written, or a change by hand). Nothing is on its way any more, so delivering the box only has to close it."""
+
+    @pytest.mark.parametrize("status", ["ready_for_labeling", "labeling_completed", "awaiting_payment", "completed"])
+    def test_the_box_becomes_delivered_and_its_orders_stay_as_they_are(self, db, status):
+        jan = customer(db, 101, "Jan")
+        delivered = order(db, jan, 6)
+        assert db.order_repo.update_order(delivered.order_id, {"status": status, "received_quantity": 6})
+
+        deliver(db, 0, False)
+
+        assert db.get_box(BOX_ID).status == "delivered"
+        kept = db.get_order(delivered.order_id)
+        assert (kept.status, kept.quantity, kept.received_quantity) == (status, 6, 6)
+
+    def test_a_cancelled_order_next_to_them_does_not_matter(self, db):
+        jan = customer(db, 101, "Jan")
+        delivered, cancelled = order(db, jan, 5), order(db, jan, 1)
+        db.order_repo.update_order(delivered.order_id, {"status": "ready_for_labeling", "received_quantity": 5})
+        db.order_repo.update_order(cancelled.order_id, {"status": "cancelled"})
+
+        deliver(db, 0, False)
+
+        assert db.get_box(BOX_ID).status == "delivered"
+        assert db.get_order(cancelled.order_id).status == "cancelled"
+
+    @pytest.mark.parametrize("other", ["pending", "received_partial_delayed"])
+    def test_not_while_another_order_still_waits_for_its_units(self, db, other):
+        jan = customer(db, 101, "Jan")
+        delivered, waiting = order(db, jan, 5), order(db, jan, 1)
+        db.order_repo.update_order(delivered.order_id, {"status": "ready_for_labeling", "received_quantity": 5})
+        db.order_repo.update_order(waiting.order_id, {"status": other})
+
+        assert not WholesalerDeliveryService(db, BoxStatusManager(db), ADMIN_ID).process_wholesaler_delivery(
+            BOX_ID, 0, False
+        )
+        assert db.get_box(BOX_ID).status == "ordered"
+
+    @pytest.mark.parametrize("with_cancelled", [False, True])
+    def test_a_box_without_delivered_orders_is_not_delivered(self, db, with_cancelled):
+        if with_cancelled:
+            cancelled = order(db, customer(db, 101, "Jan"), 6)
+            db.order_repo.update_order(cancelled.order_id, {"status": "cancelled"})
+
+        assert not WholesalerDeliveryService(db, BoxStatusManager(db), ADMIN_ID).process_wholesaler_delivery(
+            BOX_ID, 0, False
+        )
+        assert db.get_box(BOX_ID).status == "ordered"
+
+    def test_complete_delivery_of_the_offer_closes_it(self, db):
+        delivered = order(db, customer(db, 101, "Jan"), 6)
+        db.order_repo.update_order(delivered.order_id, {"status": "ready_for_labeling", "received_quantity": 6})
+        handler = WholesaleDeliveryHandler(db, ADMIN_ID, "prod", "token")
+        handler._send_message = Mock(return_value={"success": True})
+        handler.sync_offer_messages = Mock()
+
+        result = handler.complete_offer(7)
+
+        assert (result.boxes, result.units, result.failed_boxes) == (1, 0, 0)
+        assert db.get_box(BOX_ID).status == "delivered"
+
+
+def test_a_box_that_could_not_be_marked_delivered_is_a_failed_delivery_that_can_be_repeated(db):
+    delivered = order(db, customer(db, 101, "Jan"), 6)
+    update_box = db.update_box
+    db.update_box = Mock(return_value=False)
+
+    service = WholesalerDeliveryService(db, BoxStatusManager(db), ADMIN_ID)
+    assert not service.process_wholesaler_delivery(BOX_ID, 6, False)
+
+    assert db.get_order(delivered.order_id).status == "ready_for_labeling"
+    db.update_box = update_box
+    assert service.process_wholesaler_delivery(BOX_ID, 0, False)
+    assert db.get_box(BOX_ID).status == "delivered"

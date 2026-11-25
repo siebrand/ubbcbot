@@ -13,6 +13,14 @@ logger = logging.getLogger(__name__)
 # (customer_id, offer_id, kind, units)
 ShortageNotifier = Callable[[str, int, str, int], None]
 
+# An order with one of these was delivered: it expects nothing from the wholesaler any more
+DELIVERED_ORDER_STATUSES = {
+    OrderStatus.READY_FOR_LABELING.value,
+    OrderStatus.LABELING_COMPLETED.value,
+    OrderStatus.AWAITING_PAYMENT.value,
+    OrderStatus.COMPLETED.value,
+}
+
 
 class WholesalerDeliveryService:
     def __init__(
@@ -46,25 +54,28 @@ class WholesalerDeliveryService:
                 return False
 
             # Get all orders for this box
-            orders = [o for o in self._get_orders_by_box(box_id) if o.status == OrderStatus.ORDERED.value]
+            all_orders = self._get_orders_by_box(box_id)
+            orders = [o for o in all_orders if o.status == OrderStatus.ORDERED.value]
             if not orders:
-                return False
+                # The orders are written before the box: a delivery that stopped in between left only the box to close
+                return self._all_delivered(all_orders) and self._mark_delivered(box_id)
 
             # Calculate expected vs received
             total_expected = sum(order.quantity for order in orders)
 
             if units_received == total_expected:
                 # Full match - all units received
-                self._process_full_delivery(orders, box_id)
-            elif units_received < total_expected:
+                return self._process_full_delivery(orders, box_id)
+            if units_received < total_expected:
                 # Partial delivery
                 missing_units = total_expected - units_received
                 shortages: dict[tuple[str, int], int] = defaultdict(int)
                 if is_delayed:
-                    self._process_partial_delayed(orders, units_received, missing_units, box_id, shortages)
+                    written = self._process_partial_delayed(orders, units_received, missing_units, box_id, shortages)
                 else:
-                    self._process_partial_cancelled(orders, units_received, missing_units, box_id, shortages)
+                    written = self._process_partial_cancelled(orders, units_received, missing_units, box_id, shortages)
                 self._tell_customers(shortages, "delayed" if is_delayed else "cancelled")
+                return written
 
             return True
 
@@ -76,7 +87,20 @@ class WholesalerDeliveryService:
         """Get all orders for a specific box"""
         return self.db.get_orders_by_box(box_id)
 
-    def _process_full_delivery(self, orders: list[Order], box_id: str):
+    @staticmethod
+    def _all_delivered(orders: list[Order]) -> bool:
+        """Whether the box has orders and all of them (cancelled ones aside) were delivered: nothing is on its way"""
+        statuses = {o.status for o in orders} - {OrderStatus.CANCELLED.value}
+        return bool(statuses) and statuses <= DELIVERED_ORDER_STATUSES
+
+    def _mark_delivered(self, box_id: str) -> bool:
+        """The box is delivered; False when that could not be written (the delivery can then be repeated)"""
+        if self.box_status_manager.mark_box_as_delivered(box_id):
+            return True
+        logger.error(f"Box {box_id} could not be marked delivered after its orders were")
+        return False
+
+    def _process_full_delivery(self, orders: list[Order], box_id: str) -> bool:
         """Process full delivery - all units received"""
         for order in orders:
             self.db.update_order(
@@ -87,11 +111,11 @@ class WholesalerDeliveryService:
             )
 
         # Update box status to DELIVERED via service
-        self.box_status_manager.mark_box_as_delivered(box_id)
+        return self._mark_delivered(box_id)
 
     def _process_partial_delayed(
         self, orders: list[Order], units_received: int, missing_units: int, box_id: str, shortages: dict
-    ):
+    ) -> bool:
         """Process partial delivery where missing units are delayed.
 
         The received units go to labeling (and are charged); the delayed ones stay ``ordered``, and so does the box,
@@ -120,7 +144,8 @@ class WholesalerDeliveryService:
 
         # The box is delivered once nothing in it is still on its way
         if not any(o.status == OrderStatus.ORDERED.value for o in self._get_orders_by_box(box_id)):
-            self.box_status_manager.mark_box_as_delivered(box_id)
+            return self._mark_delivered(box_id)
+        return True
 
     def _split(self, order: Order, received: int, rest_status: str) -> bool:
         """The order keeps its ``received`` units, ready for labeling; the other units become an order of their own
@@ -144,7 +169,7 @@ class WholesalerDeliveryService:
 
     def _process_partial_cancelled(
         self, orders: list[Order], units_received: int, missing_units: int, box_id: str, shortages: dict
-    ):
+    ) -> bool:
         """Process partial delivery where missing units are cancelled"""
         remaining_to_allocate = units_received
 
@@ -170,7 +195,7 @@ class WholesalerDeliveryService:
                 remaining_to_allocate = 0
 
         # Update box status to DELIVERED via service
-        self.box_status_manager.mark_box_as_delivered(box_id)
+        return self._mark_delivered(box_id)
 
     def _tell_customers(self, shortages: dict[tuple[str, int], int], kind: str) -> None:
         """One message per customer and offer, with all their units that come later or not at all"""
