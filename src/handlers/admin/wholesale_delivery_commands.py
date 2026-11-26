@@ -74,3 +74,11 @@ class WholesaleDeliveryCommands(BaseHandler):
     def handle_confirm_complete_delivery(self, chat_id: int, offer_id: int, supplier_id: str) -> dict[str, Any]:
         """Handle confirm complete delivery"""
         return self.delivery_handler.handle_confirm_complete_delivery(chat_id, offer_id, supplier_id)
+
+    def handle_revert_delivery(self, chat_id: int, args: list[str]) -> dict[str, Any]:
+        """/revert_delivery <offer>: ask to set a delivery back to waiting for the wholesaler"""
+        return self.delivery_handler.handle_revert_delivery(chat_id, args)
+
+    def handle_confirm_revert_delivery(self, chat_id: int, offer_id: int) -> dict[str, Any]:
+        """Set the delivery of the offer back to waiting for the wholesaler"""
+        return self.delivery_handler.handle_confirm_revert_delivery(chat_id, offer_id)

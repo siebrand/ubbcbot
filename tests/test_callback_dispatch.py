@@ -178,6 +178,7 @@ WD = [
         C("wholesale_delivery", call.handle_confirm_complete_delivery(CHAT, 7, "abc")),
     ),
     ("wd_confirm_complete:7", Says("invalid_format")),
+    ("revert_delivery_confirm_7", C("wholesale_delivery", call.handle_confirm_revert_delivery(CHAT, 7))),
     ("wd_unknown:1", Says("unknown_callback")),
     ("wd_sup", Says("unknown_callback")),  # no value after the prefix
     ("wd_off:notanumber:abc", Says("unknown_callback")),

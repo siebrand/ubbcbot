@@ -221,6 +221,10 @@ has every admin command.
 - `/export_user_data <username|customer_id>` - Build the personal data export (zip with JSON, see "Personal Data Export") of a customer for an access request. Sent to the admin's private chat, not limited to once a month, and removed after an hour
 - `/clear_data_export <username|customer_id>` - Clear a customer's last data export time so they can use `/my_data` again before the 30 days are over (the customer's own data and past exports are untouched)
 - `/process_delivery` - Process wholesale deliveries and manage delivery status
+- `/revert_delivery <offer_id>` - Set a delivery that did not really arrive (wrong product) back to waiting for the
+  wholesaler: the delivered boxes and their ready-for-labeling or labeled orders become ordered again (nothing
+  received), the offer active or sold out. After a confirmation, in one write; refused once a payment was requested.
+  Customers are not messaged
 - `/process_labeling` - Complete labeling process for delivered orders
 - `/send_delivery_overviews` - Send delivery overviews to customers
 - `/process_payment` - Mark customers as paid: ✓ pays all their open orders, 💶 asks for the amount received and pays

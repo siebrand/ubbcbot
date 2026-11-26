@@ -18,6 +18,7 @@ from repositories.supplier_repository import SupplierRepository
 from repositories.system_repository import SystemRepository
 from services.box_refill import REFILLABLE_BOX_STATUSES
 from services.image_store import ImageStore
+from services.offer_cache import OfferCache
 from services.purchase_events import PurchaseEvents
 
 logger = logging.getLogger(__name__)
@@ -503,6 +504,15 @@ class DynamoDBService:
         """Cancel an order and take its units off its box in one write, only while the order is as it was read (see
         OrderRepository.cancel_with_box). False when it was already cancelled or changed in the meantime."""
         return self.order_repo.cancel_with_box(order)
+
+    def revert_delivery(
+        self, offer_id: int, offer_status: str, new_offer_status: str, box_ids: list[str], orders: list[Order]
+    ) -> bool:
+        """Set a delivery back to waiting for the wholesaler in one write (see OrderRepository.revert_delivery)"""
+        reverted = self.order_repo.revert_delivery(offer_id, offer_status, new_offer_status, box_ids, orders)
+        if reverted:
+            OfferCache.invalidate_cache()
+        return reverted
 
     def mark_order_paid(self, order_id: str, admin_id: int) -> bool:
         """Mark an order as paid (records a PAYMENT_RECEIVED analytics event)."""

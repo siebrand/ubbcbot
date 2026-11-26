@@ -192,6 +192,12 @@ class CallbackHandler:
             lambda match, ctx: self.handlers["import"].handle_finalize_import(ctx["chat_id"], [match.group(1)]),
         )
         self.router.register(
+            r"^revert_delivery_confirm_(\d+)$",
+            lambda match, ctx: self.handlers["wholesale_delivery"].handle_confirm_revert_delivery(
+                ctx["chat_id"], int(match.group(1))
+            ),
+        )
+        self.router.register(
             r"^upload_offer_image_(\d+)$",
             lambda match, ctx: self._handle_upload_offer_image(ctx["chat_id"], match.group(1)),
         )

@@ -7,7 +7,7 @@ from boto3.dynamodb.conditions import Key
 from boto3.dynamodb.types import TypeSerializer
 from botocore.exceptions import ClientError
 
-from models.entities import Box, Order, OrderStatus
+from models.entities import Box, BoxStatus, Order, OrderStatus
 from repositories.base_repository import BaseRepository
 
 logger = logging.getLogger(__name__)
@@ -447,6 +447,85 @@ class OrderRepository(BaseRepository):
             return False
         except Exception as e:
             logger.error(f"Splitting order {order.order_id} failed: {type(e).__name__}")
+            return False
+
+    def revert_delivery(
+        self, offer_id: int, offer_status: str, new_offer_status: str, box_ids: list[str], orders: list[Order]
+    ) -> bool:
+        """Set a delivery back to waiting for the wholesaler in one transaction: the delivered boxes ``box_ids``
+        become ordered again, each of ``orders`` becomes ordered with nothing received, and the offer gets
+        ``new_offer_status``.
+
+        Only while everything is as it was read: each box still delivered, each order still with its status and box,
+        the offer still with ``offer_status``. Otherwise nothing is written and False is returned. A transaction
+        holds at most 100 items: a larger delivery is refused as a whole.
+        """
+        from datetime import UTC, datetime
+
+        now = {"S": datetime.now(UTC).isoformat()}
+        names = {"#status": "status"}
+        items: list[dict[str, Any]] = [
+            {
+                "Update": {
+                    "TableName": f"{self.table_prefix}-boxes",
+                    "Key": {"box_id": {"S": box_id}},
+                    "UpdateExpression": "SET #status = :ordered",
+                    "ConditionExpression": "#status = :delivered",
+                    "ExpressionAttributeNames": names,
+                    "ExpressionAttributeValues": {
+                        ":ordered": {"S": BoxStatus.ORDERED.value},
+                        ":delivered": {"S": BoxStatus.DELIVERED.value},
+                    },
+                }
+            }
+            for box_id in box_ids
+        ]
+        items += [
+            {
+                "Update": {
+                    "TableName": self.table_name,
+                    "Key": {"order_id": {"S": order.order_id}},
+                    "UpdateExpression": "SET #status = :ordered, received_quantity = :none, update_date = :now",
+                    "ConditionExpression": "#status = :status AND box_id = :box",
+                    "ExpressionAttributeNames": names,
+                    "ExpressionAttributeValues": {
+                        ":ordered": {"S": OrderStatus.ORDERED.value},
+                        ":none": {"N": "0"},
+                        ":now": now,
+                        ":status": {"S": order.status},
+                        ":box": {"S": order.box_id},
+                    },
+                }
+            }
+            for order in orders
+        ]
+        items.append(
+            {
+                "Update": {
+                    "TableName": f"{self.table_prefix}-offers",
+                    "Key": {"offer_id": {"N": str(offer_id)}},
+                    "UpdateExpression": "SET #status = :new",
+                    "ConditionExpression": "#status = :old",
+                    "ExpressionAttributeNames": names,
+                    "ExpressionAttributeValues": {":new": {"S": new_offer_status}, ":old": {"S": offer_status}},
+                }
+            }
+        )
+        if len(items) > 100:
+            logger.warning(f"Reverting the delivery of offer {offer_id} needs {len(items)} writes: refused")
+            return False
+        try:
+            boto3.client("dynamodb").transact_write_items(TransactItems=items)
+            return True
+        except ClientError as e:
+            code = e.response["Error"]["Code"]
+            if code in ("TransactionCanceledException", "ConditionalCheckFailedException"):
+                logger.warning(f"Reverting the delivery of offer {offer_id} rejected: it changed since it was read")
+            else:
+                logger.error(f"Reverting the delivery of offer {offer_id} failed: {code}")
+            return False
+        except Exception as e:
+            logger.error(f"Reverting the delivery of offer {offer_id} failed: {type(e).__name__}")
             return False
 
     def create_order(self, order: Order) -> Order | None:

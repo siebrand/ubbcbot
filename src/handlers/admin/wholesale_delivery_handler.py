@@ -2,12 +2,16 @@ import logging
 from typing import Any
 
 from handlers.admin.base_box_workflow_handler import BaseBoxWorkflowHandler, OfferCompletion
-from models.entities import Box, BoxStatus, DeliveryAction, OrderStatus
+from models.entities import Box, BoxStatus, DeliveryAction, OfferStatus, Order, OrderStatus
 from services.box_status_manager import BoxStatusManager
 from services.wholesaler_delivery import WholesalerDeliveryService
 from utils.edit_context import EditContextManager
 
 logger = logging.getLogger()
+
+# A delivered order that /revert_delivery sets back to ordered; from awaiting payment on it is not reverted
+REVERTIBLE_ORDER_STATUSES = {OrderStatus.READY_FOR_LABELING.value, OrderStatus.LABELING_COMPLETED.value}
+PAYMENT_ORDER_STATUSES = {OrderStatus.AWAITING_PAYMENT.value, OrderStatus.COMPLETED.value}
 
 
 class WholesaleDeliveryHandler(BaseBoxWorkflowHandler):
@@ -369,6 +373,97 @@ class WholesaleDeliveryHandler(BaseBoxWorkflowHandler):
             else:
                 result.failed_boxes += 1
         return result
+
+    def _delivery_to_revert(self, offer_id: int) -> tuple[list[Box], list[Order], bool]:
+        """The delivered boxes of the offer, the orders in them that go back to ordered (ready for labeling or
+        labeled), and whether a payment was already asked for an order in them (then nothing is reverted)"""
+        boxes = [box for box in self.db.get_boxes_by_offer(offer_id) if box.status == BoxStatus.DELIVERED.value]
+        box_ids = {box.box_id for box in boxes}
+        in_boxes = [order for order in self.db.get_orders_by_offer(offer_id) if order.box_id in box_ids]
+        orders = [order for order in in_boxes if order.status in REVERTIBLE_ORDER_STATUSES]
+        paid = any(order.status in PAYMENT_ORDER_STATUSES for order in in_boxes)
+        return boxes, orders, paid
+
+    def _check_revert(self, chat_id: int, args: list[str]):
+        """The offer and what goes back, or the result of a refusal (already told to the admin)"""
+        error = self._validate_args(args, 1, "usage_revert_delivery", chat_id)
+        if error:
+            return None, None, error
+        offer, error = self._validate_and_get_offer(args, chat_id)
+        if error:
+            return None, None, error
+        boxes, orders, paid = self._delivery_to_revert(offer.offer_id)
+        if not boxes:
+            return (
+                None,
+                None,
+                self._send_error(chat_id, "revert_delivery_nothing", "nothing_delivered", offer_id=offer.offer_id),
+            )
+        if paid:
+            return (
+                None,
+                None,
+                self._send_error(chat_id, "revert_delivery_refused_paid", "payment_requested", offer_id=offer.offer_id),
+            )
+        return offer, (boxes, orders), None
+
+    def handle_revert_delivery(self, chat_id: int, args: list[str]) -> dict[str, Any]:
+        """/revert_delivery <offer>: ask to set a delivery that did not really happen (the wrong product came) back
+        to waiting for the wholesaler"""
+        offer, delivery, error = self._check_revert(chat_id, args)
+        if error:
+            return error
+        boxes, orders = delivery
+        text = self._t(
+            "revert_delivery_confirm",
+            chat_id,
+            offer_id=offer.offer_id,
+            name=self._escape_html(offer.name),
+            boxes=len(boxes),
+            orders=len(orders),
+            units=sum(order.quantity for order in orders),
+        )
+        keyboard = {
+            "inline_keyboard": [
+                [
+                    {
+                        "text": self._t("revert_delivery_btn", chat_id),
+                        "callback_data": f"revert_delivery_confirm_{offer.offer_id}",
+                    }
+                ],
+                [{"text": self._t("back_to_admin_menu", chat_id), "callback_data": "admin:main"}],
+            ]
+        }
+        self._send_message(chat_id, text, reply_markup=keyboard)
+        return {"status": "confirmation_required"}
+
+    def handle_confirm_revert_delivery(self, chat_id: int, offer_id: int) -> dict[str, Any]:
+        """Set the delivered boxes of the offer back to ordered, their delivered orders back to ordered with nothing
+        received, and the offer to active (room in a box) or sold out, in one write. Customers are not told: the
+        delivery is processed again when the right product comes."""
+        offer, delivery, error = self._check_revert(chat_id, [str(offer_id)])
+        if error:
+            return error
+        boxes, orders = delivery
+        # As the offer status after a change without delivered boxes (BoxStatusManager)
+        all_boxes = self.db.get_boxes_by_offer(offer.offer_id)
+        has_room = any(box.current_quantity < box.max_capacity for box in all_boxes)
+        new_status = OfferStatus.ACTIVE.value if has_room else OfferStatus.SOLD_OUT.value
+
+        box_ids = [box.box_id for box in boxes]
+        if not self.db.revert_delivery(offer.offer_id, offer.status, new_status, box_ids, orders):
+            return self._send_error(chat_id, "revert_delivery_failed", "error")
+
+        logger.info(f"Delivery of offer {offer.offer_id} reverted: {len(boxes)} boxes, {len(orders)} orders")
+        self.sync_offer_messages(offer.offer_id)
+        return self._send_success(
+            chat_id,
+            "revert_delivery_done",
+            offer_id=offer.offer_id,
+            boxes=len(boxes),
+            orders=len(orders),
+            status=self._t(f"status_{new_status}", chat_id),
+        )
 
     def _continue_workflow_after_complete_delivery(
         self, chat_id: int, offer_id: int, supplier_id_short: str
