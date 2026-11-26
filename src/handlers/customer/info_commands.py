@@ -4,7 +4,8 @@ from typing import Any
 
 from handlers.order_list import OrderListMixin
 from models.entities import OfferStatus, OrderStatus
-from services import offer_listing
+from services import offer_listing, offer_overview
+from utils.message_split import split_messages
 from utils.pagination import PaginationUtils
 from utils.s3_url import is_s3_url
 
@@ -137,13 +138,12 @@ class InfoCommands(OrderListMixin):
         return self.show_fomo(chat_id, user_id, customer)
 
     def show_fomo(self, chat_id: int, caller_user_id: int, customer) -> dict[str, Any]:
-        """Show active offers the customer hasn't ordered yet"""
+        """The active offers the customer hasn't ordered yet, in the groups and with the headings of /offer_overview
+        (services/offer_overview.py), in the caller's language; split over messages between lines when it is long"""
         active_offers = [o for o in self.db.list_offers() if o.status == OfferStatus.ACTIVE.value]
         orders = self.db.get_orders_by_customer(customer.customer_id)
         ordered_offer_ids = {o.offer_id for o in orders if o.status != OrderStatus.CANCELLED.value}
-        unordered = sorted(
-            [o for o in active_offers if o.offer_id not in ordered_offer_ids], key=lambda o: o.name.lower()
-        )
+        unordered = [o for o in active_offers if o.offer_id not in ordered_offer_ids]
 
         is_self = customer.telegram_user_id == caller_user_id
         customer_name = f"{customer.first_name} {customer.last_name or ''}".strip()
@@ -155,11 +155,14 @@ class InfoCommands(OrderListMixin):
 
         # This message is sent as HTML, so the name is escaped (the "nothing to order" one above is plain text)
         header_key = "fomo_header" if is_self else "fomo_header_for_user"
-        message = self._t(header_key, caller_user_id, name=self._html_customer_name(customer)) + "\n\n"
-        for offer in unordered:
-            message += self._format_offer_line(offer, "🍺", caller_user_id)
+        blocks = [self._t(header_key, caller_user_id, name=self._html_customer_name(customer))]
+        for key, group in offer_overview.grouped(unordered):
+            heading = self._t(f"offer_overview_group_{key}", caller_user_id)
+            lines = "".join(self._format_offer_line(offer, "🍺", caller_user_id) for offer in group)
+            blocks.append(f"<b>{heading}</b>\n\n{lines.rstrip()}")
 
-        self._send_message(chat_id, message, parse_mode="HTML")
+        for message in split_messages(blocks):
+            self._send_message(chat_id, message, parse_mode="HTML")
         return {"status": "success"}
 
     def handle_subscribe(self, chat_id: int, user_id: int) -> dict[str, Any]:

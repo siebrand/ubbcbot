@@ -5,7 +5,7 @@ separated by "/", is a style of STYLE_GROUPS (not case-sensitive). "(BA)X" is ba
 style X, as in "((BA)OATMEALSTOUT)"; "BA" on its own marks barrel aged and is no style. Other parts in parentheses
 ("(Blend No. 3)", "(2025)") are not a style. The first style decides the group; an offer without a style is in the
 last group, "other". Only the groups and the numbers live here; handlers/admin/offer/overview.py formats and sends
-the list.
+the list. /fomo (handlers/customer/info_commands.py) uses the same groups and headings.
 """
 
 from collections.abc import Iterable

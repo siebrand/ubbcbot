@@ -14,7 +14,7 @@ import pytest
 
 from handlers.admin.offer_commands import OfferCommands
 from handlers.customer.info_commands import InfoCommands
-from models.entities import Box, Customer, Offer, Order
+from models.entities import Box, Customer, Offer, OfferStatus, Order
 
 ADMIN_ID = 15005473
 CUSTOMER_ID = 4242
@@ -607,8 +607,65 @@ class TestStartAndHelp:
         assert "reports" not in text
 
 
+class TestFomoInTheGroupsOfTheOverview:
+    """/fomo lists the offers in the groups of /offer_overview, with the same headings (in the caller's language)"""
+
+    OFFERS = [
+        Offer(offer_id=12, name="Stout (IMPSTOUT)", price_per_unit=Decimal("9"), status=OfferStatus.ACTIVE.value),
+        Offer(offer_id=11, name="Cider zonder stijl", price_per_unit=Decimal("4"), status=OfferStatus.ACTIVE.value),
+        Offer(offer_id=14, name="Hazy (NEIPA)", price_per_unit=Decimal("6"), status=OfferStatus.ACTIVE.value),
+        Offer(offer_id=13, name="West Coast (IPA)", price_per_unit=Decimal("5"), status=OfferStatus.ACTIVE.value),
+        Offer(offer_id=15, name="Ordered (SOUR)", price_per_unit=Decimal("5"), status=OfferStatus.ACTIVE.value),
+    ]
+
+    @pytest.fixture
+    def fomo(self, env):
+        env.db.list_offers.side_effect = lambda: list(self.OFFERS)
+        env.db.get_customer_by_telegram_id.return_value = Customer(
+            customer_id="c1", telegram_user_id=CUSTOMER_ID, first_name="Jan"
+        )
+        env.db.get_orders_by_customer.return_value = [Order(offer_id=15, status="pending")]
+        return env
+
+    def test_the_groups_in_the_order_of_the_overview_lowest_number_first(self, fomo):
+        fomo.handler.handle_fomo(CHAT, CUSTOMER_ID)
+
+        text = sent(fomo)
+        assert offer_ids(text) == [13, 14, 12, 11]
+        headings = re.findall(r"<b>([A-Z /]+)</b>\n\n", text)
+        assert headings == ["IPA EN ZO", "DONKER", "OVERIG"]  # no SMOOTHIE/SOUR: its one offer is ordered
+        assert fomo.handler._send_message.call_args.kwargs["parse_mode"] == "HTML"
+
+    def test_the_headings_in_the_callers_language(self, fomo):
+        fomo.db.get_customer_by_telegram_id.return_value = Customer(
+            customer_id="c1", telegram_user_id=CUSTOMER_ID, first_name="Jan", language="en"
+        )
+
+        fomo.handler.handle_fomo(CHAT, CUSTOMER_ID)
+
+        assert "<b>IPA AND SUCH</b>" in sent(fomo) and "<b>DARK</b>" in sent(fomo)
+
+    def test_a_long_list_is_split_between_lines(self, fomo):
+        fomo.db.list_offers.side_effect = lambda: [
+            Offer(
+                offer_id=number,
+                name=f"A rather long beer name number {number} with extras (IPA) 2x44cl",
+                price_per_unit=Decimal("12.50"),
+                status=OfferStatus.ACTIVE.value,
+            )
+            for number in range(100, 200)
+        ]
+
+        fomo.handler.handle_fomo(CHAT, CUSTOMER_ID)
+
+        messages = [c.args[1] for c in fomo.handler._send_message.call_args_list]
+        assert len(messages) > 1
+        assert all(len(m) <= 4000 for m in messages)
+        assert len(offer_ids("\n".join(messages))) == 100
+
+
 class TestFomoAndSubscriptions:
-    def test_fomo_lists_active_offers_not_ordered_yet_by_name(self, env):
+    def test_fomo_lists_active_offers_not_ordered_yet(self, env):
         customer = Customer(customer_id="c1", telegram_user_id=CUSTOMER_ID, first_name="Jan")
         env.db.get_customer_by_telegram_id.return_value = customer
         env.db.get_orders_by_customer.return_value = [
