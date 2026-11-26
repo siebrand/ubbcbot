@@ -734,13 +734,19 @@ class CallbackHandler:
         checklist(
             rf"^{prefix}_all:([^:]+)$",
             lambda m, ctx: self.handlers[key].handle_checklist_select(
-                ctx["chat_id"], ctx["message_id"], m.group(1), True
+                ctx["chat_id"], ctx["message_id"], m.group(1), True, ctx.get("reply_markup")
             ),
         )
         checklist(
             rf"^{prefix}_none:([^:]+)$",
             lambda m, ctx: self.handlers[key].handle_checklist_select(
-                ctx["chat_id"], ctx["message_id"], m.group(1), False
+                ctx["chat_id"], ctx["message_id"], m.group(1), False, ctx.get("reply_markup")
+            ),
+        )
+        checklist(
+            rf"^{prefix}_pg:(\d+):([^:]+)$",
+            lambda m, ctx: self.handlers[key].handle_checklist_page(
+                ctx["chat_id"], ctx["message_id"], int(m.group(1)), m.group(2)
             ),
         )
         checklist(

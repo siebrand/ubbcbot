@@ -19,6 +19,10 @@ class OfferCompletion:
 
 CHECKED, UNCHECKED = "✅", "⏹️"
 
+# Offers per checklist page. A supplier can have many open offers; all of them in one keyboard goes over what
+# Telegram accepts in one message, and then the supplier could not be processed at all.
+CHECKLIST_PAGE_SIZE = 25
+
 
 class BaseBoxWorkflowHandler(BaseHandler):
     """Base class for box-based workflow handlers (wholesale delivery, labeling completion)
@@ -26,6 +30,9 @@ class BaseBoxWorkflowHandler(BaseHandler):
     After the supplier the offers are a checklist: tick offers (all unticked at first), then complete them all with
     one confirmation; › opens an offer box by box, as before. The ticks are kept in the message's own keyboard
     (Telegram sends it with every tap), so nothing is stored, and the message is edited in place.
+
+    The checklist has pages of at most CHECKLIST_PAGE_SIZE offers. Only the offers of the page are in the keyboard,
+    so the ticks are those of the page: another page starts unticked. "All" ticks the offers of the page.
     """
 
     # The workflow: its button prefix, translation keys, and what is open and how it is completed (subclasses)
@@ -61,23 +68,41 @@ class BaseBoxWorkflowHandler(BaseHandler):
             return {"success": True, "message_id": message_id}
         return self._send_message(chat_id, text, reply_markup=keyboard)
 
-    def _selected(self, markup: dict | None) -> set[int]:
-        """The offers ticked in a checklist (or confirmation) keyboard"""
+    def _offer_buttons(self, markup: dict | None) -> list[tuple[int, bool]]:
+        """The offers in a checklist (or confirmation) keyboard, and whether each is ticked"""
         prefix = f"{self.callback_prefix}_tg:"
-        selected = set()
+        found = []
         for row in (markup or {}).get("inline_keyboard", []):
             for button in row:
                 data = button.get("callback_data", "")
-                if data.startswith(prefix) and button.get("text", "").startswith(CHECKED):
+                if data.startswith(prefix):
                     offer_id = data[len(prefix) :].split(":", 1)[0]
                     if offer_id.isdigit():
-                        selected.add(int(offer_id))
-        return selected
+                        found.append((int(offer_id), button.get("text", "").startswith(CHECKED)))
+        return found
+
+    def _selected(self, markup: dict | None) -> set[int]:
+        """The offers ticked in a checklist (or confirmation) keyboard"""
+        return {offer_id for offer_id, ticked in self._offer_buttons(markup) if ticked}
+
+    def _listed(self, markup: dict | None) -> set[int]:
+        """The offers in a checklist (or confirmation) keyboard, ticked or not: they tell which page it was"""
+        return {offer_id for offer_id, _ in self._offer_buttons(markup)}
 
     def show_offer_checklist(
-        self, chat_id: int, supplier_id_short: str, selected: set[int], message_id: int | None = None
+        self,
+        chat_id: int,
+        supplier_id_short: str,
+        selected: set[int],
+        message_id: int | None = None,
+        page: int | None = None,
+        near: set[int] | frozenset[int] = frozenset(),
     ) -> dict[str, Any]:
-        """The supplier's offers with work left, each to tick (or to open with ›), and the bulk button"""
+        """One page of the supplier's offers with work left, each to tick (or to open with ›), and the bulk button.
+
+        Without a page number, the page is the one with the first of the offers in `near` (the offers the tapped
+        message listed), so a tick or "All" stays on its page even when offers before it were completed meanwhile.
+        """
         callback_prefix = self.callback_prefix
         supplier = self._supplier(supplier_id_short)
         if not supplier:
@@ -88,6 +113,12 @@ class BaseBoxWorkflowHandler(BaseHandler):
         offers = sorted(self._workflow_offers(supplier.name), key=lambda o: o.name.lower())
         if not offers:
             return self._send_message(chat_id, self._t(self.no_offers_key, chat_id, supplier_name=supplier.name))
+
+        total_pages = -(-len(offers) // CHECKLIST_PAGE_SIZE)
+        if page is None:
+            page = next((index // CHECKLIST_PAGE_SIZE for index, o in enumerate(offers) if o.offer_id in near), 0)
+        page = min(max(page, 0), total_pages - 1)
+        offers = offers[page * CHECKLIST_PAGE_SIZE : (page + 1) * CHECKLIST_PAGE_SIZE]
 
         selected = selected & {offer.offer_id for offer in offers}
         keyboard = []
@@ -113,6 +144,23 @@ class BaseBoxWorkflowHandler(BaseHandler):
                 },
             ]
         )
+        if total_pages > 1:
+            pager = []
+            if page > 0:
+                pager.append(
+                    {
+                        "text": self._t("previous", chat_id),
+                        "callback_data": f"{callback_prefix}_pg:{page - 1}:{supplier_id_short}",
+                    }
+                )
+            if page < total_pages - 1:
+                pager.append(
+                    {
+                        "text": self._t("next", chat_id),
+                        "callback_data": f"{callback_prefix}_pg:{page + 1}:{supplier_id_short}",
+                    }
+                )
+            keyboard.append(pager)
         keyboard.append(
             [
                 {
@@ -125,27 +173,36 @@ class BaseBoxWorkflowHandler(BaseHandler):
             [{"text": self._t("back_to_suppliers", chat_id), "callback_data": f"{callback_prefix}_back:suppliers"}]
         )
         text = self._t(self.checklist_title_key, chat_id, supplier_name=supplier.name, count=len(selected))
+        if total_pages > 1:
+            text += "\n\n" + self._t("checklist_page", chat_id, page=page + 1, total_pages=total_pages)
         return self._show(chat_id, message_id, text, {"inline_keyboard": keyboard})
 
     def handle_checklist_toggle(
         self, chat_id: int, message_id: int, markup: dict | None, offer_id: int, supplier_id_short: str
     ) -> dict[str, Any]:
         """Tick or untick one offer (from the checklist or from the confirmation)"""
-        return self.show_offer_checklist(chat_id, supplier_id_short, self._selected(markup) ^ {offer_id}, message_id)
+        selected = self._selected(markup) ^ {offer_id}
+        return self.show_offer_checklist(chat_id, supplier_id_short, selected, message_id, near={offer_id})
 
     def handle_checklist_select(
-        self, chat_id: int, message_id: int, supplier_id_short: str, everything: bool
+        self, chat_id: int, message_id: int, supplier_id_short: str, everything: bool, markup: dict | None = None
     ) -> dict[str, Any]:
-        """Tick every offer, or none"""
+        """Tick every offer of the page, or none"""
         supplier = self._supplier(supplier_id_short)
         offers = self._workflow_offers(supplier.name) if supplier and everything else []
-        return self.show_offer_checklist(chat_id, supplier_id_short, {o.offer_id for o in offers}, message_id)
+        selected = {o.offer_id for o in offers}  # the checklist keeps those of the page
+        return self.show_offer_checklist(chat_id, supplier_id_short, selected, message_id, near=self._listed(markup))
+
+    def handle_checklist_page(self, chat_id: int, message_id: int, page: int, supplier_id_short: str) -> dict[str, Any]:
+        """Another page of the checklist, nothing ticked"""
+        return self.show_offer_checklist(chat_id, supplier_id_short, set(), message_id, page=page)
 
     def handle_checklist_back(
         self, chat_id: int, message_id: int, markup: dict | None, supplier_id_short: str
     ) -> dict[str, Any]:
-        """From the confirmation back to the checklist, with the same offers ticked"""
-        return self.show_offer_checklist(chat_id, supplier_id_short, self._selected(markup), message_id)
+        """From the confirmation back to the checklist, on the same page with the same offers ticked"""
+        selected = self._selected(markup)
+        return self.show_offer_checklist(chat_id, supplier_id_short, selected, message_id, near=selected)
 
     def handle_checklist_bulk(
         self, chat_id: int, message_id: int, markup: dict | None, supplier_id_short: str

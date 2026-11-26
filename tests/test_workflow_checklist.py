@@ -146,6 +146,97 @@ class TestTheChecklist:
         assert any(data.startswith("wd_box:") for data in screen.data())
 
 
+class TestPages:
+    """A supplier with more offers than fit in one message gets pages of 25; the ticks are those of the page"""
+
+    @pytest.fixture
+    def thirty(self, db, jan):
+        # Names sort the offers: Beer 00 .. Beer 24 on page 1, Beer 25 .. Beer 29 on page 2
+        for number in range(30):
+            offer(db, jan, 100 + number, f"Beer {number:02}", "ordered", "ordered", (1,))
+
+    @staticmethod
+    def offers_on(handler, screen):
+        return sorted(handler._listed(screen.markup))
+
+    def test_the_first_page_has_25_offers_and_a_next_button(self, delivery, thirty):
+        handler, screen = delivery
+
+        handler.handle_supplier_selection(ADMIN_ID, SUP)
+
+        assert self.offers_on(handler, screen) == list(range(100, 125))
+        assert ("Volgende ▶️", f"wd_pg:1:{SUP}") in screen.buttons()
+        assert not any(data.startswith("wd_pg:0") for data in screen.data())
+        assert "Pagina 1/2" in screen.last[1]
+        assert len(screen.buttons()) <= 100  # Telegram's limit for one keyboard
+
+    def test_the_last_page_has_the_rest_and_a_previous_button(self, delivery, thirty):
+        handler, screen = delivery
+
+        handler.handle_checklist_page(ADMIN_ID, MESSAGE, 1, SUP)
+
+        assert screen.last[0] == "edit"
+        assert self.offers_on(handler, screen) == list(range(125, 130))
+        assert ("◀️ Vorige", f"wd_pg:0:{SUP}") in screen.buttons()
+        assert not any(data.startswith("wd_pg:2") for data in screen.data())
+        assert "Pagina 2/2" in screen.last[1]
+
+    def test_a_page_beyond_the_last_shows_the_last(self, delivery, thirty):
+        handler, screen = delivery
+
+        handler.handle_checklist_page(ADMIN_ID, MESSAGE, 5, SUP)
+
+        assert self.offers_on(handler, screen) == list(range(125, 130))
+
+    def test_ticking_and_all_stay_on_the_page(self, delivery, thirty):
+        handler, screen = delivery
+        handler.handle_checklist_page(ADMIN_ID, MESSAGE, 1, SUP)
+
+        handler.handle_checklist_toggle(ADMIN_ID, MESSAGE, screen.markup, 127, SUP)
+        assert handler._selected(screen.markup) == {127}
+        assert "Pagina 2/2" in screen.last[1]
+
+        handler.handle_checklist_select(ADMIN_ID, MESSAGE, SUP, True, screen.markup)
+        assert handler._selected(screen.markup) == set(range(125, 130))
+        assert "Pagina 2/2" in screen.last[1]
+
+        handler.handle_checklist_select(ADMIN_ID, MESSAGE, SUP, False, screen.markup)
+        assert handler._selected(screen.markup) == set()
+        assert "Pagina 2/2" in screen.last[1]
+
+    def test_another_page_starts_unticked(self, delivery, thirty):
+        handler, screen = delivery
+        handler.handle_checklist_select(ADMIN_ID, MESSAGE, SUP, True)
+        assert len(handler._selected(screen.markup)) == 25
+
+        handler.handle_checklist_page(ADMIN_ID, MESSAGE, 1, SUP)
+
+        assert handler._selected(screen.markup) == set()
+
+    def test_back_from_the_confirmation_returns_to_the_page(self, delivery, thirty):
+        handler, screen = delivery
+        handler.handle_checklist_page(ADMIN_ID, MESSAGE, 1, SUP)
+        handler.handle_checklist_toggle(ADMIN_ID, MESSAGE, screen.markup, 128, SUP)
+        handler.handle_checklist_bulk(ADMIN_ID, MESSAGE, screen.markup, SUP)
+
+        handler.handle_checklist_back(ADMIN_ID, MESSAGE, screen.markup, SUP)
+
+        assert "Pagina 2/2" in screen.last[1]
+        assert handler._selected(screen.markup) == {128}
+
+    def test_completing_a_page_moves_the_next_offers_up(self, delivery, thirty):
+        handler, screen = delivery
+        handler.handle_checklist_select(ADMIN_ID, MESSAGE, SUP, True)
+        handler.handle_checklist_bulk(ADMIN_ID, MESSAGE, screen.markup, SUP)
+        handler.handle_checklist_confirm(ADMIN_ID, MESSAGE, screen.markup, SUP)
+
+        handler.handle_back_navigation(ADMIN_ID, "offers", SUP)
+
+        assert self.offers_on(handler, screen) == list(range(125, 130))
+        assert "Pagina" not in screen.last[1]  # one page left: no pages
+        assert not any(data.startswith("wd_pg:") for data in screen.data())
+
+
 class TestTheConfirmation:
     def test_nothing_ticked_says_so(self, delivery, two_ordered):
         handler, screen = delivery
@@ -338,7 +429,9 @@ class TestTheButtonsKeepTheirMessage:
     buttons do lose it)"""
 
     @pytest.mark.parametrize("prefix, key", [("wd", "wholesale_delivery"), ("lc", "labeling")])
-    @pytest.mark.parametrize("verb", ["tg:7:sup12345", "all:sup12345", "none:sup12345", "bulk:sup12345"])
+    @pytest.mark.parametrize(
+        "verb", ["tg:7:sup12345", "all:sup12345", "none:sup12345", "pg:1:sup12345", "bulk:sup12345"]
+    )
     def test_tap(self, prefix, key, verb):
         workflow = Mock()
         callbacks = CallbackHandler(Mock(), ADMIN_ID, "test", "token", {key: workflow}, Mock())
@@ -353,5 +446,5 @@ class TestTheButtonsKeepTheirMessage:
 
         callbacks._edit_message_remove_keyboard.assert_not_called()
         assert workflow.method_calls  # the workflow got the tap
-        if verb.startswith(("tg", "bulk")):
+        if verb.startswith(("tg", "all", "none", "bulk")):
             assert markup in workflow.method_calls[0].args  # with the keyboard of the message

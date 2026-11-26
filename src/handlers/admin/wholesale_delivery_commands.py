@@ -29,8 +29,11 @@ class WholesaleDeliveryCommands(BaseHandler):
     def handle_checklist_toggle(self, chat_id: int, message_id: int, markup, offer_id: int, supplier_id: str):
         return self.delivery_handler.handle_checklist_toggle(chat_id, message_id, markup, offer_id, supplier_id)
 
-    def handle_checklist_select(self, chat_id: int, message_id: int, supplier_id: str, everything: bool):
-        return self.delivery_handler.handle_checklist_select(chat_id, message_id, supplier_id, everything)
+    def handle_checklist_select(self, chat_id: int, message_id: int, supplier_id: str, everything: bool, markup=None):
+        return self.delivery_handler.handle_checklist_select(chat_id, message_id, supplier_id, everything, markup)
+
+    def handle_checklist_page(self, chat_id: int, message_id: int, page: int, supplier_id: str):
+        return self.delivery_handler.handle_checklist_page(chat_id, message_id, page, supplier_id)
 
     def handle_checklist_bulk(self, chat_id: int, message_id: int, markup, supplier_id: str):
         return self.delivery_handler.handle_checklist_bulk(chat_id, message_id, markup, supplier_id)
