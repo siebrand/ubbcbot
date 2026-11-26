@@ -33,6 +33,7 @@ class BaseBoxWorkflowHandler(BaseHandler):
     checklist_title_key = ""
     checklist_confirm_key = ""
     no_offers_key = "no_ordered_offers_for_supplier"
+    no_work_key = "no_ordered_offers"  # nothing left in the workflow at all
 
     def __init__(self, db, admin_user_id: int, environment: str, telegram_token: str):
         super().__init__(db, admin_user_id, environment, telegram_token)
@@ -80,7 +81,10 @@ class BaseBoxWorkflowHandler(BaseHandler):
         callback_prefix = self.callback_prefix
         supplier = self._supplier(supplier_id_short)
         if not supplier:
-            return self._send_message(chat_id, self._t("supplier_not_found", chat_id))
+            # An old button: the supplier has nothing left in this workflow
+            return self._send_message(
+                chat_id, self._t(self.no_work_key, chat_id), reply_markup=self._build_admin_menu_keyboard()
+            )
         offers = sorted(self._workflow_offers(supplier.name), key=lambda o: o.name.lower())
         if not offers:
             return self._send_message(chat_id, self._t(self.no_offers_key, chat_id, supplier_name=supplier.name))
@@ -218,18 +222,23 @@ class BaseBoxWorkflowHandler(BaseHandler):
             text += "\n" + self._t("checklist_skipped", chat_id, names=names)
         if failed:
             text += "\n" + self._t("checklist_failed", chat_id, names=", ".join(failed))
-        keyboard = {
-            "inline_keyboard": [
+        # Back to the supplier's offers while it has work left; else to the suppliers that do, if any
+        rows = []
+        if self._supplier(supplier_id_short):
+            rows.append(
                 [
                     {
                         "text": self._t("back_to_offers", chat_id),
                         "callback_data": f"{callback_prefix}_back:offers:{supplier_id_short}",
                     }
-                ],
-                [{"text": self._t("back_to_admin_menu", chat_id), "callback_data": "admin:main"}],
-            ]
-        }
-        self._show(chat_id, message_id, text, keyboard)
+                ]
+            )
+        elif self._workflow_suppliers():
+            rows.append(
+                [{"text": self._t("back_to_suppliers", chat_id), "callback_data": f"{callback_prefix}_back:suppliers"}]
+            )
+        rows.append([{"text": self._t("back_to_admin_menu", chat_id), "callback_data": "admin:main"}])
+        self._show(chat_id, message_id, text, {"inline_keyboard": rows})
         return {"status": "completed", "offers": len(done), "skipped": len(skipped), "failed": len(failed)}
 
     def _offer_name(self, offer_id: int) -> str:

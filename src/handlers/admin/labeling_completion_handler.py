@@ -12,6 +12,7 @@ class LabelingCompletionHandler(BaseBoxWorkflowHandler):
     checklist_title_key = "checklist_labeling_title"
     checklist_confirm_key = "checklist_labeling_confirm"
     no_offers_key = "no_ready_for_labeling_offers_for_supplier"
+    no_work_key = "no_ready_for_labeling_offers"
 
     def __init__(self, db, admin_user_id: int, environment: str, telegram_token: str):
         super().__init__(db, admin_user_id, environment, telegram_token)

@@ -264,6 +264,75 @@ class TestCompletingTheTickedOffers:
         assert {db.get_offer(7).status, db.get_offer(8).status} == {"completed"}
 
 
+class TestWhenASupplierHasNothingLeft:
+    """Once every ticked offer of the supplier is done, the supplier is no longer in the workflow: no button leads to
+    its offers, and an old one goes back to the suppliers that still have work"""
+
+    @pytest.fixture
+    def labeling(self, db, jan):
+        offer(db, jan, 7, "Tripel", "delivered", "ready_for_labeling")
+        handler = LabelingCompletionHandler(db, ADMIN_ID, "prod", "token")
+        return handler, Screen(handler)
+
+    def test_no_button_to_the_offers_of_a_supplier_without_work(self, labeling):
+        handler, screen = labeling
+        handler.handle_checklist_select(ADMIN_ID, MESSAGE, SUP, True)
+        handler.handle_checklist_bulk(ADMIN_ID, MESSAGE, screen.markup, SUP)
+
+        handler.handle_checklist_confirm(ADMIN_ID, MESSAGE, screen.markup, SUP)
+
+        assert screen.data() == ["admin:main"]
+
+    def test_with_another_supplier_left_the_button_goes_to_the_suppliers(self, db, jan, labeling):
+        handler, screen = labeling
+        db.create_supplier(Supplier(supplier_id="other123-0000", name="Kees"))
+        db.create_offer(
+            Offer(offer_id=9, supplier_name="Kees", name="Stout", price_per_unit=Decimal("3"), status="sold_out")
+        )
+        box = db.create_box(Box(offer_id=9, max_capacity=6, current_quantity=1, status="delivered"))
+        assert db.order_repo.create_order(
+            Order(
+                customer_id=jan.customer_id,
+                box_id=box.box_id,
+                offer_id=9,
+                quantity=1,
+                received_quantity=1,
+                unit_price=Decimal("3"),
+                total_price=Decimal("3"),
+                status="ready_for_labeling",
+            )
+        )
+        handler.handle_checklist_select(ADMIN_ID, MESSAGE, SUP, True)
+        handler.handle_checklist_bulk(ADMIN_ID, MESSAGE, screen.markup, SUP)
+
+        handler.handle_checklist_confirm(ADMIN_ID, MESSAGE, screen.markup, SUP)
+
+        assert screen.data() == ["lc_back:suppliers", "admin:main"]
+
+    def test_with_work_left_for_the_supplier_the_button_goes_to_its_offers(self, db, jan, labeling):
+        handler, screen = labeling
+        offer(db, jan, 8, "Bock", "delivered", "ready_for_labeling")
+        handler.handle_checklist_toggle(ADMIN_ID, MESSAGE, None, 7, SUP)
+        handler.handle_checklist_bulk(ADMIN_ID, MESSAGE, screen.markup, SUP)
+
+        handler.handle_checklist_confirm(ADMIN_ID, MESSAGE, screen.markup, SUP)
+
+        assert screen.data() == [f"lc_back:offers:{SUP}", "admin:main"]
+
+    @pytest.mark.parametrize("workflow", ["labeling", "delivery"])
+    def test_an_old_button_to_a_supplier_without_work_says_so(self, db, jan, workflow):
+        handler = (LabelingCompletionHandler if workflow == "labeling" else WholesaleDeliveryHandler)(
+            db, ADMIN_ID, "prod", "token"
+        )
+        screen = Screen(handler)
+
+        handler.handle_back_navigation(ADMIN_ID, "offers", SUP)
+
+        text = screen.last[1]
+        assert "niet gevonden" not in text and "{name}" not in text
+        assert screen.data() == ["admin:main"]
+
+
 class TestTheButtonsKeepTheirMessage:
     """The checklist edits the tapped message: the router must not take its keyboard away (labeling's other
     buttons do lose it)"""
