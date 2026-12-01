@@ -8,6 +8,28 @@ class ChangelogCommands(BaseHandler):
         super().__init__(*args, **kwargs)
         self.changelog_entries = [
             {
+                "title": "Up to 2026-12-01",
+                "content": """<b>User-Facing Updates</b>
+• <b>New: BIN (buy it now)</b> - Tell the bot which beers you always want, and it orders every new offer that matches before the offer is announced: <code>/bin_add 2x folkingebrew style:ipa</code>. Rules look at the offer name (words, sizes such as <code>33cl</code>, <code>style:</code>, <code>not:</code>, <code>price:</code> and <code>*</code>), buy at most 3 units each, and the oldest rule is ordered first. A match is a purchase: BIN orders are final. You get a message for every buy
+• <b>Your Rules</b> - <code>/bin</code> lists your rules, with a 🗑 button to remove one; <code>/bin_add</code> shows how the bot understood a new rule and which recent offers it would have bought. <code>/bin_help</code> links to the explanation, with examples
+• <b>Your Data</b> - Your BIN rules are in your <code>/my_data</code> export and are removed with your account; the privacy statement explains how they are used
+• <b>Shorter Order Confirmations</b> - Your own order, and an order the admin placed for you, are confirmed in one line: quantity, offer number, the name in bold, the amount and the order numbers
+• <b>/fomo by Style</b> - <code>/fomo</code> groups the offers you have not ordered yet by style (IPA and the like, smoothie/sour, dark, spontaneous/mixed fermentation, other), lowest offer number first; a long list comes in several messages
+
+<b>Admin-Facing Updates</b>
+• <b>BIN for Customers and Guests</b> - <code>/bin_for &lt;customer&gt; &lt;rule&gt; [note: &lt;text&gt;]</code> adds a rule for a customer or guest, with a note the customer sees; <code>/bins [customer]</code> lists every rule with a 🗑 (also the BIN button in the Users section of <code>/admin</code>); <code>/bin_test &lt;offer_id&gt;</code> shows who would buy an offer, without ordering
+• <b>BIN in the Draft</b> - A draft offer shows who BIN would buy it for; leave out one customer, or all of BIN, before publishing. Publishing buys the matches before the announcement and sends you one summary, also naming customers who are not approved (they buy nothing)
+• <b>Your Own Orders Stay Quiet</b> - Orders for the admin's own account are no longer announced in the group
+• <b>Publish Once</b> - Tapping publish twice no longer publishes an offer twice
+• <b>New /offer_overview Command</b> - The active offers as one list to edit and pin in the group, grouped by style, each with its number (a link to the offer), name, price and the stock left; sent to you only, also the 📌 button in the Offers section of <code>/admin</code>
+• <b>New /revert_delivery Command</b> - A delivery that did not really arrive (the wrong product) goes back to waiting for the wholesaler: its delivered boxes and their orders become ordered again with nothing received. After a confirmation, refused once a payment was requested; customers are not messaged
+• <b>Delivery and Labeling Checklists</b> - Pages of at most 25 offers, so a supplier with many offers can be processed again; shorter rows with only the box count; the back button no longer leads to a supplier with nothing left
+• <b>Delivery Fixes</b> - Only orders that are still ordered count when a box is delivered (not cancelled or already delivered ones), a box whose orders were all delivered can now be closed, and <code>/finalize_import</code> keeps delivered boxes delivered
+• <b>Import Offers Stay Import</b> - <code>/order_for</code> on an import offer no longer makes it active or announces the order in the group; <code>/finalize_import</code> does that
+• <b>Order For in One Line</b> - The <code>/order_for</code> confirmation has the same single order line under the customer's name
+• <b>No Quotes in Offer Names</b> - Quotes at the start and end of a name are removed in <code>/create_offer</code>, <code>/update_offer_name</code> and <code>/instant_order</code>, whatever quote marks are used; existing names keep them until renamed""",
+            },
+            {
                 "title": "Up to 2026-11-22",
                 "content": """<b>User-Facing Updates</b>
 • <b>Order What Is There</b> - If fewer units are left than you asked for, you get what is left and are told how many could be ordered; with nothing left the offer is sold out. You get one confirmation for the whole order
