@@ -34,6 +34,12 @@ def ordered_boxes(boxes: Iterable[Box]) -> list[Box]:
     return sorted((box for box in boxes if box.status == BoxStatus.ORDERED.value), key=lambda box: str(box.created_at))
 
 
+def boxes_to_move(boxes: Iterable[Box], count: int) -> list[Box]:
+    """/move_boxes: the last ``count`` ordered boxes on created_at (D8), oldest first"""
+    split_boxes = ordered_boxes(boxes)
+    return split_boxes[len(split_boxes) - count :] if count > 0 else []
+
+
 def copy_transaction_size(boxes: int, orders: int) -> int:
     """The items of the transaction of /split_offer: the copy and the original, and per box and per order a check of
     the original and its copy (offer-split-design.md, B4)"""

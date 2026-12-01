@@ -36,9 +36,12 @@ from services.offer_cache import OfferCache
 from services.offer_split import (
     MAX_TRANSACTION_ITEMS,
     SplitWrite,
+    boxes_to_move,
+    build_move_copy,
     build_split_copy,
     copy_transaction_size,
     involved_orders,
+    move_transaction_size,
     ordered_boxes,
 )
 from services.purchase_events import PurchaseEvents
@@ -122,6 +125,29 @@ class DynamoDBService:
             return SplitWrite.TOO_LARGE, None
         copy, box_pairs, order_pairs = build_split_copy(original, self._get_next_offer_id(), split_boxes, split_orders)
         result = self.offer_repo.create_split_copy(original, copy, box_pairs, order_pairs)
+        return result, copy.offer_id if result is SplitWrite.DONE else None
+
+    def move_boxes_to_copy(
+        self, original: Offer, boxes: list[Box], orders: list[Order], count: int
+    ) -> tuple[SplitWrite, int | None]:
+        """/move_boxes, phase 1 (offer-split-design.md, OS-4): the last ``count`` ordered boxes, with every order in
+        them, go to a new copy of the offer in one transaction (see OfferRepository.move_boxes_to_copy).
+
+        ``boxes`` and ``orders`` may be all of the offer. Both offers keep at least one ordered box (D5): another
+        count is refused (FAILED) without writing. Returns the outcome and the id of the copy.
+        """
+        split_boxes = ordered_boxes(boxes)
+        if not 1 <= count < len(split_boxes):
+            logger.warning(f"Moving {count} of the {len(split_boxes)} ordered boxes of offer {original.offer_id}")
+            return SplitWrite.FAILED, None
+        moved = boxes_to_move(split_boxes, count)
+        moved_ids = {box.box_id for box in moved}
+        moved_orders = [order for order in orders if order.box_id in moved_ids]
+        if move_transaction_size(len(moved), len(moved_orders)) > MAX_TRANSACTION_ITEMS:
+            return SplitWrite.TOO_LARGE, None
+        kept = [box.box_id for box in split_boxes if box.box_id not in moved_ids]
+        copy = build_move_copy(original, self._get_next_offer_id())
+        result = self.offer_repo.move_boxes_to_copy(original, copy, moved, moved_orders, kept)
         return result, copy.offer_id if result is SplitWrite.DONE else None
 
     def get_offer(self, offer_id: int) -> Offer | None:

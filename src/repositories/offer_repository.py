@@ -199,6 +199,62 @@ class OfferRepository(BaseRepository):
             items.append(self._put("orders", copied, "order_id"))
         return self._write_split(items, original.offer_id, "Copying for a split")
 
+    def move_boxes_to_copy(
+        self, original: Offer, copy: Offer, boxes: list[Box], orders: list[Order], kept_box_ids: list[str]
+    ) -> SplitWrite:
+        """/move_boxes, phase 1 (offer-split-design.md, OS-4; D8, D11): write the copy, give ``boxes`` and every order
+        in them (``orders``, cancelled ones too) its offer_id, and record the split on the original (the boxes that
+        stay in the split: ``kept_box_ids``), in one transaction of 2 + boxes + orders items.
+
+        Each box only while it is still ordered, of the original and holds what was read (an order moved into it in
+        the meantime would stay behind); each order only while it is still of the original, in its box, with the
+        status read.
+        """
+        names = {"#status": "status"}
+        copy_id = {"N": str(copy.offer_id)}
+        original_id = {"N": str(original.offer_id)}
+        items = [
+            self._put("offers", copy, "offer_id"),
+            self._start_split_item(original, SplitKind.MOVE.value, copy.offer_id, kept_box_ids),
+        ]
+        items += [
+            {
+                "Update": {
+                    "TableName": f"{self.table_prefix}-boxes",
+                    "Key": {"box_id": {"S": box.box_id}},
+                    "UpdateExpression": "SET offer_id = :copy",
+                    "ConditionExpression": "offer_id = :original AND #status = :ordered AND current_quantity = :qty",
+                    "ExpressionAttributeNames": names,
+                    "ExpressionAttributeValues": {
+                        ":copy": copy_id,
+                        ":original": original_id,
+                        ":ordered": {"S": BoxStatus.ORDERED.value},
+                        ":qty": {"N": str(box.current_quantity)},
+                    },
+                }
+            }
+            for box in boxes
+        ]
+        items += [
+            {
+                "Update": {
+                    "TableName": f"{self.table_prefix}-orders",
+                    "Key": {"order_id": {"S": order.order_id}},
+                    "UpdateExpression": "SET offer_id = :copy",
+                    "ConditionExpression": "offer_id = :original AND #status = :read_status AND box_id = :box",
+                    "ExpressionAttributeNames": names,
+                    "ExpressionAttributeValues": {
+                        ":copy": copy_id,
+                        ":original": original_id,
+                        ":read_status": {"S": order.status},
+                        ":box": {"S": order.box_id},
+                    },
+                }
+            }
+            for order in orders
+        ]
+        return self._write_split(items, original.offer_id, "Moving boxes for a split")
+
     @staticmethod
     def _item_to_offer(item: dict[str, Any]) -> Offer:
         """An offer from a stored item. DynamoDB returns numbers as Decimal: the box size and the split partner are

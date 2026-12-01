@@ -160,7 +160,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   splitsvelden onder voorwaarde dat `split_pending` uit staat en de status gelijk is aan wat gelezen is; elke
   gekopieerde bestelling en doos onder voorwaarde dat ze nog `ordered` is. Facade-methode in `database.py`. Tests
   (moto): alles of niets, >100 geweigerd, geen `ORDER_CREATED`, geleverde rondes niet gekopieerd.
-- [ ] **OS-4 `feat: move the last ordered boxes of an offer to a copy in one transaction`.**
+- [x] **OS-4 `feat: move the last ordered boxes of an offer to a copy in one transaction`.**
   `OfferRepository.move_boxes_to_copy` (D8, D11): dozen en bestellingen met voorwaarde op `offer_id`, status en
   `box_id`. Tests (moto): laatste `n` op `created_at`, alles of niets, >100 geweigerd.
 - [ ] **OS-5 `feat: undo a pending split`.** `cancel_split` voor beide soorten (D12), één transactie. Tests (moto):
@@ -206,3 +206,6 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   2 + dozen + bestellingen. Liever weigeren dan zonder controle kopiëren: de grens ligt daardoor bij 49 dozen plus
   bestellingen samen. Het voorbeeld weigert al vóór het bevestigen (zelfde berekening, `copy_transaction_size`).
   Het `offer_id` van de kopie wordt pas na die controle uitgegeven.
+- **B5 (OS-4). Voorwaarde op de hoeveelheid van een verplaatste doos.** Naast `offer_id` en status moet een
+  verplaatste doos nog evenveel bevatten als gelezen. Anders kan een bestelling die intussen (via `/edit_order`) in
+  die doos is gezet, achterblijven bij het origineel terwijl haar doos naar de kopie gaat.
