@@ -151,7 +151,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
 - [x] **OS-1 `feat: split fields on offers`.** `split_kind`, `split_partner`, `split_role`, `split_pending`,
   `split_box_ids` op `Offer`; lezen en schrijven in `OfferRepository` (ontbreekt in oude items: `None`/`False`/`[]`).
   Tests: rondreis door de repository, oude items zonder de velden.
-- [ ] **OS-2 `feat: per-customer totals before and after a split`.** Pure functie in `services/offer_split.py`: uit de
+- [x] **OS-2 `feat: per-customer totals before and after a split`.** Pure functie in `services/offer_split.py`: uit de
   betrokken bestellingen van twee aanbiedingen en hun (nieuwe) naam en prijs per klant oud totaal, nieuw totaal en de
   regels voor het bericht, plus "verandert er iets" (N1, N2). Tests: A, B verplaatst, B niet verplaatst, geannuleerde
   bestellingen, ongewijzigde klant, niet-betrokken dozen van een eerdere ronde.
@@ -191,3 +191,9 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
 ## Beslissingen tijdens de bouw
 
 (De bouwer vult dit aan: elke keuze die dit document niet vastlegt, met de reden.)
+
+- **B1 (OS-2). De oude naam als parameter.** N2 noemt de oude naam in het klantbericht, maar fase 2 overschrijft
+  de naam van beide aanbiedingen en de bestellingen bewaren geen naam. `customer_changes` krijgt de oude naam daarom
+  als parameter; fase 1 bewaart hem op het origineel (B3). Het oude totaal komt wel uit de bestellingen (D2).
+- **B2 (OS-2). Oud aantal.** Bij A heeft iedere klant hetzelfde aantal in beide aanbiedingen: het oude aantal is
+  wat de klant in het origineel bestelde (niet de som, dat zou dubbel tellen). Bij B is het de som van beide.
