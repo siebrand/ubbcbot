@@ -111,7 +111,7 @@ class OfferRepository(BaseRepository):
                 "Key": {"offer_id": {"N": str(original.offer_id)}},
                 "UpdateExpression": (
                     "SET split_kind = :kind, split_partner = :partner, split_role = :role, split_pending = :true, "
-                    "split_box_ids = :boxes, split_old_name = :read_name"
+                    "split_box_ids = :boxes, split_old_name = :read_name REMOVE split_finishing"
                 ),
                 "ConditionExpression": (
                     "(attribute_not_exists(split_pending) OR split_pending = :false) "
@@ -286,7 +286,10 @@ class OfferRepository(BaseRepository):
                         "SET split_pending = :false "
                         "REMOVE split_kind, split_partner, split_role, split_box_ids, split_old_name"
                     ),
-                    "ConditionExpression": "split_pending = :true AND split_partner = :copy",
+                    "ConditionExpression": (
+                        "split_pending = :true AND split_partner = :copy "
+                        "AND (attribute_not_exists(split_finishing) OR split_finishing = :false)"
+                    ),
                     "ExpressionAttributeValues": {":true": true, ":false": {"BOOL": False}, ":copy": copy_id},
                 }
             },
@@ -341,6 +344,66 @@ class OfferRepository(BaseRepository):
         ]
         return self._write_split(items, original.offer_id, "Cancelling the split")
 
+    def claim_split_finish(self, original: Offer, copy_id: int) -> bool:
+        """Mark that finishing the split began (offer-split-design.md, B9): only while the split with ``copy_id`` is
+        pending and nobody began finishing it. True when this call set the mark; False when it was already set, the
+        split is no longer pending, or the write failed."""
+        try:
+            self.table.update_item(
+                Key={"offer_id": original.offer_id},
+                UpdateExpression="SET split_finishing = :true",
+                ConditionExpression=(
+                    "split_pending = :true AND split_partner = :copy "
+                    "AND (attribute_not_exists(split_finishing) OR split_finishing = :false)"
+                ),
+                ExpressionAttributeValues={":true": True, ":false": False, ":copy": copy_id},
+            )
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                logger.error(f"Finishing the split of offer {original.offer_id} failed: {e.response['Error']['Code']}")
+            return False
+        except Exception as e:
+            logger.error(f"Finishing the split of offer {original.offer_id} failed: {type(e).__name__}")
+            return False
+        OfferCache.invalidate_cache()
+        return True
+
+    def close_split(self, original: Offer, copy: Offer) -> SplitWrite:
+        """The last write of a finish (D4, D10): split_pending off on both offers, the boxes of the split and the
+        finishing mark cleared; kind, partner and role stay. Only while finishing the split between these two offers
+        is under way."""
+        true, false = {"BOOL": True}, {"BOOL": False}
+        items = [
+            {
+                "Update": {
+                    "TableName": self.table_name,
+                    "Key": {"offer_id": {"N": str(original.offer_id)}},
+                    "UpdateExpression": (
+                        "SET split_pending = :false, split_box_ids = :none REMOVE split_finishing, split_old_name"
+                    ),
+                    "ConditionExpression": (
+                        "split_pending = :true AND split_finishing = :true AND split_partner = :copy"
+                    ),
+                    "ExpressionAttributeValues": {
+                        ":true": true,
+                        ":false": false,
+                        ":none": {"L": []},
+                        ":copy": {"N": str(copy.offer_id)},
+                    },
+                }
+            },
+            {
+                "Update": {
+                    "TableName": self.table_name,
+                    "Key": {"offer_id": {"N": str(copy.offer_id)}},
+                    "UpdateExpression": "SET split_pending = :false",
+                    "ConditionExpression": "split_partner = :original",
+                    "ExpressionAttributeValues": {":false": false, ":original": {"N": str(original.offer_id)}},
+                }
+            },
+        ]
+        return self._write_split(items, original.offer_id, "Closing the split")
+
     @staticmethod
     def _item_to_offer(item: dict[str, Any]) -> Offer:
         """An offer from a stored item. DynamoDB returns numbers as Decimal: the box size and the split partner are
@@ -350,8 +413,9 @@ class OfferRepository(BaseRepository):
             item["wholesale_box_size"] = int(item["wholesale_box_size"])
         if item.get("split_partner") is not None:
             item["split_partner"] = int(item["split_partner"])
-        if "split_pending" in item:
-            item["split_pending"] = bool(item["split_pending"])
+        for flag in ("split_pending", "split_finishing"):
+            if flag in item:
+                item[flag] = bool(item[flag])
         if "split_box_ids" in item:
             item["split_box_ids"] = list(item["split_box_ids"])
         # Remove deprecated fields for backward compatibility

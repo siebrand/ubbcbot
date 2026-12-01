@@ -36,6 +36,7 @@ from services.image_store import ImageStore
 from services.offer_cache import OfferCache
 from services.offer_split import (
     MAX_TRANSACTION_ITEMS,
+    FinishResult,
     SplitState,
     SplitWrite,
     boxes_to_move,
@@ -186,12 +187,38 @@ class DynamoDBService:
         the images of the copy are removed; a failure there is logged and does not undo the cancel."""
         if not state.pending:
             return SplitWrite.NOT_PENDING
+        if state.original.split_finishing:
+            return SplitWrite.FINISHING
         if state.not_ordered() or not state.all_boxes_ordered():
             return SplitWrite.NOT_ORDERED
         result = self.offer_repo.cancel_split(state)
         if result is SplitWrite.DONE and not self.delete_offer_images(state.copy.offer_id):
             logger.error(f"Split of offer {state.original.offer_id} cancelled, the images of the copy stay")
         return result
+
+    def finish_split(self, state: SplitState) -> FinishResult:
+        """Finish a split as read (offer-split-design.md, OS-6; D10): every order of the split that is not cancelled
+        gets the price of its offer, then split_pending goes off on both offers.
+
+        Refused (PAYMENT_REQUESTED, nothing written) when an order of the split awaits payment or was paid. Otherwise
+        the finish is first marked on the original (B9): ``first`` says whether this call set the mark; a finish after
+        one that stopped halfway completes it with ``first`` False. The prices are written in parts (see
+        OrderRepository.set_prices_as_read); when a part is refused the split stays pending and the finish can be
+        tried again after reading the split again.
+        """
+        if not state.pending:
+            return FinishResult(SplitWrite.NOT_PENDING)
+        blocking = state.payment_requested()
+        if blocking:
+            return FinishResult(SplitWrite.PAYMENT_REQUESTED, blocking=blocking)
+        first = self.offer_repo.claim_split_finish(state.original, state.copy.offer_id)
+        if not first:
+            current = self.get_offer(state.original.offer_id)
+            if not current or not current.split_pending or not current.split_finishing:
+                return FinishResult(SplitWrite.NOT_PENDING)
+        if not self.order_repo.set_prices_as_read(state.new_prices()):
+            return FinishResult(SplitWrite.CHANGED, first=first)
+        return FinishResult(self.offer_repo.close_split(state.original, state.copy), first=first)
 
     def get_offer(self, offer_id: int) -> Offer | None:
         return self.offer_repo.get_offer(offer_id)

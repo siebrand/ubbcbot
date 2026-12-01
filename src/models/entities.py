@@ -101,6 +101,9 @@ class Offer:
     split_box_ids: list[str] = field(default_factory=list)
     # On the original: its name when the split began, for the customer message (the split screen changes the name)
     split_old_name: str | None = None
+    # On the original: finishing began (offer-split-design.md, B9). From then on the split cannot be cancelled, and
+    # only the finish that set it tells the customers.
+    split_finishing: bool = False
 
 
 class SplitKind(Enum):

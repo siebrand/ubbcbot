@@ -344,6 +344,30 @@ class OrderRepository(BaseRepository):
             logger.error(f"Setting the price of order {order.order_id} failed: {type(e).__name__}")
             return False
 
+    def set_prices_as_read(self, prices: list[tuple[Order, Decimal, Decimal]]) -> bool:
+        """Give each order its new unit and total price, its credit unchanged, each only while it is as it was read
+        (see price_item), in transactions of at most 100 orders (offer-split-design.md, D10). Writing the same price
+        again changes nothing, so after a failure the whole list can be written again. False when a part was refused
+        or failed: the parts after it are not written."""
+        for start in range(0, len(prices), 100):
+            part = prices[start : start + 100]
+            items = [
+                self.price_item(order, unit, total, order.credit_applied or Decimal("0")) for order, unit, total in part
+            ]
+            try:
+                boto3.client("dynamodb").transact_write_items(TransactItems=items)
+            except ClientError as e:
+                code = e.response["Error"]["Code"]
+                if code in ("TransactionCanceledException", "ConditionalCheckFailedException"):
+                    logger.warning(f"New prices for {len(part)} orders rejected: an order changed since it was read")
+                else:
+                    logger.error(f"New prices for {len(part)} orders failed: {code}")
+                return False
+            except Exception as e:
+                logger.error(f"New prices for {len(part)} orders failed: {type(e).__name__}")
+                return False
+        return True
+
     def update_as_read(self, order: Order, updates: dict[str, Any], box_delta: int = 0) -> bool:
         """Set ``updates`` on the order only while it still has the status, box and quantity it was read with, and
         add ``box_delta`` to its box's count in the same transaction (a negative delta only while the box holds

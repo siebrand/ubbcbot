@@ -165,7 +165,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   `box_id`. Tests (moto): laatste `n` op `created_at`, alles of niets, >100 geweigerd.
 - [x] **OS-5 `feat: undo a pending split`.** `cancel_split` voor beide soorten (D12), één transactie. Tests (moto):
   A en B terug naar de toestand van vóór fase 1 (op naam, prijs en beschrijving na), geweigerd als er iets geleverd is.
-- [ ] **OS-6 `feat: reprice the orders of a split and close it`.** `finish_split` (D10): prijzen in delen via
+- [x] **OS-6 `feat: reprice the orders of a split and close it`.** `finish_split` (D10): prijzen in delen via
   `price_item`, `split_pending` als laatste uit, geweigerd bij `awaiting_payment` of later. Tests (moto): herhalen na
   een halve afronding, weigering, niet-betrokken dozen ongemoeid.
 - [ ] **OS-7 `feat: copy offer images for a split copy`.** S3-objecten kopiëren naar het prefix van de kopie en
@@ -223,3 +223,15 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   nog bestellingen krijgen, die dan maar half in de splitsing zitten. Daarom weigert `execute_order` (klant,
   `/order_for`, BIN) een aanbieding met `split_pending` met de gewone melding "uitverkocht". Een bestelling die net
   vóór fase 1 binnenkomt, laat fase 1 weigeren (voorwaarde op de doosinhoud).
+- **B9 (OS-6). Afronden begint met een claim: `split_finishing`.** D10 laat afronden in delen toe en na een fout
+  herhalen. Maar na een halve afronding hebben sommige bestellingen al hun nieuwe prijs, en dan klopt het "was"-bedrag
+  (D2: de som van de huidige prijzen) niet meer. Daarom zet afronden eerst voorwaardelijk `split_finishing` op het
+  origineel (alleen als de splitsing loopt en niemand anders afrondt). Alleen de aanroep die de claim zette
+  (`FinishResult.first`) berekent vooraf de klantoverzichten en mag berichten sturen (OS-11); een herhaling rondt
+  af zonder klantberichten en zegt dat tegen de admin. Dat dekt ook dubbel tikken op "Afronden". Zodra de claim staat,
+  kan de splitsing niet meer geannuleerd worden (`FINISHING`; de voorwaarde staat ook in de transactie van
+  annuleren): met deels nieuwe prijzen zou annuleren verkeerde bedragen achterlaten. Het afsluiten wist
+  `split_finishing` en `split_old_name`.
+- **B10 (OS-6). Welke statussen een nieuwe prijs krijgen.** Toegestaan: `pending`, `ordered`,
+  `received_partial_delayed`, `ready_for_labeling`, `labeling_completed`. Weigeren: `awaiting_payment` en
+  `completed`. Het tegoed (`credit_applied`) blijft zoals het is, met een voorwaarde dat het niet veranderd is.

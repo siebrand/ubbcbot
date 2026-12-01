@@ -29,6 +29,29 @@ class SplitWrite(Enum):
     FAILED = "failed"  # the database refused for another reason: nothing written
     NOT_PENDING = "not_pending"  # no split is pending on the offer (finished, cancelled or never split)
     NOT_ORDERED = "not_ordered"  # an order or box of the split is no longer ordered (D12): nothing written
+    PAYMENT_REQUESTED = "payment_requested"  # an order of the split awaits payment or was paid (D10): nothing written
+    FINISHING = "finishing"  # finishing began, the split can no longer be cancelled (B9): nothing written
+
+
+# Up to here an order of a split gets its new price when the split is finished (D10). From awaiting_payment on the
+# amount was asked for: then the finish is refused.
+REPRICEABLE_ORDER_STATUSES = (
+    OrderStatus.PENDING.value,
+    OrderStatus.ORDERED.value,
+    OrderStatus.RECEIVED_PARTIAL_DELAYED.value,
+    OrderStatus.READY_FOR_LABELING.value,
+    OrderStatus.LABELING_COMPLETED.value,
+)
+
+
+@dataclass
+class FinishResult:
+    """The outcome of finishing a split. ``first``: this call began finishing (only then are the customers told,
+    B9). ``blocking``: the orders that await payment or were paid, when that refused the finish."""
+
+    outcome: SplitWrite
+    first: bool = False
+    blocking: list[Order] = field(default_factory=list)
 
 
 def ordered_boxes(boxes: Iterable[Box]) -> list[Box]:
@@ -75,6 +98,25 @@ class SplitState:
             order
             for order in self.involved_original_orders() + self.involved_copy_orders()
             if order.status != OrderStatus.ORDERED.value
+        ]
+
+    def payment_requested(self) -> list[Order]:
+        """The orders of the split whose amount was asked for (awaiting payment or later): they refuse the finish"""
+        return [
+            order
+            for order in self.involved_original_orders() + self.involved_copy_orders()
+            if order.status not in REPRICEABLE_ORDER_STATUSES
+        ]
+
+    def new_prices(self) -> list[tuple[Order, Decimal, Decimal]]:
+        """Every order of the split with the unit and total price of its offer (D10)"""
+        return [
+            (order, offer.price_per_unit, offer.price_per_unit * int(order.quantity))
+            for offer, orders in (
+                (self.original, self.involved_original_orders()),
+                (self.copy, self.involved_copy_orders()),
+            )
+            for order in orders
         ]
 
     def all_boxes_ordered(self) -> bool:
