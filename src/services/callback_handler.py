@@ -13,7 +13,7 @@ logger = logging.getLogger()
 # Authorization: callback data is client-supplied, so the route a tap matches decides who may trigger it. A route
 # registered with customer=True is open to approved customers; every other route, and data that matches no route,
 # is admin-only. The customer routes are: order_, confirm_order_, view_offer_, cancel_confirmation, bin_remove_ and
-# the pages of the offer list, the changelog and the customer's own orders.
+# the pages of the offer list, the changelog, the customer's own orders and the customer's own BIN rules.
 
 
 class CallbackHandler:
@@ -145,11 +145,12 @@ class CallbackHandler:
             keyboard=KEEP_KEYBOARD,
         )
 
-        # BIN: 🗑 under /bin. The handler checks that the rule is the tapper's own, and sends the list again.
+        # BIN: 🗑 under /bin (bin_remove_<rule_id>_<page>). The handler checks that the rule is the tapper's own, and
+        # sends that page of the list again.
         self.router.register(
-            r"^bin_remove_([0-9a-f-]+)$",
+            r"^bin_remove_([0-9a-f-]+)(?:_(\d+))?$",
             lambda match, ctx: self.handlers["customer_bin"].handle_remove_rule(
-                ctx["chat_id"], ctx["user_id"], match.group(1)
+                ctx["chat_id"], ctx["user_id"], match.group(1), int(match.group(2) or 1)
             ),
             customer=True,
             keyboard=DELETE_MESSAGE,
@@ -462,6 +463,14 @@ class CallbackHandler:
         )
         # The user in the button is checked in _my_orders_page
         register(r"^page_(?:list_)?my_orders_(\d+)_(\d+)$", self._my_orders_page, customer=True)
+        # A page of /bin: always the rules of the user who taps
+        register(
+            r"^page_bin_(\d+)$",
+            lambda m, ctx: self.handlers["customer_bin"].handle_bin_page(
+                ctx["chat_id"], ctx["user_id"], int(m.group(1))
+            ),
+            customer=True,
+        )
 
         # Admin lists. Older buttons carry no filter (page_suppliers_2): that was always the active list.
         register(

@@ -11,7 +11,7 @@ class ChangelogCommands(BaseHandler):
                 "title": "Up to 2026-12-01",
                 "content": """<b>User-Facing Updates</b>
 • <b>New: BIN (buy it now)</b> - Tell the bot which beers you always want, and it orders every new offer that matches before the offer is announced: <code>/bin_add 2x folkingebrew style:ipa</code>. Rules look at the offer name (words, sizes such as <code>33cl</code>, <code>style:</code>, <code>not:</code>, <code>price:</code> and <code>*</code>), buy at most 3 units each, and the oldest rule is ordered first. A match is a purchase: BIN orders are final. You get a message for every buy
-• <b>Your Rules</b> - <code>/bin</code> lists your rules, with a 🗑 button to remove one; <code>/bin_add</code> shows how the bot understood a new rule and which recent offers it would have bought. <code>/bin_help</code> links to the explanation, with examples
+• <b>Your Rules</b> - <code>/bin</code> lists your rules, 10 per page, with a 🗑 button to remove one; <code>/bin_add</code> shows how the bot understood a new rule and which recent offers it would have bought. <code>/bin_help</code> links to the explanation, with examples
 • <b>Your Data</b> - Your BIN rules are in your <code>/my_data</code> export and are removed with your account; the privacy statement explains how they are used
 • <b>Shorter Order Confirmations</b> - Your own order, and an order the admin placed for you, are confirmed in one line: quantity, offer number, the name in bold, the amount and the order numbers
 • <b>/fomo by Style</b> - <code>/fomo</code> groups the offers you have not ordered yet by style (IPA and the like, smoothie/sour, dark, spontaneous/mixed fermentation, other), lowest offer number first; a long list comes in several messages

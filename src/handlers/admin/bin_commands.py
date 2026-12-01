@@ -5,7 +5,7 @@ import logging
 import re
 from typing import Any
 
-from handlers.bin_messages import BinMessages
+from handlers.bin_messages import RULES_PER_PAGE, BinMessages
 from models.entities import AuthorizationStatus, BinRule
 from services.bin_matching import BinMatch, matches_for_offer
 from services.bin_rule_parser import BinRuleError, parse
@@ -13,7 +13,6 @@ from utils.pagination import PaginationUtils
 
 logger = logging.getLogger()
 
-RULES_PER_PAGE = 10
 _NOTE = re.compile(r"(?:^|\s)note:", re.IGNORECASE)
 
 

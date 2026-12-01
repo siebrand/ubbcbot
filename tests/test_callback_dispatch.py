@@ -357,6 +357,7 @@ PAGE_CUSTOMER = [
     ),
     (f"page_my_orders_{OTHER_USER_ID}_2", Silent()),  # somebody else's orders: refused
     ("page_list_offers_sold_out_2", C("info", call.handle_list_offers(CUSTOMER_ID, CUSTOMER_ID, ["sold_out"], 2))),
+    ("page_bin_2", C("customer_bin", call.handle_bin_page(CUSTOMER_ID, CUSTOMER_ID, 2))),  # always the tapper's own
 ]
 
 # /list_boxes pagination. These were broken before the pagination moved onto the router.
@@ -421,21 +422,30 @@ RULE_ID = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
 class TestCustomerBin:
     """🗑 under /bin: open to approved customers; the handler checks that the rule is their own"""
 
-    def test_an_approved_customer_removes_a_rule(self):
+    def test_an_approved_customer_removes_a_rule_and_stays_on_the_page(self):
+        env = make_env()
+
+        result = tap(env, f"bin_remove_{RULE_ID}_3", user_id=CUSTOMER_ID)
+
+        assert_effect(
+            env, C("customer_bin", call.handle_remove_rule(CUSTOMER_ID, CUSTOMER_ID, RULE_ID, 3)), result, CUSTOMER_ID
+        )
+
+    def test_without_a_page_the_first(self):
         env = make_env()
 
         result = tap(env, f"bin_remove_{RULE_ID}", user_id=CUSTOMER_ID)
 
         assert_effect(
-            env, C("customer_bin", call.handle_remove_rule(CUSTOMER_ID, CUSTOMER_ID, RULE_ID)), result, CUSTOMER_ID
+            env, C("customer_bin", call.handle_remove_rule(CUSTOMER_ID, CUSTOMER_ID, RULE_ID, 1)), result, CUSTOMER_ID
         )
 
     def test_the_admin_too(self):
         env = make_env()
 
-        result = tap(env, f"bin_remove_{RULE_ID}")
+        result = tap(env, f"bin_remove_{RULE_ID}_1")
 
-        assert_effect(env, C("customer_bin", call.handle_remove_rule(CHAT, ADMIN_ID, RULE_ID)), result)
+        assert_effect(env, C("customer_bin", call.handle_remove_rule(CHAT, ADMIN_ID, RULE_ID, 1)), result)
 
     def test_an_unapproved_customer_cannot(self):
         env = make_env(approved=False)
@@ -443,7 +453,9 @@ class TestCustomerBin:
         assert tap(env, f"bin_remove_{RULE_ID}", user_id=CUSTOMER_ID) == {"status": "unauthorized"}
         assert all_handler_calls(env) == {}
 
-    @pytest.mark.parametrize("data", ["bin_remove_", "bin_remove_<b>", f"bin_remove_{RULE_ID}_x"])
+    @pytest.mark.parametrize(
+        "data", ["bin_remove_", "bin_remove_<b>", f"bin_remove_{RULE_ID}_x", "bin_remove_xyz_2", "page_bin_x"]
+    )
     def test_malformed_data_is_admin_only(self, data):
         env = make_env()
 
@@ -498,7 +510,8 @@ class TestAuthorization:
 
         assert sorted(route.pattern for route in routes if route.customer) == sorted(
             [
-                r"^bin_remove_([0-9a-f-]+)$",
+                r"^bin_remove_([0-9a-f-]+)(?:_(\d+))?$",
+                r"^page_bin_(\d+)$",
                 r"^cancel_confirmation$",
                 r"^confirm_order_(\d+)_(\d+)$",
                 r"^order_(\d+)_(\d+)$",
@@ -622,6 +635,9 @@ ROUND_TRIPS = [
     pytest.param("guests", True, ADMIN_ID, lambda p: C("user", call.handle_list_guests(CHAT, p))),
     pytest.param("credits", True, ADMIN_ID, lambda p: C("credit", call.handle_list_credits(CHAT, p))),
     pytest.param("bins", False, ADMIN_ID, lambda p: C("admin_bin", call.handle_bins_page(CHAT, p))),
+    pytest.param(
+        "bin", False, CUSTOMER_ID, lambda p: C("customer_bin", call.handle_bin_page(CUSTOMER_ID, CUSTOMER_ID, p))
+    ),
     pytest.param(f"bins_{CID}", False, ADMIN_ID, lambda p: C("admin_bin", call.handle_bins_page(CHAT, p, CID))),
     pytest.param(
         "process_payment", True, ADMIN_ID, lambda p: C("admin_order", call.handle_process_payment(CHAT, [], p))

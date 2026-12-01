@@ -1,5 +1,6 @@
 """/bin, /bin_add and 🗑 for customers, against the (mocked) database"""
 
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -84,12 +85,12 @@ class TestList:
 
         result = handler.handle_bin(JAN, JAN, [])
 
-        assert result == {"status": "success", "rules": 2}
+        assert result == {"status": "success", "rules": 2, "page": 1}
         text = last_text(handler)
         assert "1. 1× <code>tommie sjef</code>" in text
         assert "2. 2× <code>kromme haring</code>" in text
         assert "alvinne" not in text
-        assert last_keyboard(handler) == [f"bin_remove_{older.rule_id}", f"bin_remove_{newer.rule_id}"]
+        assert last_keyboard(handler) == [f"bin_remove_{older.rule_id}_1", f"bin_remove_{newer.rule_id}_1"]
         assert handler.sent.call_args.kwargs["parse_mode"] == "HTML"
 
     def test_added_by_the_admin_and_the_note_are_displayed_escaped(self, db, handler, customers):
@@ -117,6 +118,57 @@ class TestList:
         rows = handler.sent.call_args.kwargs["reply_markup"]["inline_keyboard"]
         assert [len(row) for row in rows] == [5, 2]
         assert [b["text"] for b in rows[1]] == ["🗑 6", "🗑 7"]
+
+    def test_ten_to_a_page_numbered_over_all_pages(self, db, handler, customers):
+        for age in range(23):
+            add_rule(db, customers[JAN], f"word{age}", age=age)
+
+        assert handler.handle_bin(JAN, JAN, []) == {"status": "success", "rules": 23, "page": 1}
+        text = last_text(handler)
+        assert handler._t("bin_list_header", JAN, count=23) in text
+        assert "1. 1× <code>word0</code>" in text and "10. 1× <code>word9</code>" in text
+        assert "word10" not in text
+        assert [d for d in last_keyboard(handler) if d.startswith("page_")] == ["page_info", "page_bin_2"]
+
+        assert handler.handle_bin_page(JAN, JAN, 3)["page"] == 3
+        text = last_text(handler)
+        assert "21. 1× <code>word20</code>" in text and "23. 1× <code>word22</code>" in text
+        assert "word19" not in text
+        removes = [d for d in last_keyboard(handler) if d.startswith("bin_remove_")]
+        assert len(removes) == 3 and all(d.endswith("_3") for d in removes)
+        assert [d for d in last_keyboard(handler) if d.startswith("page_")] == ["page_bin_2", "page_info"]
+        assert last_text(handler).endswith(handler._t("bin_list_footer", JAN))
+
+    def test_one_page_has_no_page_buttons(self, db, handler, customers):
+        add_rule(db, customers[JAN], "tommie")
+
+        handler.handle_bin(JAN, JAN, [])
+
+        assert not any(d.startswith("page_") for d in last_keyboard(handler))
+
+    @pytest.mark.parametrize(("asked", "shown"), [(9, 2), (0, 1)])
+    def test_a_page_out_of_range_is_the_nearest(self, db, handler, customers, asked, shown):
+        for age in range(12):
+            add_rule(db, customers[JAN], f"word{age}", age=age)
+
+        assert handler.handle_bin_page(JAN, JAN, asked)["page"] == shown
+
+    def test_a_page_shows_only_the_own_rules(self, db, handler, customers):
+        for age in range(12):
+            add_rule(db, customers[PIET], f"secret{age}", age=age)
+        add_rule(db, customers[JAN], "tommie")
+
+        assert handler.handle_bin_page(JAN, JAN, 2)["rules"] == 1
+        assert "secret" not in last_text(handler)
+
+    def test_a_long_list_fits_in_a_message(self, db, handler, customers):
+        """Telegram refuses messages over 4096 characters: a page of the longest rules with notes stays well under"""
+        for age in range(59):
+            add_rule(db, customers[JAN], "x" * 60, age=age, created_by="admin", note="https://t.me/c/1662432692/12345")
+
+        handler.handle_bin(JAN, JAN, [])
+
+        assert len(re.sub(r"<[^>]+>", "", last_text(handler))) < 4096
 
     def test_a_read_failure_is_reported(self, db, handler, customers):
         with patch.object(db, "list_bin_rules_by_customer", return_value=None):
@@ -256,7 +308,25 @@ class TestRemove:
         assert db.get_bin_rule(gone.rule_id) is None
         text = last_text(handler)
         assert text.startswith(handler._t("bin_rule_removed", JAN, quantity=2, rule="tommie"))
-        assert last_keyboard(handler) == [f"bin_remove_{kept.rule_id}"]
+        assert last_keyboard(handler) == [f"bin_remove_{kept.rule_id}_1"]
+
+    def test_the_list_comes_back_on_the_same_page(self, db, handler, customers):
+        rules = [add_rule(db, customers[JAN], f"word{age}", age=age) for age in range(25)]
+
+        handler.handle_remove_rule(JAN, JAN, rules[12].rule_id, 2)
+
+        text = last_text(handler)
+        assert "11. 1× <code>word10</code>" in text
+        assert "13. 1× <code>word12</code>" not in text  # removed (it is named once, in the line on top)
+        assert "13. 1× <code>word13</code>" in text and "20. 1× <code>word20</code>" in text  # the rest moved up
+
+    def test_removing_the_last_rule_of_the_last_page_shows_the_page_before(self, db, handler, customers):
+        rules = [add_rule(db, customers[JAN], f"word{age}", age=age) for age in range(11)]
+
+        handler.handle_remove_rule(JAN, JAN, rules[10].rule_id, 2)
+
+        assert "1. 1× <code>word0</code>" in last_text(handler)
+        assert not any(d.startswith("page_bin_") for d in last_keyboard(handler))
 
     def test_someone_elses_rule_is_not_found_and_stays(self, db, handler, customers):
         other = add_rule(db, customers[PIET], "zwanze")

@@ -8,6 +8,7 @@ from services.bin_rule_parser import BinRuleError
 
 PREVIEW_OFFERS = 20  # a new rule is tried on this many of the last published offers
 REMOVE_BUTTONS_PER_ROW = 5
+RULES_PER_PAGE = 10  # in /bin and /bins
 UNPUBLISHED_STATUSES = (OfferStatus.DRAFT.value, OfferStatus.IMPORT.value)
 SKIP_ALL = "*"  # in Offer.bin_skip: no BIN at all for the offer
 
