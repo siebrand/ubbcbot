@@ -172,7 +172,7 @@ class TestBinFor:
         [notice, answer] = handler.sent.call_args_list
         assert notice.args == (
             101,
-            handler._t("bin_customer_notice_added", 101, quantity=2, rule="2x &lt;tommie&gt;", note="\n📝 PM &amp; co"),
+            handler._t("bin_customer_notice_added", 101, quantity=2, rule="&lt;tommie&gt;", note="\n📝 PM &amp; co"),
         )
         assert notice.kwargs["parse_mode"] == "HTML"
         assert answer.args[0] == ADMIN_ID

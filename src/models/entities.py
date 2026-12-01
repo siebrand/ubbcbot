@@ -205,6 +205,16 @@ class BinRule:
     created_by: str = "customer"  # "customer" | "admin"
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))  # also the priority: older first
 
+    @property
+    def condition(self) -> str:
+        """The rule as typed without its quantity ("2x tommie sjef" → "tommie sjef"), for a message that puts the
+        quantity in front of it: otherwise it is shown twice ("2× 2x tommie sjef"). Only a first word like "2x" is a
+        quantity (services/bin_rule_parser.py); "2x33cl" is a size."""
+        first, _, rest = self.text.partition(" ")
+        if rest and first[:-1].isdigit() and first[-1:].lower() == "x":
+            return rest.strip()
+        return self.text
+
 
 class FeedbackKind(Enum):
     BUG = "bug"

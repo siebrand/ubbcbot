@@ -308,7 +308,7 @@ class TestAdminNotices:
         handler.handle_bin_add(JAN, JAN, ["2x", "<tommie>"])
 
         assert to_admin(handler) == [
-            handler._t("bin_admin_notice_added", ADMIN_ID, name="Jan", quantity=2, rule="2x &lt;tommie&gt;")
+            handler._t("bin_admin_notice_added", ADMIN_ID, name="Jan", quantity=2, rule="&lt;tommie&gt;")
         ]
         assert handler.sent.call_args.args[0] == JAN  # the customer's answer comes last
 

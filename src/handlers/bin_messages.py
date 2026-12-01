@@ -45,7 +45,7 @@ def draft_bin_section(handler: BaseHandler, offer, reader: int, html: bool) -> t
         name = " ".join(part for part in (customer.first_name, customer.last_name) if part) or handler._t(
             "unknown", reader
         )
-        rule = f"<code>{text(match.rule.text)}</code>" if html else match.rule.text
+        rule = f"<code>{text(match.rule.condition)}</code>" if html else match.rule.condition
         line = f"• {text(name)} — {match.quantity}× — {rule}"
         if customer.authorization_status != AuthorizationStatus.APPROVED.value:
             line += f" ({handler._t('bin_not_approved', reader)})"
@@ -72,8 +72,8 @@ def draft_bin_section(handler: BaseHandler, offer, reader: int, html: bool) -> t
 
 class BinMessages(BaseHandler):
     def rule_line(self, number: int, rule: BinRule, reader: int) -> str:
-        """One rule in a list: number, quantity, the rule as typed, who added it and the note"""
-        line = f"{number}. {rule.quantity}× <code>{self._escape_html(rule.text)}</code>"
+        """One rule in a list: number, quantity, the rule as typed without its quantity, who added it and the note"""
+        line = f"{number}. {rule.quantity}× <code>{self._escape_html(rule.condition)}</code>"
         if rule.created_by == "admin":
             line += f" ({self._t('bin_added_by_admin', reader)})"
         if rule.note:

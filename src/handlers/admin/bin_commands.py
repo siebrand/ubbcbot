@@ -109,7 +109,7 @@ class AdminBinCommands(BinMessages):
             return
         note = f"\n📝 {self._escape_html(rule.note)}" if rule.note else ""
         self._notify_customer(
-            customer, key, parse_mode="HTML", quantity=rule.quantity, rule=self._escape_html(rule.text), note=note
+            customer, key, parse_mode="HTML", quantity=rule.quantity, rule=self._escape_html(rule.condition), note=note
         )
 
     def _matching_customers(self, chat_id: int, identifier: str, status_filter: str | None) -> list:
@@ -220,7 +220,7 @@ class AdminBinCommands(BinMessages):
         self._tell_customer(self.db.get_customer(rule.customer_id), "bin_customer_notice_removed", rule)
         name = self._customer_names({rule.customer_id})[rule.customer_id]
         removed = self._t(
-            "bin_admin_removed", chat_id, name=name, quantity=rule.quantity, rule=self._escape_html(rule.text)
+            "bin_admin_removed", chat_id, name=name, quantity=rule.quantity, rule=self._escape_html(rule.condition)
         )
         self._send_bins(chat_id, 1, None, removed + "\n\n")
         return {"status": "success"}
@@ -271,7 +271,7 @@ class AdminBinCommands(BinMessages):
         """• Customer — 2× — the rule, and a warning when the customer is not approved (then nothing is bought)"""
         line = (
             f"• {self._html_customer_name(customer)} — {match.quantity}× — "
-            f"<code>{self._escape_html(match.rule.text)}</code>"
+            f"<code>{self._escape_html(match.rule.condition)}</code>"
         )
         if customer.authorization_status != AuthorizationStatus.APPROVED.value:
             line += f" ({self._t('bin_not_approved', reader)})"

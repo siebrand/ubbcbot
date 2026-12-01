@@ -127,7 +127,8 @@ class CustomerBinCommands(BinMessages):
         logger.info(f"BIN rule {rule.rule_id} removed")
         self._tell_admin("bin_admin_notice_removed", user_id, customer, rule)
         prefix = (
-            self._t("bin_rule_removed", user_id, quantity=rule.quantity, rule=self._escape_html(rule.text)) + "\n\n"
+            self._t("bin_rule_removed", user_id, quantity=rule.quantity, rule=self._escape_html(rule.condition))
+            + "\n\n"
         )
         self._send_rule_list(chat_id, user_id, customer, prefix, page)
         return {"status": "success"}
@@ -142,7 +143,7 @@ class CustomerBinCommands(BinMessages):
             self.admin_user_id,
             name=self._html_customer_name(customer),
             quantity=rule.quantity,
-            rule=self._escape_html(rule.text),
+            rule=self._escape_html(rule.condition),
         )
         if rule.note:
             text += f"\n📝 {self._escape_html(rule.note)}"
