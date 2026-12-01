@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from handlers.admin.feedback_commands import FEEDBACK_PER_PAGE, AdminFeedbackCommands
+from handlers.admin.feedback_commands import FEEDBACK_PER_PAGE, QUOTE_LENGTH, AdminFeedbackCommands
 from handlers.customer.feedback_commands import MAX_LENGTH, MAX_PER_DAY, CustomerFeedbackCommands, clean_text
 from models.entities import Customer, Feedback
 from services.customer_deletion import CustomerDeletionService
@@ -62,6 +62,11 @@ def last_text(handler) -> str:
 def callbacks(handler) -> list[str]:
     markup = handler.sent.call_args.kwargs.get("reply_markup") or {"inline_keyboard": []}
     return [b["callback_data"] for row in markup["inline_keyboard"] for b in row]
+
+
+def rows(handler) -> list[list[str]]:
+    markup = handler.sent.call_args.kwargs.get("reply_markup") or {"inline_keyboard": []}
+    return [[b["callback_data"] for b in row] for row in markup["inline_keyboard"]]
 
 
 def add_feedback(db, customer, text="it breaks", kind="bug", age_minutes=0) -> Feedback:
@@ -182,7 +187,7 @@ class TestFeedbackList:
         assert admin_handler.handle_feedback(ADMIN_ID, []) == {"status": "success", "feedback": 0}
         assert last_text(admin_handler) == admin_handler._t("feedback_empty", ADMIN_ID)
 
-    def test_newest_first_escaped_with_a_button_each(self, db, admin_handler, jan):
+    def test_newest_first_escaped_with_three_buttons_each(self, db, admin_handler, jan):
         old = add_feedback(db, jan, "old <i>one</i>", "bug", age_minutes=60)
         new = add_feedback(db, jan, "new & idea", "idea")
 
@@ -193,10 +198,35 @@ class TestFeedbackList:
         assert text.index("1. 💡 <b>Jan &lt;b&gt;J&lt;/b&gt;</b>") < text.index("2. 🐞")
         assert "\nnew &amp; idea" in text and "\nold &lt;i&gt;one&lt;/i&gt;" in text
         assert admin_handler.sent.call_args.kwargs["parse_mode"] == "HTML"
-        assert callbacks(admin_handler) == [
-            f"feedback_remove_{new.feedback_id}_1",
-            f"feedback_remove_{old.feedback_id}_1",
+        assert rows(admin_handler) == [
+            [f"feedback_{action}_{new.feedback_id}_1" for action in ("done", "reject", "remove")],
+            [f"feedback_{action}_{old.feedback_id}_1" for action in ("done", "reject", "remove")],
         ]
+
+    def test_closed_ones_only_with_all(self, db, admin_handler, jan):
+        done = add_feedback(db, jan, "fixed one", age_minutes=2)
+        rejected = add_feedback(db, jan, "no way", age_minutes=1)
+        still_open = add_feedback(db, jan, "still open")
+        db.close_feedback(done.feedback_id, "done")
+        db.close_feedback(rejected.feedback_id, "rejected")
+
+        assert admin_handler.handle_feedback(ADMIN_ID, [])["feedback"] == 1
+        assert "fixed one" not in last_text(admin_handler)
+
+        assert admin_handler.handle_feedback(ADMIN_ID, ["ALL"])["feedback"] == 3
+        text = last_text(admin_handler)
+        assert text.startswith(admin_handler._t("feedback_header_all", ADMIN_ID, count=3))
+        assert "· ✅\nfixed one" in text and "· 🚫\nno way" in text
+        assert rows(admin_handler) == [
+            [f"feedback_{action}_{still_open.feedback_id}_1_a" for action in ("done", "reject", "remove")],
+            [f"feedback_remove_{rejected.feedback_id}_1_a"],  # closed: only delete
+            [f"feedback_remove_{done.feedback_id}_1_a"],
+        ]
+
+    def test_all_without_any(self, admin_handler):
+        admin_handler.handle_feedback(ADMIN_ID, ["all"])
+
+        assert last_text(admin_handler) == admin_handler._t("feedback_empty_all", ADMIN_ID)
 
     def test_paginated(self, db, admin_handler, jan):
         for age in range(FEEDBACK_PER_PAGE + 1):
@@ -207,6 +237,9 @@ class TestFeedbackList:
         text = last_text(admin_handler)
         assert f"text{FEEDBACK_PER_PAGE}" in text and "text0" not in text
         assert "page_feedback_1" in callbacks(admin_handler)
+
+        admin_handler.handle_feedback_page(ADMIN_ID, 2, show_all=True)
+        assert "page_feedback_all_1" in callbacks(admin_handler)
 
     def test_a_page_past_the_end_is_the_last(self, db, admin_handler, jan):
         add_feedback(db, jan)
@@ -225,24 +258,112 @@ class TestFeedbackList:
             assert admin_handler.handle_feedback(ADMIN_ID, []) == {"status": "error"}
 
 
+class TestClose:
+    @pytest.mark.parametrize("kind", ["bug", "idea"])
+    @pytest.mark.parametrize("status", ["done", "rejected"])
+    def test_closed_the_customer_told_and_the_page_sent_again(self, db, admin_handler, jan, kind, status):
+        feedback = add_feedback(db, jan, "the <button> & co", kind)
+
+        result = admin_handler.handle_close_feedback(ADMIN_ID, feedback.feedback_id, status, 1)
+
+        assert result == {"status": "success", "customer_told": True}
+        stored = db.get_feedback(feedback.feedback_id)
+        assert stored.status == status and stored.closed_at is not None
+        notice, page = admin_handler.sent.call_args_list
+        assert notice.args == (
+            JAN,
+            admin_handler._t(f"feedback_customer_{kind}_{status}", JAN, text="the &lt;button&gt; &amp; co"),
+        )
+        assert notice.kwargs["parse_mode"] == "HTML"
+        assert page.args[0] == ADMIN_ID
+        assert page.args[1] == (
+            admin_handler._t(f"feedback_closed_{status}", ADMIN_ID)
+            + "\n\n"
+            + admin_handler._t("feedback_empty", ADMIN_ID)
+        )
+
+    def test_a_long_text_is_quoted_shortly(self, db, admin_handler, jan):
+        feedback = add_feedback(db, jan, "word " * 100)
+
+        admin_handler.handle_close_feedback(ADMIN_ID, feedback.feedback_id, "done", 1)
+
+        quote = ("word " * 100)[:QUOTE_LENGTH].rstrip() + "…"
+        assert admin_handler.sent.call_args_list[0].args[1] == admin_handler._t(
+            "feedback_customer_bug_done", JAN, text=quote
+        )
+
+    def test_a_second_tap_tells_nobody_again(self, db, admin_handler, jan):
+        feedback = add_feedback(db, jan)
+        admin_handler.handle_close_feedback(ADMIN_ID, feedback.feedback_id, "done", 1)
+        admin_handler.sent.reset_mock()
+
+        admin_handler.handle_close_feedback(ADMIN_ID, feedback.feedback_id, "rejected", 1)
+
+        assert [c.args[0] for c in admin_handler.sent.call_args_list] == [ADMIN_ID]
+        assert last_text(admin_handler).startswith(admin_handler._t("feedback_already_closed", ADMIN_ID))
+        assert db.get_feedback(feedback.feedback_id).status == "done"
+
+    def test_the_customer_cannot_be_told(self, db, admin_handler):
+        orphan = Feedback(customer_id="deadbeef-0000-0000-0000-000000000000", text="orphan")
+        db.create_feedback(orphan)
+
+        result = admin_handler.handle_close_feedback(ADMIN_ID, orphan.feedback_id, "rejected", 1)
+
+        assert result == {"status": "success", "customer_told": False}
+        assert last_text(admin_handler).startswith(admin_handler._t("feedback_closed_rejected_not_told", ADMIN_ID))
+
+    def test_the_admin_is_not_told_about_their_own(self, db, admin_handler, admin_customer):
+        feedback = add_feedback(db, admin_customer)
+
+        assert admin_handler.handle_close_feedback(ADMIN_ID, feedback.feedback_id, "done", 1)["customer_told"] is False
+        assert admin_handler.sent.call_count == 1
+
+    def test_from_the_all_list_the_all_list_again(self, db, admin_handler, jan):
+        feedback = add_feedback(db, jan)
+
+        admin_handler.handle_close_feedback(ADMIN_ID, feedback.feedback_id, "done", 1, show_all=True)
+
+        assert admin_handler._t("feedback_header_all", ADMIN_ID, count=1) in last_text(admin_handler)
+        assert callbacks(admin_handler) == [f"feedback_remove_{feedback.feedback_id}_1_a"]
+
+    def test_unknown(self, admin_handler):
+        admin_handler.handle_close_feedback(ADMIN_ID, "0f1e2d3c-0000-0000-0000-000000000000", "done", 1)
+
+        assert last_text(admin_handler).startswith(admin_handler._t("feedback_not_found", ADMIN_ID))
+
+    def test_a_failed_update(self, db, admin_handler, jan):
+        feedback = add_feedback(db, jan)
+
+        with patch.object(db, "close_feedback", return_value="error"):
+            admin_handler.handle_close_feedback(ADMIN_ID, feedback.feedback_id, "done", 1)
+
+        assert [c.args[0] for c in admin_handler.sent.call_args_list] == [ADMIN_ID]
+        assert last_text(admin_handler).startswith(admin_handler._t("feedback_close_failed", ADMIN_ID))
+
+
 class TestRemove:
-    def test_removed_and_the_page_sent_again(self, db, admin_handler, jan):
+    def test_removed_silently_and_the_page_sent_again(self, db, admin_handler, jan):
         gone = add_feedback(db, jan, "gone", age_minutes=1)
         kept = add_feedback(db, jan, "kept")
 
         assert admin_handler.handle_remove_feedback(ADMIN_ID, gone.feedback_id, 1) == {"status": "success"}
 
         assert db.get_feedback(gone.feedback_id) is None
+        assert [c.args[0] for c in admin_handler.sent.call_args_list] == [ADMIN_ID]  # the customer hears nothing
         assert last_text(admin_handler).startswith(admin_handler._t("feedback_removed", ADMIN_ID))
-        assert callbacks(admin_handler) == [f"feedback_remove_{kept.feedback_id}_1"]
+        assert callbacks(admin_handler) == [
+            f"feedback_{action}_{kept.feedback_id}_1" for action in ("done", "reject", "remove")
+        ]
 
-    def test_the_last_one(self, db, admin_handler, jan):
-        only = add_feedback(db, jan)
+    def test_a_closed_one(self, db, admin_handler, jan):
+        closed = add_feedback(db, jan)
+        db.close_feedback(closed.feedback_id, "done")
 
-        admin_handler.handle_remove_feedback(ADMIN_ID, only.feedback_id, 2)
+        admin_handler.handle_remove_feedback(ADMIN_ID, closed.feedback_id, 1, show_all=True)
 
+        assert db.get_feedback(closed.feedback_id) is None
         assert last_text(admin_handler) == (
-            admin_handler._t("feedback_removed", ADMIN_ID) + "\n\n" + admin_handler._t("feedback_empty", ADMIN_ID)
+            admin_handler._t("feedback_removed", ADMIN_ID) + "\n\n" + admin_handler._t("feedback_empty_all", ADMIN_ID)
         )
 
     def test_unknown(self, admin_handler):
@@ -258,6 +379,16 @@ class TestRemove:
 
         assert last_text(admin_handler).startswith(admin_handler._t("feedback_remove_failed", ADMIN_ID))
         assert db.get_feedback(feedback.feedback_id) is not None
+
+
+class TestCloseInTheDatabase:
+    def test_only_open_feedback_and_only_once(self, db, jan):
+        feedback = add_feedback(db, jan)
+
+        assert db.close_feedback(feedback.feedback_id, "rejected") == "closed"
+        assert db.close_feedback(feedback.feedback_id, "done") == "not_open"
+        assert db.close_feedback("0f1e2d3c-0000-0000-0000-000000000000", "done") == "not_open"
+        assert db.get_feedback(feedback.feedback_id).status == "rejected"
 
 
 class TestPersonalData:

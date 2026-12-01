@@ -212,9 +212,13 @@ has every admin command.
 - `/bins [customer]` - All BIN rules grouped by customer, or those of one customer, with the notes and a 🗑 per rule
   (paginated, also the BIN button in the Users section of `/admin`; more than one matching customer: a button per
   customer). The customer is told when the admin removes one of their rules
-- `/feedback` - The bug reports (`/bug`) and ideas (`/idea`) of customers, newest first, 4 per page, each with the
-  customer, the time and the text (escaped) and a 🗑 that removes it once dealt with (also the 💬 button in the Users
-  section of `/admin`). The admin gets a message with every new report or idea; the admin's own are not announced
+- `/feedback [all]` - The open bug reports (`/bug`) and ideas (`/idea`) of customers, newest first, 4 per page, each
+  with the customer, the time and the text (escaped) (also the 💬 button in the Users section of `/admin`). Each open
+  one has three buttons: ✅ done (closed, the customer is thanked), 🚫 rejected (closed, the customer is told it will
+  not be done) and 🗑 delete (permanent and silent). The customer's message quotes the start of their text (100
+  characters) in their own language; closing is a conditional write, so a second tap tells nobody again. Closed ones
+  stay until deleted: `/feedback all` lists them too, marked ✅ or 🚫, with only the 🗑. The admin gets a message with
+  every new report or idea; the admin's own are not announced, and the admin is not told when closing their own
 - `/bin_test <offer_id>` - Which BIN rules match an offer and how many each customer would buy, without ordering (any
   offer status; a customer who is not approved is marked: nothing is bought for them)
 - `/cancel_order <order_id>` - Cancel customer order (button confirmation)

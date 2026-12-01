@@ -204,7 +204,8 @@ class TestFeedbackInThePrivacyStatement:
 
         assert "Foutmeldingen en ideeën die je stuurt" in body
         assert "alleen de beheerder leest ze" in body
-        assert "Foutmeldingen en ideeën</strong> worden bewaard tot de beheerder ze heeft afgehandeld" in body
+        assert "Foutmeldingen en ideeën</strong> worden bewaard tot de beheerder ze verwijdert" in body
+        assert "afgehandeld of afgewezen, dan krijg je daarover bericht" in body
         assert "net als je BIN-regels en je foutmeldingen en ideeën" in body
 
     def test_the_register_has_feedback_as_its_own_processing(self):

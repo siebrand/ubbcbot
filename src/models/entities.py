@@ -187,6 +187,12 @@ class FeedbackKind(Enum):
     IDEA = "idea"
 
 
+class FeedbackStatus(Enum):
+    OPEN = "open"
+    DONE = "done"  # closed by the admin: fixed or carried out, the customer is thanked
+    REJECTED = "rejected"  # closed by the admin: not done, the customer is told
+
+
 @dataclass
 class Feedback:
     """A bug report or an idea sent by a customer (/bug, /idea). Only the admin reads them; the text is free text:
@@ -196,7 +202,9 @@ class Feedback:
     customer_id: str = ""
     kind: str = FeedbackKind.BUG.value
     text: str = ""
+    status: str = FeedbackStatus.OPEN.value
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    closed_at: datetime | None = None
 
 
 @dataclass

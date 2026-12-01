@@ -250,7 +250,10 @@ CMD = [
     (f"bin_unskip_7_{CID}", C("offer", call.handle_bin_unskip(CHAT, "7", CID))),
     (f"bin_for_customer_{CID}", C("admin_bin", call.handle_bin_for_customer_select(CHAT, CID))),
     ("cmd:feedback", C("admin_feedback", call.handle_feedback(CHAT, []))),
-    (f"feedback_remove_{CID}_2", C("admin_feedback", call.handle_remove_feedback(CHAT, CID, 2))),
+    (f"feedback_remove_{CID}_2", C("admin_feedback", call.handle_remove_feedback(CHAT, CID, 2, False))),
+    (f"feedback_remove_{CID}_2_a", C("admin_feedback", call.handle_remove_feedback(CHAT, CID, 2, True))),
+    (f"feedback_done_{CID}_1", C("admin_feedback", call.handle_close_feedback(CHAT, CID, "done", 1, False))),
+    (f"feedback_reject_{CID}_3_a", C("admin_feedback", call.handle_close_feedback(CHAT, CID, "rejected", 3, True))),
     (
         "bin_admin_remove_0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
         C("admin_bin", call.handle_admin_remove_rule(CHAT, "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")),
@@ -340,7 +343,8 @@ PAGE_ADMIN = [
     (f"page_list_user_orders_{CID}_3", C("admin_order", call.viewing.show_user_orders(CHAT, CUSTOMER_OBJ, 3))),
     ("page_bins_2", C("admin_bin", call.handle_bins_page(CHAT, 2))),
     (f"page_bins_{CID}_3", C("admin_bin", call.handle_bins_page(CHAT, 3, CID))),
-    ("page_feedback_2", C("admin_feedback", call.handle_feedback_page(CHAT, 2))),
+    ("page_feedback_2", C("admin_feedback", call.handle_feedback_page(CHAT, 2, False))),
+    ("page_feedback_all_3", C("admin_feedback", call.handle_feedback_page(CHAT, 3, True))),
     ("page_foo_2", Silent()),  # unknown type
     ("page_x", Silent()),  # too short
 ]

@@ -85,8 +85,9 @@ marketingdoeleinden.
   verzoek verwijderd (zie hieronder).
 - **BIN-regels** worden bewaard tot jij of de beheerder ze verwijdert, of tot je
   account wordt verwijderd.
-- **Foutmeldingen en ideeën** worden bewaard tot de beheerder ze heeft
-  afgehandeld en verwijdert, of tot je account wordt verwijderd.
+- **Foutmeldingen en ideeën** worden bewaard tot de beheerder ze verwijdert, of
+  tot je account wordt verwijderd. Wordt je melding of idee afgehandeld of
+  afgewezen, dan krijg je daarover bericht.
 - **Technische logbestanden** (met je Telegram-gebruikers-ID) worden maximaal
   7 dagen bewaard.
 

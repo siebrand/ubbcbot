@@ -162,11 +162,23 @@ class CallbackHandler:
                 ctx["chat_id"], match.group(1)
             ),
         )
-        # 🗑 under /feedback (admin only): a bug report or idea, then the same page again
+        # ✅, 🚫 and 🗑 under /feedback (admin only): close a bug report or idea as done or rejected (the customer is
+        # told), or delete it (silent); then the same page of the same list (_a: /feedback all) again
         self.router.register(
-            r"^feedback_remove_([0-9a-f-]+)_(\d+)$",
+            r"^feedback_(done|reject)_([0-9a-f-]+)_(\d+)(_a)?$",
+            lambda match, ctx: self.handlers["admin_feedback"].handle_close_feedback(
+                ctx["chat_id"],
+                match.group(2),
+                "done" if match.group(1) == "done" else "rejected",
+                int(match.group(3)),
+                bool(match.group(4)),
+            ),
+            keyboard=DELETE_MESSAGE,
+        )
+        self.router.register(
+            r"^feedback_remove_([0-9a-f-]+)_(\d+)(_a)?$",
             lambda match, ctx: self.handlers["admin_feedback"].handle_remove_feedback(
-                ctx["chat_id"], match.group(1), int(match.group(2))
+                ctx["chat_id"], match.group(1), int(match.group(2)), bool(match.group(3))
             ),
             keyboard=DELETE_MESSAGE,
         )
@@ -553,8 +565,10 @@ class CallbackHandler:
         )
 
         register(
-            r"^page_feedback_(\d+)$",
-            lambda m, ctx: self.handlers["admin_feedback"].handle_feedback_page(ctx["chat_id"], int(m.group(1))),
+            r"^page_feedback_(all_)?(\d+)$",
+            lambda m, ctx: self.handlers["admin_feedback"].handle_feedback_page(
+                ctx["chat_id"], int(m.group(2)), bool(m.group(1))
+            ),
         )
 
         # Anything else that starts with page_ is not a list we know: nothing happens

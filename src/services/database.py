@@ -435,6 +435,10 @@ class DynamoDBService:
         """The feedback of a customer, oldest first; None when it could not be read"""
         return self.feedback_repo.list_by_customer(customer_id)
 
+    def close_feedback(self, feedback_id: str, status: str) -> str:
+        """Close open feedback as done or rejected: "closed", "not_open" or "error" """
+        return self.feedback_repo.close(feedback_id, status)
+
     def delete_feedback(self, feedback_id: str) -> bool:
         return self.feedback_repo.delete(feedback_id)
 

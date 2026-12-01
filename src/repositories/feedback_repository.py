@@ -1,8 +1,10 @@
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
-from models.entities import Feedback
+from botocore.exceptions import ClientError
+
+from models.entities import Feedback, FeedbackStatus
 from repositories.base_repository import BaseRepository
 
 logger = logging.getLogger(__name__)
@@ -18,8 +20,9 @@ class FeedbackRepository(BaseRepository):
     @staticmethod
     def _to_feedback(item: dict[str, Any]) -> Feedback:
         item = dict(item)
-        if isinstance(item.get("created_at"), str):
-            item["created_at"] = datetime.fromisoformat(item["created_at"])
+        for key in ("created_at", "closed_at"):
+            if isinstance(item.get(key), str):
+                item[key] = datetime.fromisoformat(item[key])
         return Feedback(**item)
 
     def create(self, feedback: Feedback) -> bool:
@@ -60,6 +63,32 @@ class FeedbackRepository(BaseRepository):
         except Exception as e:
             logger.error(f"Error listing feedback: {type(e).__name__}")
             return None
+
+    def close(self, feedback_id: str, status: str) -> str:
+        """Close open feedback as ``status`` (done or rejected). Conditional, so a second tap (or a second admin
+        device) cannot close it twice and tell the customer twice. "closed", "not_open" (gone or already closed) or
+        "error"."""
+        try:
+            self.table.update_item(
+                Key={"feedback_id": feedback_id},
+                UpdateExpression="SET #status = :status, closed_at = :now",
+                ConditionExpression="attribute_exists(feedback_id) AND #status = :open",
+                ExpressionAttributeNames={"#status": "status"},
+                ExpressionAttributeValues={
+                    ":status": status,
+                    ":open": FeedbackStatus.OPEN.value,
+                    ":now": datetime.now(UTC).isoformat(),
+                },
+            )
+            return "closed"
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                return "not_open"
+            logger.error(f"Error closing feedback {feedback_id}: {type(e).__name__}")
+            return "error"
+        except Exception as e:
+            logger.error(f"Error closing feedback {feedback_id}: {type(e).__name__}")
+            return "error"
 
     def delete(self, feedback_id: str) -> bool:
         try:

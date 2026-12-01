@@ -69,9 +69,9 @@ De bijbehorende informatie voor betrokkenen staat in de
 | **Doel** | Fouten in de bot herstellen en de bot verbeteren met meldingen (`/bug`) en ideeën (`/idea`) van leden |
 | **Grondslag** | Gerechtvaardigd belang (een bot die werkt en verbetert); het lid stuurt de melding zelf |
 | **Betrokkenen** | Goedgekeurde leden die een melding of idee sturen |
-| **Categorieën gegevens** | Klant-ID, het soort (fout of idee), de tekst zoals gestuurd (zonder onzichtbare tekens, max. 800 tekens) en het tijdstip. De tekst komt niet in logbestanden |
-| **Ontvangers** | AWS (opslag); de beheerder (in een bericht en met `/feedback`). Het lid kan de melding niet teruglezen, wel opvragen met `/my_data` |
-| **Bewaartermijn** | Tot de beheerder de melding heeft afgehandeld en verwijdert, of tot het account wordt verwijderd |
+| **Categorieën gegevens** | Klant-ID, het soort (fout of idee), de tekst zoals gestuurd (zonder onzichtbare tekens, max. 800 tekens), het tijdstip, en de status (open, afgehandeld of afgewezen) met het tijdstip van afsluiten. De tekst komt niet in logbestanden |
+| **Ontvangers** | AWS (opslag); de beheerder (in een bericht en met `/feedback`). Het lid kan de melding niet teruglezen, wel opvragen met `/my_data`; bij afhandelen of afwijzen krijgt het lid bericht met het begin van de tekst |
+| **Bewaartermijn** | Tot de beheerder de melding verwijdert (ook afgesloten meldingen blijven tot dan bewaard), of tot het account wordt verwijderd |
 
 ## 3. Verwerkers
 
