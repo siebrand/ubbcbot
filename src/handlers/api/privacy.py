@@ -1,14 +1,15 @@
-"""Public GET /privacy endpoint.
+"""Public GET /privacy and GET /bin-help endpoints.
 
-Serves the privacy statement (src/handlers/api/resources/privacy_statement.md) as rendered
-HTML so customers can open it from a link in Telegram. The Markdown is converted
-with the `markdown` library (tables + sane lists) and wrapped in a small styled
-page.
+Serve the privacy statement (src/handlers/api/resources/privacy_statement.md) and the BIN help page
+(resources/bin_help.md) as rendered HTML, so customers can open them from a link in Telegram. The page is picked
+by the request path from a fixed table: nothing in the request becomes a file path. The Markdown is converted with
+the `markdown` library (tables + sane lists) and wrapped in a small styled page.
 """
 
 import base64
 import logging
 import os
+from dataclasses import dataclass
 from typing import Any
 
 import markdown
@@ -20,8 +21,26 @@ configure_logging()
 
 _BASE_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "resources")
 _STATEMENT_PATH = os.path.join(_BASE_DIR, "privacy_statement.md")
+_BIN_HELP_PATH = os.path.join(_BASE_DIR, "bin_help.md")
 _LOGO_PATH = os.path.join(_BASE_DIR, "ubbc_logo.jpg")
-_CACHE_TTL = 3600  # seconds; the statement changes rarely
+_CACHE_TTL = 3600  # seconds; the pages change rarely
+
+
+@dataclass(frozen=True)
+class _Page:
+    path: str
+    title: str
+    unavailable: str  # the text of the error page
+
+
+PRIVACY = "/privacy"
+BIN_HELP = "/bin-help"
+_PAGES = {
+    PRIVACY: _Page(_STATEMENT_PATH, "Privacyverklaring UBBC Bot", "Privacyverklaring is tijdelijk niet beschikbaar."),
+    BIN_HELP: _Page(
+        _BIN_HELP_PATH, "BIN: automatisch bestellen | UBBC Bot", "De BIN-uitleg is tijdelijk niet beschikbaar."
+    ),
+}
 
 _PAGE_TEMPLATE = """<!DOCTYPE html>
 <html lang="nl">
@@ -29,7 +48,7 @@ _PAGE_TEMPLATE = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Privacyverklaring UBBC Bot</title>
+<title>{title}</title>
 <style>
   body {{ font-family: -apple-system, system-ui, sans-serif; line-height: 1.6;
          max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }}
@@ -86,20 +105,34 @@ def _logo_img() -> str:
         return ""
 
 
-# Built once per warm Lambda container: the statement does not change during a
-# container's life, so render it lazily and reuse the HTML across invocations.
-_cached_page: str | None = None
+# Built once per warm Lambda container and page: the pages do not change during a container's life, so render them
+# lazily and reuse the HTML across invocations.
+_cached_pages: dict[str, str] = {}
 
 
-def _get_page() -> str:
-    global _cached_page
-    if _cached_page is None:
-        with _safe_open(_STATEMENT_PATH, "r") as f:
-            _cached_page = _PAGE_TEMPLATE.format(logo=_logo_img(), content=_render(f.read()))
-    return _cached_page
+def _get_page(resource: str = PRIVACY) -> str:
+    if resource not in _cached_pages:
+        page = _PAGES[resource]
+        with _safe_open(page.path, "r") as f:
+            _cached_pages[resource] = _PAGE_TEMPLATE.format(
+                title=page.title, logo=_logo_img(), content=_render(f.read())
+            )
+    return _cached_pages[resource]
+
+
+def _error_page(text: str) -> str:
+    return f"<!DOCTYPE html><html><body><p>{text}</p></body></html>"
 
 
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    # The API Gateway resource of the route (/privacy or /bin-help); without one, the privacy statement
+    resource = (event or {}).get("resource") or PRIVACY
+    if resource not in _PAGES:
+        return {
+            "statusCode": 404,
+            "headers": {"Content-Type": "text/html; charset=utf-8"},
+            "body": _error_page("Niet gevonden."),
+        }
     try:
         return {
             "statusCode": 200,
@@ -107,12 +140,12 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
                 "Content-Type": "text/html; charset=utf-8",
                 "Cache-Control": f"max-age={_CACHE_TTL}",
             },
-            "body": _get_page(),
+            "body": _get_page(resource),
         }
     except Exception as e:
-        logger.error(f"Error in privacy API: {e}")
+        logger.error(f"Error in page API ({resource}): {e}")
         return {
             "statusCode": 500,
             "headers": {"Content-Type": "text/html; charset=utf-8"},
-            "body": "<!DOCTYPE html><html><body><p>Privacyverklaring is tijdelijk niet beschikbaar.</p></body></html>",
+            "body": _error_page(_PAGES[resource].unavailable),
         }

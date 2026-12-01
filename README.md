@@ -279,6 +279,8 @@ has every admin command.
   offer published later whose name matches is bought for you before it is announced (quantity 1 to 3, a size such as
   `33cl` or `2x33cl` narrows it down, `*` at the start or end of a word, style or `not:` entry). The answer gives the
   rule as understood and which of the last 20 published offers it would have bought. Without a rule: the examples
+- `/bin_help` - A link to the BIN help page (`GET /bin-help`, in Dutch, served like the privacy statement; source
+  `src/handlers/api/resources/bin_help.md`). `/bin`, the `/bin_add` examples and its errors end with the link too
 
 ## Static Analysis
 

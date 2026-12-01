@@ -174,6 +174,7 @@ CUSTOMER_COMMANDS = [
     customer_row("/my_data", "data_export", "handle_my_data", U),
     customer_row("/bin", "customer_bin", "handle_bin", T, U, ARGS),
     customer_row("/bin_add 2x folkingebrew style:ipa", "customer_bin", "handle_bin_add", T, U, ARGS),
+    customer_row("/bin_help", "customer_bin", "handle_bin_help", T, U, ARGS),
 ]
 
 ADMIN_COMMANDS = [

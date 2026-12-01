@@ -108,7 +108,7 @@ class TestPrivacyApi:
         assert "<p>wrapped onto a second line.</p>" not in rendered
 
 
-class TestEnsurePrivacyUrl:
+class TestEnsurePublicUrls:
     def test_derives_url_from_request(self, monkeypatch):
         import handlers.webhook as webhook
 
@@ -117,21 +117,21 @@ class TestEnsurePrivacyUrl:
             "headers": {"Host": "abc123.execute-api.eu-north-1.amazonaws.com"},
             "requestContext": {"stage": "test"},
         }
-        webhook._ensure_privacy_url(event)
+        webhook._ensure_public_urls(event)
         assert os.environ["PRIVACY_URL"] == "https://abc123.execute-api.eu-north-1.amazonaws.com/test/privacy"
 
     def test_does_not_overwrite_existing(self, monkeypatch):
         import handlers.webhook as webhook
 
         monkeypatch.setenv("PRIVACY_URL", "https://preset/privacy")
-        webhook._ensure_privacy_url({"headers": {"Host": "h"}, "requestContext": {"stage": "test"}})
+        webhook._ensure_public_urls({"headers": {"Host": "h"}, "requestContext": {"stage": "test"}})
         assert os.environ["PRIVACY_URL"] == "https://preset/privacy"
 
     def test_noop_when_fields_missing(self, monkeypatch):
         import handlers.webhook as webhook
 
         monkeypatch.delenv("PRIVACY_URL", raising=False)
-        webhook._ensure_privacy_url({})
+        webhook._ensure_public_urls({})
         assert "PRIVACY_URL" not in os.environ
 
 

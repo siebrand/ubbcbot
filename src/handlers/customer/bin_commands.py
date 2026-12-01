@@ -5,6 +5,7 @@ are free text: they are escaped in every message and never logged.
 """
 
 import logging
+import os
 from typing import Any
 
 from handlers.bin_messages import BinMessages
@@ -15,6 +16,19 @@ logger = logging.getLogger()
 
 
 class CustomerBinCommands(BinMessages):
+    # --- /bin_help ----------------------------------------------------------------------------------------
+
+    def handle_bin_help(self, chat_id: int, user_id: int, args: list | None = None) -> dict[str, Any]:
+        """Handle /bin_help: a link to the help page (Dutch, like the privacy statement)"""
+        url = os.environ.get("BIN_HELP_URL", "")
+        self._send_message(chat_id, self._t("bin_help_info", user_id, url=url), parse_mode="HTML")
+        return {"status": "success"}
+
+    def _help_link(self, reader: int) -> str:
+        """The link to the help page, to end a message with; nothing while the URL is not known yet"""
+        url = os.environ.get("BIN_HELP_URL")
+        return "\n\n" + self._t("bin_help_link", reader, url=url) if url else ""
+
     # --- /bin ---------------------------------------------------------------------------------------------
 
     def handle_bin(self, chat_id: int, user_id: int, args: list | None = None) -> dict[str, Any]:
@@ -31,7 +45,7 @@ class CustomerBinCommands(BinMessages):
             return {"status": "error"}
         if not rules:
             text = prefix + self._t("bin_list_empty", user_id) + "\n\n" + self._t("bin_usage", user_id)
-            self._send_message(chat_id, text, parse_mode="HTML")
+            self._send_message(chat_id, text + self._help_link(user_id), parse_mode="HTML")
             return {"status": "success", "rules": 0}
 
         lines = [self._t("bin_list_header", user_id, count=len(rules))]
@@ -41,7 +55,8 @@ class CustomerBinCommands(BinMessages):
             buttons.append({"text": f"🗑 {number}", "callback_data": f"bin_remove_{rule.rule_id}"})
         lines.append(self._t("bin_list_footer", user_id))
         keyboard = {"inline_keyboard": self.remove_keyboard(buttons)}
-        self._send_message(chat_id, prefix + "\n\n".join(lines), parse_mode="HTML", reply_markup=keyboard)
+        text = prefix + "\n\n".join(lines) + self._help_link(user_id)
+        self._send_message(chat_id, text, parse_mode="HTML", reply_markup=keyboard)
         return {"status": "success", "rules": len(rules)}
 
     # --- /bin_add -----------------------------------------------------------------------------------------
@@ -49,7 +64,7 @@ class CustomerBinCommands(BinMessages):
     def handle_bin_add(self, chat_id: int, user_id: int, args: list) -> dict[str, Any]:
         """Handle /bin_add <rule>: save it, and answer with the rule as understood and what it would have bought"""
         if not args:
-            self._send_message(chat_id, self._t("bin_usage", user_id), parse_mode="HTML")
+            self._send_message(chat_id, self._t("bin_usage", user_id) + self._help_link(user_id), parse_mode="HTML")
             return {"status": "usage"}
         customer = self._own_customer(chat_id, user_id)
         if not customer:
@@ -57,7 +72,8 @@ class CustomerBinCommands(BinMessages):
 
         rule = parse(" ".join(args))
         if isinstance(rule, BinRuleError):
-            self._send_message(chat_id, self.rule_error_message(rule, user_id), parse_mode="HTML")
+            message = self.rule_error_message(rule, user_id) + self._help_link(user_id)
+            self._send_message(chat_id, message, parse_mode="HTML")
             return {"status": "invalid_rule"}
 
         rule.customer_id = customer.customer_id

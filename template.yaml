@@ -183,6 +183,12 @@ Resources:
             RestApiId: !Ref BotApi
             Path: /privacy
             Method: get
+        GetBinHelp:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BotApi
+            Path: /bin-help
+            Method: get
       Policies:
         - Version: '2012-10-17'
           Statement:
@@ -959,3 +965,7 @@ Outputs:
   PrivacyUrl:
     Description: Public URL for the rendered privacy statement
     Value: !Sub 'https://${BotApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/privacy'
+
+  BinHelpUrl:
+    Description: Public URL for the BIN help page
+    Value: !Sub 'https://${BotApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/bin-help'
