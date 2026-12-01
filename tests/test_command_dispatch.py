@@ -19,6 +19,7 @@ from unittest.mock import Mock, create_autospec
 import pytest
 
 from handlers.admin.admin_commands import AdminCommandsHandler
+from handlers.admin.bin_commands import AdminBinCommands
 from handlers.admin.credit_commands import CreditCommands
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
 from handlers.admin.import_handler import ImportHandler
@@ -53,6 +54,7 @@ GROUP = -100123
 MESSAGE_ID = 77
 
 HANDLER_CLASSES = {
+    "admin_bin": AdminBinCommands,
     "admin_commands": AdminCommandsHandler,
     "admin_order": AdminOrderCommands,
     "auth": AuthCommands,
@@ -209,6 +211,10 @@ ADMIN_COMMANDS = [
     admin_row("/delete_offer 7", "offer", "handle_delete_offer", AD, ARGS),
     admin_row("/create_order_for jan 7 2", "admin_order", "handle_create_order_for", AD, U, ARGS),
     admin_row("/order_for jan 7 2", "admin_order", "handle_create_order_for", AD, U, ARGS),
+    admin_row("/bin_for jan 2x tommie sjef note: PM", "admin_bin", "handle_bin_for", AD, ARGS),
+    admin_row("/bins", "admin_bin", "handle_bins", AD, ARGS),
+    admin_row("/bins jan", "admin_bin", "handle_bins", AD, ARGS),
+    admin_row("/bin_test 7", "admin_bin", "handle_bin_test", AD, ARGS),
     admin_row("/cancel_order abc12345", "admin_order", "handle_cancel_order", AD, ARGS),
     admin_row("/edit_order abc12345", "admin_order", "handle_edit_order", AD, ARGS),
     admin_row("/list_user_orders jan", "admin_order", "handle_list_user_orders", AD, ARGS),

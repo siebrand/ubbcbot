@@ -1,0 +1,329 @@
+"""/bin_for, /bins and /bin_test for the admin, against the (mocked) database"""
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from unittest.mock import patch
+
+import pytest
+
+from handlers.admin.bin_commands import AdminBinCommands, split_note
+from models.entities import BinRule, Customer, Offer, OfferStatus
+from services.database import DynamoDBService
+from services.offer_cache import OfferCache
+from services.user_cache import UserCache
+
+ADMIN_ID = 15005473
+
+
+@pytest.fixture
+def db(dynamodb):
+    UserCache.invalidate_cache()
+    OfferCache.invalidate_cache()
+    yield DynamoDBService()
+    UserCache.invalidate_cache()
+    OfferCache.invalidate_cache()
+
+
+def add_customer(db, telegram_id, first_name, last_name=None, status="approved", is_guest=False) -> Customer:
+    customer = Customer(
+        telegram_user_id=telegram_id,
+        first_name=first_name,
+        last_name=last_name,
+        authorization_status=status,
+        is_guest=is_guest,
+    )
+    db.create_customer(customer)
+    return customer
+
+
+@pytest.fixture
+def jan(db):
+    return add_customer(db, 101, "Jan", "Jansen")
+
+
+@pytest.fixture
+def handler(db):
+    handler = AdminBinCommands(db, ADMIN_ID, "test", "token")
+    with patch.object(handler, "_send_message", return_value={"success": True}) as send:
+        handler.sent = send
+        yield handler
+
+
+def last_text(handler) -> str:
+    return handler.sent.call_args.args[1]
+
+
+def callbacks(handler) -> list[str]:
+    markup = handler.sent.call_args.kwargs.get("reply_markup") or {"inline_keyboard": []}
+    return [b["callback_data"] for row in markup["inline_keyboard"] for b in row]
+
+
+def add_rule(db, customer_id, text="tommie", age=0, **fields) -> BinRule:
+    rule = BinRule(
+        customer_id=customer_id,
+        words=text.split(),
+        text=text,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=age),
+        **fields,
+    )
+    db.create_bin_rule(rule)
+    return rule
+
+
+class TestSplitNote:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("2x kromme haring", ("2x kromme haring", None)),
+            ("2x kromme haring note: PM 2026-11-30, t.me/x", ("2x kromme haring", "PM 2026-11-30, t.me/x")),
+            ("kromme NOTE:asked twice", ("kromme", "asked twice")),
+            ("kromme note:", ("kromme", None)),
+            ("kromme notes: x", ("kromme notes: x", None)),  # not the keyword
+            ("note: only a note", ("", "only a note")),
+        ],
+    )
+    def test_split(self, text, expected):
+        assert split_note(text) == expected
+
+
+class TestBinFor:
+    def test_too_few_arguments_give_the_usage(self, db, handler, jan):
+        assert handler.handle_bin_for(ADMIN_ID, ["jan"]) == {"status": "usage"}
+
+        assert last_text(handler) == handler._t("bin_for_usage", ADMIN_ID)
+        assert db.list_bin_rules() == []
+
+    def test_a_rule_with_a_note_for_a_customer(self, db, handler, jan):
+        args = ["jan", "10x", "kromme", "haring", "33cl", "note:", "PM", "<2026-11-30>"]
+        result = handler.handle_bin_for(ADMIN_ID, args)
+
+        assert result["status"] == "success"
+        [rule] = db.list_bin_rules_by_customer(jan.customer_id)
+        assert (rule.quantity, rule.words, rule.sizes) == (10, ["kromme", "haring"], ["33cl"])
+        assert (rule.text, rule.note, rule.created_by) == ("10x kromme haring 33cl", "PM <2026-11-30>", "admin")
+        text = last_text(handler)
+        assert text.startswith(handler._t("bin_for_added", ADMIN_ID, name="Jan Jansen"))
+        assert "📝 PM &lt;2026-11-30&gt;" in text
+        assert handler._t("bin_preview_none", ADMIN_ID, count=0) in text
+
+    def test_without_a_note(self, db, handler, jan):
+        handler.handle_bin_for(ADMIN_ID, ["jan", "tommie"])
+
+        [rule] = db.list_bin_rules()
+        assert rule.note is None
+        assert "📝" not in last_text(handler)
+
+    def test_a_guest(self, db, handler):
+        guest = add_customer(db, -1, "Gast", is_guest=True)
+
+        assert handler.handle_bin_for(ADMIN_ID, ["gast", "tommie"])["status"] == "success"
+        assert [r.customer_id for r in db.list_bin_rules()] == [guest.customer_id]
+
+    def test_by_customer_id_prefix(self, db, handler, jan):
+        add_customer(db, 102, "Janneke")
+
+        assert handler.handle_bin_for(ADMIN_ID, [jan.customer_id[:8], "tommie"])["status"] == "success"
+        assert [r.customer_id for r in db.list_bin_rules()] == [jan.customer_id]
+
+    def test_more_than_one_match_asks_for_a_more_specific_name(self, db, handler, jan):
+        add_customer(db, 102, "Janneke")
+
+        assert handler.handle_bin_for(ADMIN_ID, ["jan", "tommie"]) == {"status": "ambiguous"}
+
+        assert db.list_bin_rules() == []
+        text = last_text(handler)
+        assert "Jan Jansen" in text and "Janneke" in text and jan.customer_id[:8] in text
+
+    @pytest.mark.parametrize("status", ["unauthorized", "rejected"])
+    def test_only_approved_customers(self, db, handler, status):
+        add_customer(db, 103, "Kees", status=status)
+
+        assert handler.handle_bin_for(ADMIN_ID, ["kees", "tommie"]) == {"status": "user_not_found"}
+        assert last_text(handler) == handler._t("user_not_found", ADMIN_ID, identifier="kees")
+        assert db.list_bin_rules() == []
+
+    def test_an_invalid_rule(self, db, handler, jan):
+        assert handler.handle_bin_for(ADMIN_ID, ["jan", "11x", "tommie"]) == {"status": "invalid_rule"}
+
+        assert last_text(handler) == (
+            handler._t("bin_error_quantity", ADMIN_ID, max=10) + "\n\n" + handler._t("bin_for_usage_hint", ADMIN_ID)
+        )
+        assert db.list_bin_rules() == []
+
+    def test_a_save_failure(self, db, handler, jan):
+        with patch.object(db, "create_bin_rule", return_value=False):
+            assert handler.handle_bin_for(ADMIN_ID, ["jan", "tommie"]) == {"status": "error"}
+
+    def test_the_preview_and_the_hint(self, db, handler, jan):
+        db.create_offer(Offer(offer_id=4, name="Folkingebrew Hop (IPA) 33cl", status=OfferStatus.ACTIVE.value))
+
+        handler.handle_bin_for(ADMIN_ID, ["jan", "folkingebrew"])
+        assert "• #4 Folkingebrew Hop (IPA) 33cl" in last_text(handler)
+
+        handler.handle_bin_for(ADMIN_ID, ["jan", "folkingebrew", "ipa"])
+        assert handler._t("bin_style_hint", ADMIN_ID, style="ipa") in last_text(handler)
+
+
+class TestBins:
+    def test_no_rules(self, handler):
+        assert handler.handle_bins(ADMIN_ID, []) == {"status": "success", "rules": 0}
+        assert last_text(handler) == handler._t("bins_empty", ADMIN_ID)
+
+    def test_grouped_by_customer_with_notes_and_a_button_each(self, db, handler, jan):
+        piet = add_customer(db, 102, "Piet")
+        r1 = add_rule(db, piet.customer_id, "alvinne", age=1)
+        r2 = add_rule(db, jan.customer_id, "kromme", age=3, created_by="admin", note="PM & co")
+        r3 = add_rule(db, jan.customer_id, "tommie", age=2)
+
+        assert handler.handle_bins(ADMIN_ID, []) == {"status": "success", "rules": 3}
+
+        text = last_text(handler)
+        assert text.index("<b>Jan Jansen</b>") < text.index("1. 1× <code>tommie</code>")
+        assert text.index("2. 1× <code>kromme</code>") < text.index("<b>Piet</b>") < text.index("3. 1× <code>alvinne")
+        assert "📝 PM &amp; co" in text
+        assert f"({handler._t('bin_added_by_admin', ADMIN_ID)})" in text
+        assert callbacks(handler) == [f"bin_admin_remove_{r.rule_id}" for r in (r3, r2, r1)]
+
+    def test_paginated(self, db, handler, jan):
+        for age in range(12):
+            add_rule(db, jan.customer_id, f"word{age}", age=age)
+
+        handler.handle_bins_page(ADMIN_ID, 2)
+
+        text = last_text(handler)
+        assert "11. 1× <code>word10</code>" in text and "12. 1× <code>word11</code>" in text
+        assert "word9" not in text
+        assert "page_bins_1" in callbacks(handler)
+        assert handler.handle_bins_page(ADMIN_ID, 1)["rules"] == 12
+        assert "page_bins_2" in callbacks(handler)
+
+    def test_one_customer(self, db, handler, jan):
+        add_rule(db, jan.customer_id, "tommie")
+        add_rule(db, add_customer(db, 102, "Piet").customer_id, "alvinne")
+
+        assert handler.handle_bins(ADMIN_ID, ["jansen"]) == {"status": "success", "rules": 1}
+
+        text = last_text(handler)
+        assert text.startswith(handler._t("bins_header_customer", ADMIN_ID, name="Jan Jansen", count=1))
+        assert "alvinne" not in text
+        assert "<b>Jan Jansen</b>" not in text  # no group heading for one customer
+
+    def test_one_customer_paginates_with_its_id(self, db, handler, jan):
+        for age in range(11):
+            add_rule(db, jan.customer_id, f"word{age}", age=age)
+
+        handler.handle_bins(ADMIN_ID, ["jansen"])
+
+        assert f"page_bins_{jan.customer_id}_2" in callbacks(handler)
+
+    def test_one_customer_without_rules(self, db, handler, jan):
+        handler.handle_bins(ADMIN_ID, ["jansen"])
+
+        assert last_text(handler) == handler._t("bins_empty_customer", ADMIN_ID, name="Jan Jansen")
+
+    def test_a_customer_who_is_not_approved_is_listed_too(self, db, handler):
+        kees = add_customer(db, 103, "Kees", status="rejected")
+        add_rule(db, kees.customer_id, "tommie")
+
+        assert handler.handle_bins(ADMIN_ID, ["kees"])["rules"] == 1
+
+    def test_an_unknown_or_ambiguous_customer(self, db, handler, jan):
+        assert handler.handle_bins(ADMIN_ID, ["nobody"]) == {"status": "user_not_found"}
+        add_customer(db, 102, "Janneke")
+        assert handler.handle_bins(ADMIN_ID, ["jan"]) == {"status": "ambiguous"}
+
+    def test_a_deleted_customer(self, db, handler):
+        add_rule(db, "deadbeef-0000-0000-0000-000000000000", "tommie")
+
+        handler.handle_bins(ADMIN_ID, [])
+
+        assert f"<b>{handler._t('bin_unknown_customer', ADMIN_ID, customer_id='deadbeef')}</b>" in last_text(handler)
+
+    def test_a_read_failure(self, db, handler):
+        with patch.object(db, "list_bin_rules", return_value=None):
+            assert handler.handle_bins(ADMIN_ID, []) == {"status": "error"}
+
+
+class TestAdminRemove:
+    def test_any_rule_is_removed_and_the_list_sent_again(self, db, handler, jan):
+        gone = add_rule(db, jan.customer_id, "tommie", quantity=2)
+        kept = add_rule(db, jan.customer_id, "alvinne", age=1)
+
+        assert handler.handle_admin_remove_rule(ADMIN_ID, gone.rule_id) == {"status": "success"}
+
+        assert db.get_bin_rule(gone.rule_id) is None
+        removed = handler._t("bin_admin_removed", ADMIN_ID, name="Jan Jansen", quantity=2, rule="tommie")
+        assert last_text(handler).startswith(removed)
+        assert callbacks(handler) == [f"bin_admin_remove_{kept.rule_id}"]
+
+    def test_an_unknown_rule(self, handler):
+        handler.handle_admin_remove_rule(ADMIN_ID, "0f1e2d3c-0000-0000-0000-000000000000")
+
+        assert last_text(handler).startswith(handler._t("bin_rule_not_found", ADMIN_ID))
+
+    def test_a_failed_delete(self, db, handler, jan):
+        rule = add_rule(db, jan.customer_id)
+
+        with patch.object(db, "delete_bin_rule", return_value=False):
+            handler.handle_admin_remove_rule(ADMIN_ID, rule.rule_id)
+
+        assert last_text(handler).startswith(handler._t("bin_remove_failed", ADMIN_ID))
+        assert db.get_bin_rule(rule.rule_id) is not None
+
+
+class TestBinTest:
+    @pytest.fixture
+    def offer(self, db):
+        offer = Offer(offer_id=7, name="Tommie Sjef Kriek (WILD) 75cl", price_per_unit=Decimal("9"), status="completed")
+        db.create_offer(offer)
+        return offer
+
+    def test_the_matches_oldest_rule_first_with_the_highest_quantity(self, db, handler, jan, offer):
+        piet = add_customer(db, 102, "Piet")
+        add_rule(db, piet.customer_id, "tommie", age=1, quantity=3)
+        add_rule(db, jan.customer_id, "tommie sjef", age=2)
+        add_rule(db, jan.customer_id, "kriek", age=3, quantity=2)
+        add_rule(db, jan.customer_id, "alvinne", age=0)
+
+        assert handler.handle_bin_test(ADMIN_ID, ["7"]) == {"status": "success", "matches": 2}
+
+        assert last_text(handler).split("\n") == [
+            handler._t("bin_test_header", ADMIN_ID, offer_id=7, name="Tommie Sjef Kriek (WILD) 75cl", count=2),
+            "• Piet — 3× — <code>tommie</code>",
+            "• Jan Jansen — 2× — <code>kriek</code>",
+        ]
+        assert db.get_orders_by_offer(7) == []  # nothing is ordered
+
+    def test_a_customer_who_is_not_approved_is_marked(self, db, handler, offer):
+        kees = add_customer(db, 103, "Kees", status="unauthorized")
+        add_rule(db, kees.customer_id, "tommie")
+
+        handler.handle_bin_test(ADMIN_ID, ["7"])
+
+        assert f"• Kees — 1× — <code>tommie</code> ({handler._t('bin_not_approved', ADMIN_ID)})" in last_text(handler)
+
+    def test_a_deleted_customer_is_left_out(self, db, handler, offer):
+        add_rule(db, "deadbeef-0000-0000-0000-000000000000", "tommie")
+
+        assert handler.handle_bin_test(ADMIN_ID, ["7"]) == {"status": "success", "matches": 0}
+        assert last_text(handler) == handler._t(
+            "bin_test_none", ADMIN_ID, offer_id=7, name="Tommie Sjef Kriek (WILD) 75cl"
+        )
+
+    def test_names_are_escaped(self, db, handler):
+        db.create_offer(Offer(offer_id=8, name="Tommie <X> (WILD) 75cl", status="draft"))
+        add_rule(db, add_customer(db, 104, "<b>Evil</b>").customer_id, "tommie")
+
+        handler.handle_bin_test(ADMIN_ID, ["8"])
+
+        text = last_text(handler)
+        assert "Tommie &lt;X&gt;" in text and "&lt;b&gt;Evil&lt;/b&gt;" in text
+
+    def test_usage_bad_id_and_unknown_offer(self, handler):
+        assert handler.handle_bin_test(ADMIN_ID, [])["status"] != "success"
+        assert handler.handle_bin_test(ADMIN_ID, ["x"])["status"] != "success"
+        assert handler.handle_bin_test(ADMIN_ID, ["99"]) == {"status": "offer_not_found"}
+
+    def test_a_read_failure(self, db, handler, offer):
+        with patch.object(db, "list_bin_rules", return_value=None):
+            assert handler.handle_bin_test(ADMIN_ID, ["7"]) == {"status": "error"}

@@ -1,6 +1,7 @@
 """The real handler classes behind the keys of the handlers dict, for tests that must not accept a made-up method."""
 
 from handlers.admin.admin_commands import AdminCommandsHandler
+from handlers.admin.bin_commands import AdminBinCommands
 from handlers.admin.credit_commands import CreditCommands
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
 from handlers.admin.import_handler import ImportHandler
@@ -21,6 +22,7 @@ from handlers.customer.info_commands import InfoCommands
 from handlers.customer.order_commands import CustomerOrderCommands
 
 HANDLER_CLASSES = {
+    "admin_bin": AdminBinCommands,
     "admin_commands": AdminCommandsHandler,
     "admin_order": AdminOrderCommands,
     "auth": AuthCommands,

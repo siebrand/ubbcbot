@@ -4,6 +4,7 @@ from typing import Any
 
 from config import ADMIN_USER_ID
 from handlers.admin.admin_commands import AdminCommandsHandler
+from handlers.admin.bin_commands import AdminBinCommands
 from handlers.admin.credit_commands import CreditCommands
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
 from handlers.admin.import_handler import ImportHandler
@@ -125,6 +126,7 @@ class BotService:
         self.import_handler = ImportHandler(self.db, self.admin_user_id, self.environment, self.telegram_token)
         self.credit_commands = CreditCommands(self.db, self.admin_user_id, self.environment, self.telegram_token)
         self.report_commands = ReportCommands(self.db, self.admin_user_id, self.environment, self.telegram_token)
+        self.admin_bin_commands = AdminBinCommands(self.db, self.admin_user_id, self.environment, self.telegram_token)
 
         # Customer handlers
         self.customer_order_commands = CustomerOrderCommands(
@@ -165,6 +167,7 @@ class BotService:
             "customer_credit": self.customer_credit_commands,
             "data_export": self.data_export_commands,
             "customer_bin": self.customer_bin_commands,
+            "admin_bin": self.admin_bin_commands,
             "report": self.report_commands,
         }
 

@@ -29,6 +29,7 @@ CUSTOMER_OBJ = SimpleNamespace(name="customer")
 ORDER_OBJ = SimpleNamespace(name="order")
 
 HANDLER_KEYS = (
+    "admin_bin",
     "admin_commands",
     "admin_order",
     "changelog",
@@ -240,6 +241,11 @@ CMD = [
     ("cmd:create_guest", Says("usage_add_guest")),
     ("cmd:list_guests", C("user", call.handle_list_guests(CHAT))),
     ("cmd:list_credits", C("credit", call.handle_list_credits(CHAT))),
+    ("cmd:bins", C("admin_bin", call.handle_bins(CHAT, []))),
+    (
+        "bin_admin_remove_0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+        C("admin_bin", call.handle_admin_remove_rule(CHAT, "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")),
+    ),
     ("cmd:approve_user", Prompt("approve_user_input")),
     ("cmd:user_status", Prompt("user_status_input")),
     ("cmd:process_delivery", C("wholesale_delivery", call.handle_process_delivery(CHAT, ADMIN_ID, []))),
@@ -323,6 +329,8 @@ PAGE_ADMIN = [
     ("page_remind_payment_2", C("admin_order", call.handle_send_payment_reminder(CHAT, [], 2))),
     (f"page_user_orders_{CID}_2", C("admin_order", call.viewing.show_user_orders(CHAT, CUSTOMER_OBJ, 2))),
     (f"page_list_user_orders_{CID}_3", C("admin_order", call.viewing.show_user_orders(CHAT, CUSTOMER_OBJ, 3))),
+    ("page_bins_2", C("admin_bin", call.handle_bins_page(CHAT, 2))),
+    (f"page_bins_{CID}_3", C("admin_bin", call.handle_bins_page(CHAT, 3, CID))),
     ("page_foo_2", Silent()),  # unknown type
     ("page_x", Silent()),  # too short
 ]
@@ -609,6 +617,8 @@ ROUND_TRIPS = [
     ),
     pytest.param("guests", True, ADMIN_ID, lambda p: C("user", call.handle_list_guests(CHAT, p))),
     pytest.param("credits", True, ADMIN_ID, lambda p: C("credit", call.handle_list_credits(CHAT, p))),
+    pytest.param("bins", False, ADMIN_ID, lambda p: C("admin_bin", call.handle_bins_page(CHAT, p))),
+    pytest.param(f"bins_{CID}", False, ADMIN_ID, lambda p: C("admin_bin", call.handle_bins_page(CHAT, p, CID))),
     pytest.param(
         "process_payment", True, ADMIN_ID, lambda p: C("admin_order", call.handle_process_payment(CHAT, [], p))
     ),

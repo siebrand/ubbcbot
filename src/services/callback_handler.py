@@ -154,6 +154,12 @@ class CallbackHandler:
             customer=True,
             keyboard=DELETE_MESSAGE,
         )
+        # 🗑 under /bins (admin only): any rule, then the list again
+        self.router.register(
+            r"^bin_admin_remove_([0-9a-f-]+)$",
+            lambda match, ctx: self.handlers["admin_bin"].handle_admin_remove_rule(ctx["chat_id"], match.group(1)),
+            keyboard=DELETE_MESSAGE,
+        )
 
         # Offer/Supplier patterns - most specific first
         self.router.register(
@@ -491,6 +497,14 @@ class CallbackHandler:
             ),
         )
         register(r"^page_(?:list_)?user_orders_(.+)_(\d+)$", self._user_orders_page)
+        register(
+            r"^page_bins_(\d+)$",
+            lambda m, ctx: self.handlers["admin_bin"].handle_bins_page(ctx["chat_id"], int(m.group(1))),
+        )
+        register(
+            r"^page_bins_([0-9a-f-]+)_(\d+)$",
+            lambda m, ctx: self.handlers["admin_bin"].handle_bins_page(ctx["chat_id"], int(m.group(2)), m.group(1)),
+        )
 
         # Anything else that starts with page_ is not a list we know: nothing happens
         register(r"^page_", lambda m, ctx: None)
@@ -561,6 +575,7 @@ class CallbackHandler:
             "create_guest": lambda chat, user: self._send_usage_message(chat, "usage_add_guest"),
             "list_guests": lambda chat, user: self.handlers["user"].handle_list_guests(chat),
             "list_credits": lambda chat, user: self.handlers["credit"].handle_list_credits(chat),
+            "bins": lambda chat, user: self.handlers["admin_bin"].handle_bins(chat, []),
             "approve_user": lambda chat, user: self._start_approve_user_input(chat),
             "user_status": lambda chat, user: self._start_user_status_input(chat),
             "process_delivery": lambda chat, user: self.handlers["wholesale_delivery"].handle_process_delivery(
