@@ -179,7 +179,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   klantvoorbeeld; prompt types `split_name`, `split_price`, `split_description` in `ANSWER_ROUTES` (D14, geen sync);
   terug naar het scherm na elk antwoord; opnieuw openen via het commando op een aanbieding met `split_pending`. Tests:
   dispatch, validatie, geen `sync_offer_messages`, prompt na afronden doet niets.
-- [ ] **OS-11 `feat: finish or cancel a split and tell the customers`.** Knoppen "Afronden en klanten informeren",
+- [x] **OS-11 `feat: finish or cancel a split and tell the customers`.** Knoppen "Afronden en klanten informeren",
   "Afronden zonder bericht" en "Splitsing annuleren"; berichten volgens N1–N5; samenvatting N7. Tests: één bericht
   per klant, gasten overgeslagen, geen bericht zonder wijziging, mislukt bericht stopt het afronden niet, taal per
   klant, dubbel tikken op afronden stuurt geen tweede bericht.
@@ -258,3 +258,13 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   opnieuw (de prompt is dan gesloten; de admin tikt opnieuw op ✏️).
 - **B17 (OS-10). `/move_boxes <id>` zonder aantal** opent het scherm als de aanbieding `split_pending` heeft; zonder
   lopende splitsing blijft het aantal verplicht.
+- **B18 (OS-11). Afronden en annuleren zonder extra bevestiging.** Het scherm heeft de drie knoppen uit N4 en D12
+  direct; het klantvoorbeeld op hetzelfde scherm is de bevestiging. Na een tik verdwijnen de knoppen van dat bericht.
+- **B19 (OS-11). Annuleren stuurt klanten geen bericht.** Klanten hoorden niets over de splitsing zolang die niet
+  afgerond was, dus bij annuleren ook niet. Het annuleerbericht aan de admin zegt dat aanpassingen aan naam, prijs en
+  beschrijving blijven (D12).
+- **B20 (OS-11). Wat er in het bericht staat.** "Je bestelling van <oude naam> (<oud aantal> stuks, €<oud totaal>) is
+  aangepast: <reden>", dan per aanbieding naam, aantal × stukprijs = bedrag, en "Nieuw totaal: €… (was €…)". De
+  klantoverzichten worden berekend vóór het afronden schrijft (D2). Een klant die niet gevonden wordt, telt in de
+  samenvatting bij "gast (of onbekende klant)". Een herhaalde afronding (B9) stuurt niemand een bericht en zegt dat
+  tegen de admin.

@@ -15,6 +15,7 @@ from handlers.admin.offer.base import OfferBaseHandler
 from models.entities import BoxStatus, Offer, OfferStatus, Order, OrderStatus
 from services.offer_split import (
     MAX_TRANSACTION_ITEMS,
+    CustomerChange,
     SplitState,
     SplitWrite,
     boxes_to_move,
@@ -24,6 +25,7 @@ from services.offer_split import (
     ordered_boxes,
 )
 from utils.edit_context import EditContextManager
+from utils.message_split import split_messages
 from utils.offer_name import clean_offer_name
 from utils.telegram_entities import entities_to_html
 
@@ -359,6 +361,20 @@ class OfferSplitCommands(OfferBaseHandler):
                     },
                 ]
             )
+        original_offer_id = state.original.offer_id
+        rows.append(
+            [
+                {
+                    "text": self._t("split_finish_tell_btn", chat_id),
+                    "callback_data": f"split_fin_tell_{original_offer_id}",
+                },
+                {
+                    "text": self._t("split_finish_quiet_btn", chat_id),
+                    "callback_data": f"split_fin_quiet_{original_offer_id}",
+                },
+            ]
+        )
+        rows.append([{"text": self._t("split_undo_btn", chat_id), "callback_data": f"split_undo_{original_offer_id}"}])
         return {"inline_keyboard": rows}
 
     def show_split_screen(self, chat_id: int, offer_id: int) -> dict[str, Any]:
@@ -472,3 +488,124 @@ class OfferSplitCommands(OfferBaseHandler):
         if not valid:
             return self._invalid(chat_id, offer_id, error_key)
         return self._save_and_show(chat_id, state, offer_id, {"description": description})
+
+    # --- finish or cancel (OS-11) ---------------------------------------------------------------------------
+
+    def _customer_message(self, customer, kind: str, change: CustomerChange) -> dict:
+        """The message to one customer about the split (N2), in their own language, through _notify_customer (N5:
+        guests are skipped). Names of offers are escaped."""
+        reader = customer.telegram_user_id if customer.telegram_user_id and customer.telegram_user_id > 0 else None
+        lines = "\n".join(
+            self._t(
+                "split_customer_line",
+                reader,
+                name=self._escape_html(line.name),
+                quantity=line.quantity,
+                unit=line.unit_price,
+                total=line.total,
+            )
+            for line in change.lines
+        )
+        return self._notify_customer(
+            customer,
+            "split_customer_message",
+            parse_mode="HTML",
+            old_name=self._escape_html(change.old_name),
+            old_quantity=change.old_quantity,
+            old_total=change.old_total,
+            reason=self._t(f"split_reason_{kind}", reader),
+            lines=lines,
+            new_total=change.new_total,
+        )
+
+    def _tell_customers(self, kind: str, changes: list[CustomerChange]) -> dict[str, list[CustomerChange]]:
+        """One message per customer whose name or total changes (N1), after the finish (N3). A failure is logged
+        without personal data and stops nothing. Returns the changes per outcome: sent, unchanged, guests, failed."""
+        customers = {customer.customer_id: customer for customer in self.db.get_all_customers()}
+        outcome: dict[str, list[CustomerChange]] = {"sent": [], "unchanged": [], "guests": [], "failed": []}
+        for change in changes:
+            customer = customers.get(change.customer_id)
+            if not change.changed:
+                outcome["unchanged"].append(change)
+                continue
+            if not customer or customer.is_guest or not customer.telegram_user_id or customer.telegram_user_id < 0:
+                outcome["guests"].append(change)
+                continue
+            try:
+                result = self._customer_message(customer, kind, change)
+            except Exception as e:
+                logger.error(f"Split message to a customer failed: {type(e).__name__}")
+                result = {"success": False}
+            outcome["sent" if result.get("success") else "failed"].append(change)
+        return outcome
+
+    def _send_summary(
+        self, chat_id: int, state: SplitState, outcome: dict[str, list[CustomerChange]] | None, changes: list
+    ) -> None:
+        """The admin's summary (N7): per customer the old and the new total, how many messages went out, and who got
+        none (guest, no change, failed). ``outcome`` None: finished without messages."""
+        customers = {customer.customer_id: customer for customer in self.db.get_all_customers()}
+
+        def line(change: CustomerChange) -> str:
+            name = self._html_customer_name(customers.get(change.customer_id))
+            return self._t("split_screen_line", chat_id, name=name, old=change.old_total, new=change.new_total)
+
+        ids = {"original_id": state.original.offer_id, "copy_id": state.copy.offer_id}
+        parts = [self._t("split_finished", chat_id, **ids)]
+        if outcome is None:
+            parts.append(self._t("split_summary_quiet", chat_id))
+            parts.append("\n".join(line(change) for change in changes))
+        else:
+            parts.append(self._t("split_summary_sent", chat_id, count=len(outcome["sent"])))
+            for key in ("sent", "unchanged", "guests", "failed"):
+                if outcome[key]:
+                    title = self._t(f"split_summary_{key}", chat_id) if key != "sent" else ""
+                    lines = [line(change) for change in outcome[key]]
+                    parts.append("\n".join(([title] if title else []) + lines))
+        for message in split_messages(parts):
+            self._send_message(chat_id, message, parse_mode="HTML")
+
+    def handle_finish_split(self, chat_id: int, offer_id: int, tell: bool) -> dict[str, Any]:
+        """✅ Finish (and tell the customers): every order of the split gets the price of its offer (OS-6), then,
+        only for the finish that began it (B9) and when ``tell``, one message per customer with a change (N1-N5),
+        and a summary for the admin (N7)"""
+        state = self.db.read_split(offer_id)
+        if not state or not state.pending:
+            return self._send_error(chat_id, "split_not_pending", "not_pending", offer_id=offer_id)
+        # Before anything is written: the old totals are the prices as they are now (D2)
+        changes = state.changes()
+        result = self.db.finish_split(state)
+        ids = {"original_id": state.original.offer_id, "copy_id": state.copy.offer_id}
+        if result.outcome is SplitWrite.PAYMENT_REQUESTED:
+            orders = ", ".join(order.order_id[:8] for order in result.blocking[:5])
+            return self._send_error(chat_id, "split_finish_refused_paid", "payment_requested", orders=orders, **ids)
+        if result.outcome is SplitWrite.NOT_PENDING:
+            return self._send_error(chat_id, "split_not_pending", "not_pending", offer_id=offer_id)
+        if result.outcome is not SplitWrite.DONE:
+            return self._send_error(chat_id, "split_finish_failed", "changed", **ids)
+        logger.info(f"Split of offer {state.original.offer_id} finished (first: {result.first}, tell: {tell})")
+        if not result.first:
+            # A finish after one that stopped halfway: some prices were new already, so the "was" totals are wrong
+            self._send_message(chat_id, self._t("split_finished_again", chat_id, **ids))
+            return {"status": "finished"}
+        self._send_summary(chat_id, state, self._tell_customers(state.kind, changes) if tell else None, changes)
+        return {"status": "finished"}
+
+    def handle_cancel_split(self, chat_id: int, offer_id: int) -> dict[str, Any]:
+        """↩️ Cancel the split (D12): back to how it was before, except for the name, price and description. The
+        customers were never told, so they are not told now."""
+        state = self.db.read_split(offer_id)
+        if not state or not state.pending:
+            return self._send_error(chat_id, "split_not_pending", "not_pending", offer_id=offer_id)
+        result = self.db.cancel_split_as_read(state)
+        ids = {"original_id": state.original.offer_id, "copy_id": state.copy.offer_id}
+        refusals = {
+            SplitWrite.NOT_PENDING: ("split_not_pending", "not_pending"),
+            SplitWrite.FINISHING: ("split_cancel_refused_finishing", "finishing"),
+            SplitWrite.NOT_ORDERED: ("split_cancel_refused_delivered", "not_ordered"),
+        }
+        if result is SplitWrite.DONE:
+            logger.info(f"Split of offer {state.original.offer_id} cancelled")
+            return self._send_success(chat_id, f"split_cancelled_{state.kind}", "cancelled", **ids)
+        key, status = refusals.get(result, ("split_cancel_failed", "changed"))
+        return self._send_error(chat_id, key, status, offer_id=offer_id, **ids)

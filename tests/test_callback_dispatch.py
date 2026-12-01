@@ -293,6 +293,9 @@ CMD = [
     ("split_edit_name_12", C("offer_split", call.handle_split_edit_prompt(CHAT, "name", 12))),
     ("split_edit_price_57", C("offer_split", call.handle_split_edit_prompt(CHAT, "price", 57))),
     ("split_edit_desc_57", C("offer_split", call.handle_split_edit_prompt(CHAT, "desc", 57))),
+    ("split_fin_tell_12", C("offer_split", call.handle_finish_split(CHAT, 12, True))),
+    ("split_fin_quiet_12", C("offer_split", call.handle_finish_split(CHAT, 12, False))),
+    ("split_undo_12", C("offer_split", call.handle_cancel_split(CHAT, 12))),
 ]
 
 EDIT = [

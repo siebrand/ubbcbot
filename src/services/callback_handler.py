@@ -283,6 +283,18 @@ class CallbackHandler:
                 ctx["chat_id"], match.group(1), int(match.group(2))
             ),
         )
+        # The split screen: finish with or without telling the customers, or cancel the split. The keyboard goes, so
+        # the same message cannot be tapped twice (a second finish is refused anyway, B9).
+        self.router.register(
+            r"^split_fin_(tell|quiet)_(\d+)$",
+            lambda match, ctx: self.handlers["offer_split"].handle_finish_split(
+                ctx["chat_id"], int(match.group(2)), match.group(1) == "tell"
+            ),
+        )
+        self.router.register(
+            r"^split_undo_(\d+)$",
+            lambda match, ctx: self.handlers["offer_split"].handle_cancel_split(ctx["chat_id"], int(match.group(1))),
+        )
         self.router.register(
             r"^split_no_(\d+)$",
             lambda match, ctx: self.handlers["offer_split"].handle_cancel_split_preview(
