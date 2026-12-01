@@ -206,10 +206,12 @@ has every admin command.
 - `/create_order_for <username> <offer_id> [quantity]` - Place order for another user (10-unit admin limit, alias:
   /order_for)
 - `/bin_for <customer> <rule> [note: <text>]` - Add a BIN rule for an approved customer or a guest (customer as in
-  `/order_for`; more than one match asks for a more specific name). The rule as in `/bin_add`, quantity 1 to 3;
-  everything after `note:` is the note, which the customer sees in `/bin`. The only way a guest gets a rule
+  `/order_for`; when more than one matches, a button per customer to choose from). The rule as in `/bin_add`,
+  quantity 1 to 3; everything after `note:` is the note, which the customer sees in `/bin`. The only way a guest gets
+  a rule. The customer is told (not a guest)
 - `/bins [customer]` - All BIN rules grouped by customer, or those of one customer, with the notes and a 🗑 per rule
-  (paginated, also the BIN button in the Users section of `/admin`)
+  (paginated, also the BIN button in the Users section of `/admin`; more than one matching customer: a button per
+  customer). The customer is told when the admin removes one of their rules
 - `/bin_test <offer_id>` - Which BIN rules match an offer and how many each customer would buy, without ordering (any
   offer status; a customer who is not approved is marked: nothing is bought for them)
 - `/cancel_order <order_id>` - Cancel customer order (button confirmation)

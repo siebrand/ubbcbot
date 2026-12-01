@@ -125,14 +125,71 @@ class TestBinFor:
         assert handler.handle_bin_for(ADMIN_ID, [jan.customer_id[:8], "tommie"])["status"] == "success"
         assert [r.customer_id for r in db.list_bin_rules()] == [jan.customer_id]
 
-    def test_more_than_one_match_asks_for_a_more_specific_name(self, db, handler, jan):
-        add_customer(db, 102, "Janneke")
+    def test_more_than_one_match_offers_a_choice(self, db, handler, jan):
+        janneke = add_customer(db, 102, "Janneke")
 
-        assert handler.handle_bin_for(ADMIN_ID, ["jan", "tommie"]) == {"status": "ambiguous"}
+        args = ["jan", "2x", "tommie", "note:", "PM"]
+        assert handler.handle_bin_for(ADMIN_ID, args) == {"status": "disambiguation_shown"}
 
         assert db.list_bin_rules() == []
-        text = last_text(handler)
-        assert "Jan Jansen" in text and "Janneke" in text and jan.customer_id[:8] in text
+        assert last_text(handler) == handler._t("bin_choose_customer", ADMIN_ID, identifier="jan")
+        assert sorted(callbacks(handler)) == sorted(
+            [f"bin_for_customer_{jan.customer_id}", f"bin_for_customer_{janneke.customer_id}", "cancel_action"]
+        )
+
+        result = handler.handle_bin_for_customer_select(ADMIN_ID, janneke.customer_id)
+
+        assert result["status"] == "success"
+        [rule] = db.list_bin_rules()
+        assert (rule.customer_id, rule.quantity, rule.text, rule.note) == (janneke.customer_id, 2, "2x tommie", "PM")
+        assert last_text(handler).startswith(handler._t("bin_for_added", ADMIN_ID, name="Janneke"))
+        assert db.get_edit_context_by_chat_id(ADMIN_ID) is None
+
+    def test_an_invalid_rule_is_refused_before_the_choice(self, db, handler, jan):
+        add_customer(db, 102, "Janneke")
+
+        assert handler.handle_bin_for(ADMIN_ID, ["jan", "4x", "tommie"]) == {"status": "invalid_rule"}
+        assert db.get_edit_context_by_chat_id(ADMIN_ID) is None
+
+    def test_a_choice_without_a_waiting_rule(self, db, handler, jan):
+        assert handler.handle_bin_for_customer_select(ADMIN_ID, jan.customer_id) == {"status": "expired"}
+
+        assert last_text(handler) == handler._t("bin_for_choice_expired", ADMIN_ID)
+        assert db.list_bin_rules() == []
+
+    def test_a_choice_of_a_customer_who_is_no_longer_approved(self, db, handler, jan):
+        janneke = add_customer(db, 102, "Janneke")
+        handler.handle_bin_for(ADMIN_ID, ["jan", "tommie"])
+        db.update_customer(janneke.customer_id, {"authorization_status": "rejected"})
+        UserCache.invalidate_cache()
+
+        assert handler.handle_bin_for_customer_select(ADMIN_ID, janneke.customer_id) == {"status": "user_not_found"}
+        assert db.list_bin_rules() == []
+
+    def test_the_customer_is_told(self, db, handler, jan):
+        handler.handle_bin_for(ADMIN_ID, ["jan", "2x", "<tommie>", "note:", "PM", "&", "co"])
+
+        [notice, answer] = handler.sent.call_args_list
+        assert notice.args == (
+            101,
+            handler._t("bin_customer_notice_added", 101, quantity=2, rule="2x &lt;tommie&gt;", note="\n📝 PM &amp; co"),
+        )
+        assert notice.kwargs["parse_mode"] == "HTML"
+        assert answer.args[0] == ADMIN_ID
+
+    def test_a_guest_is_not_told(self, db, handler):
+        add_customer(db, -1, "Gast", is_guest=True)
+
+        handler.handle_bin_for(ADMIN_ID, ["gast", "tommie"])
+
+        assert [c.args[0] for c in handler.sent.call_args_list] == [ADMIN_ID]
+
+    def test_the_admin_is_not_told_about_their_own_rule(self, db, handler):
+        add_customer(db, ADMIN_ID, "Beheerder")
+
+        handler.handle_bin_for(ADMIN_ID, ["beheerder", "tommie"])
+
+        assert handler.sent.call_count == 1
 
     @pytest.mark.parametrize("status", ["unauthorized", "rejected"])
     def test_only_approved_customers(self, db, handler, status):
@@ -230,8 +287,12 @@ class TestBins:
 
     def test_an_unknown_or_ambiguous_customer(self, db, handler, jan):
         assert handler.handle_bins(ADMIN_ID, ["nobody"]) == {"status": "user_not_found"}
-        add_customer(db, 102, "Janneke")
-        assert handler.handle_bins(ADMIN_ID, ["jan"]) == {"status": "ambiguous"}
+        janneke = add_customer(db, 102, "Janneke")
+        assert handler.handle_bins(ADMIN_ID, ["jan"]) == {"status": "disambiguation_shown"}
+        assert last_text(handler) == handler._t("bin_choose_customer", ADMIN_ID, identifier="jan")
+        assert sorted(callbacks(handler)) == sorted(
+            [f"page_bins_{jan.customer_id}_1", f"page_bins_{janneke.customer_id}_1", "cancel_action"]
+        )
 
     def test_a_deleted_customer(self, db, handler):
         add_rule(db, "deadbeef-0000-0000-0000-000000000000", "tommie")
@@ -256,6 +317,25 @@ class TestAdminRemove:
         removed = handler._t("bin_admin_removed", ADMIN_ID, name="Jan Jansen", quantity=2, rule="tommie")
         assert last_text(handler).startswith(removed)
         assert callbacks(handler) == [f"bin_admin_remove_{kept.rule_id}"]
+
+    def test_the_customer_is_told(self, db, handler, jan):
+        rule = add_rule(db, jan.customer_id, "tommie", quantity=2)
+
+        handler.handle_admin_remove_rule(ADMIN_ID, rule.rule_id)
+
+        notice = handler.sent.call_args_list[0]
+        assert notice.args == (
+            101,
+            handler._t("bin_customer_notice_removed", 101, quantity=2, rule="tommie", note=""),
+        )
+        assert notice.kwargs["parse_mode"] == "HTML"
+
+    def test_a_rule_of_a_deleted_customer_tells_nobody(self, db, handler):
+        rule = add_rule(db, "deadbeef-0000-0000-0000-000000000000", "tommie")
+
+        handler.handle_admin_remove_rule(ADMIN_ID, rule.rule_id)
+
+        assert [c.args[0] for c in handler.sent.call_args_list] == [ADMIN_ID]
 
     def test_an_unknown_rule(self, handler):
         handler.handle_admin_remove_rule(ADMIN_ID, "0f1e2d3c-0000-0000-0000-000000000000")

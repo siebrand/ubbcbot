@@ -3,15 +3,19 @@ shows which rules match an offer, without ordering."""
 
 import logging
 import re
+from collections.abc import Callable
 from typing import Any
 
 from handlers.bin_messages import RULES_PER_PAGE, BinMessages
-from models.entities import AuthorizationStatus, BinRule
+from models.entities import AuthorizationStatus, BinRule, EditContext
 from services.bin_matching import BinMatch, matches_for_offer
 from services.bin_rule_parser import BinRuleError, parse
 from utils.pagination import PaginationUtils
 
 logger = logging.getLogger()
+
+BIN_FOR_SELECT = "bin_for_customer_select"  # edit context: the rule of a /bin_for that waits for the customer choice
+MAX_CHOICES = 10  # customers offered as a button when a name matches more than one
 
 _NOTE = re.compile(r"(?:^|\s)note:", re.IGNORECASE)
 
@@ -29,65 +33,123 @@ class AdminBinCommands(BinMessages):
     # --- /bin_for -----------------------------------------------------------------------------------------
 
     def handle_bin_for(self, chat_id: int, args: list) -> dict[str, Any]:
-        """Handle /bin_for <customer> <rule> [note: <text>]: a rule for an approved customer or a guest"""
+        """Handle /bin_for <customer> <rule> [note: <text>]: a rule for an approved customer or a guest. When more
+        than one customer matches, the admin picks one (bin_for_customer_<customer_id>); the rule waits in an edit
+        context until then."""
         if len(args) < 2:
             self._send_message(chat_id, self._t("bin_for_usage", chat_id), parse_mode="HTML")
             return {"status": "usage"}
 
-        customer, error = self._one_customer(chat_id, args[0], AuthorizationStatus.APPROVED.value)
-        if error:
-            return error
+        text = " ".join(args[1:])
+        rule = self._parse_admin_rule(chat_id, text)
+        if not isinstance(rule, BinRule):
+            return rule
 
-        rule_text, note = split_note(" ".join(args[1:]))
+        found = self._matching_customers(chat_id, args[0], AuthorizationStatus.APPROVED.value)
+        if not found:
+            return {"status": "user_not_found"}
+        if len(found) > 1:
+            self.db.create_edit_context(EditContext(chat_id=chat_id, edit_type=BIN_FOR_SELECT, entity_id=text))
+            self._send_customer_choice(chat_id, args[0], found, lambda customer_id: f"bin_for_customer_{customer_id}")
+            return {"status": "disambiguation_shown"}
+        return self._add_admin_rule(chat_id, found[0], rule)
+
+    def handle_bin_for_customer_select(self, chat_id: int, customer_id: str) -> dict[str, Any]:
+        """The customer picked after /bin_for matched more than one (bin_for_customer_<customer_id>)"""
+        context = self.db.get_edit_context_by_chat_id(chat_id)
+        if not context or context.edit_type != BIN_FOR_SELECT:
+            self._send_message(chat_id, self._t("bin_for_choice_expired", chat_id))
+            return {"status": "expired"}
+        self.db.delete_edit_context(context.context_id)
+
+        customer = self.db.get_customer(customer_id)
+        if not customer or customer.authorization_status != AuthorizationStatus.APPROVED.value:
+            self._send_message(chat_id, self._t("user_not_found", chat_id, identifier=customer_id[:8]))
+            return {"status": "user_not_found"}
+        rule = self._parse_admin_rule(chat_id, context.entity_id)
+        if not isinstance(rule, BinRule):
+            return rule
+        return self._add_admin_rule(chat_id, customer, rule)
+
+    def _parse_admin_rule(self, chat_id: int, text: str) -> BinRule | dict[str, Any]:
+        """The rule (with its note) of ``<rule> [note: <text>]``; when it is not valid, the admin is told what is
+        wrong and the result is returned instead"""
+        rule_text, note = split_note(text)
         rule = parse(rule_text)
         if isinstance(rule, BinRuleError):
             self._send_message(chat_id, self.rule_error_message(rule, chat_id, "bin_for_usage_hint"), parse_mode="HTML")
             return {"status": "invalid_rule"}
+        rule.note = note
+        return rule
 
+    def _add_admin_rule(self, chat_id: int, customer, rule: BinRule) -> dict[str, Any]:
         rule.customer_id = customer.customer_id
         rule.created_by = "admin"
-        rule.note = note
         if not self.db.create_bin_rule(rule):
             self._send_message(chat_id, self._t("bin_save_failed", chat_id), parse_mode="HTML")
             return {"status": "error"}
 
         logger.info(f"BIN rule {rule.rule_id} added by the admin")
+        self._tell_customer(customer, "bin_customer_notice_added", rule)
         parts = [
             self._t("bin_for_added", chat_id, name=self._html_customer_name(customer)),
             self.rule_summary(rule, chat_id),
         ]
-        if note:
-            parts.append(f"📝 {self._escape_html(note)}")
+        if rule.note:
+            parts.append(f"📝 {self._escape_html(rule.note)}")
         parts += self.preview_parts(rule, chat_id)
         self._send_message(chat_id, "\n\n".join(parts), parse_mode="HTML")
         return {"status": "success", "rule_id": rule.rule_id}
 
-    def _one_customer(self, chat_id: int, identifier: str, status_filter: str | None):
-        """The one customer that ``identifier`` matches (as /order_for: name, username or customer ID prefix). None
-        or more than one: the admin is told, and asked for a more specific name."""
+    def _tell_customer(self, customer, key: str, rule: BinRule) -> None:
+        """Tell the customer that the admin added or removed one of their rules. Guests get nothing (they have no
+        Telegram), nor does the admin about their own rules. Sent before the admin's answer; a failure does not
+        affect it."""
+        if not customer or customer.telegram_user_id == self.admin_user_id:
+            return
+        note = f"\n📝 {self._escape_html(rule.note)}" if rule.note else ""
+        self._notify_customer(
+            customer, key, parse_mode="HTML", quantity=rule.quantity, rule=self._escape_html(rule.text), note=note
+        )
+
+    def _matching_customers(self, chat_id: int, identifier: str, status_filter: str | None) -> list:
+        """The customers that ``identifier`` matches (as /create_order_for: name, username or customer ID prefix).
+        None: the admin is told."""
         found = self.validator.match_customers(identifier, self.validator.load_customers(status_filter))
         if not found:
             self._send_message(chat_id, self._t("user_not_found", chat_id, identifier=identifier))
-            return None, {"status": "user_not_found"}
-        if len(found) > 1:
-            candidates = self._format_customer_candidates(found)
-            self._send_message(
-                chat_id, self._t("bin_customer_ambiguous", chat_id, identifier=identifier, candidates=candidates)
-            )
-            return None, {"status": "ambiguous"}
-        return found[0], None
+        return found
+
+    def _send_customer_choice(self, chat_id: int, identifier: str, found: list, callback: Callable[[str], str]) -> None:
+        """More than one customer matches: a button for each (the first MAX_CHOICES), as the other admin commands
+        that take a customer do"""
+        buttons = []
+        for customer in found[:MAX_CHOICES]:
+            name = " ".join(part for part in (customer.first_name, customer.last_name) if part)
+            username = f" (@{customer.username})" if customer.username else ""
+            buttons.append([{"text": f"📝 {name}{username}", "callback_data": callback(customer.customer_id)}])
+        buttons.append([{"text": self._t("cancel", chat_id), "callback_data": "cancel_action"}])
+        self._send_message(
+            chat_id,
+            self._t("bin_choose_customer", chat_id, identifier=identifier),
+            reply_markup={"inline_keyboard": buttons},
+        )
 
     # --- /bins --------------------------------------------------------------------------------------------
 
     def handle_bins(self, chat_id: int, args: list) -> dict[str, Any]:
-        """Handle /bins [customer]: all rules grouped by customer, or the rules of one customer"""
-        customer_id = None
-        if args:
-            customer, error = self._one_customer(chat_id, " ".join(args), None)
-            if error:
-                return error
-            customer_id = customer.customer_id
-        return self.handle_bins_page(chat_id, 1, customer_id)
+        """Handle /bins [customer]: all rules grouped by customer, or the rules of one customer. When more than one
+        customer matches, the admin picks one (the button opens that customer's first page)."""
+        if not args:
+            return self.handle_bins_page(chat_id, 1)
+        identifier = " ".join(args)
+        found = self._matching_customers(chat_id, identifier, None)
+        if not found:
+            return {"status": "user_not_found"}
+        if len(found) > 1:
+            self._send_customer_choice(chat_id, identifier, found, lambda customer_id: f"page_bins_{customer_id}_1")
+            return {"status": "disambiguation_shown"}
+        return self.handle_bins_page(chat_id, 1, found[0].customer_id)
 
     def handle_bins_page(self, chat_id: int, page: int, customer_id: str | None = None) -> dict[str, Any]:
         """A page of /bins (page_bins_<page>, or page_bins_<customer_id>_<page> for one customer)"""
@@ -155,6 +217,7 @@ class AdminBinCommands(BinMessages):
             return self._send_bins(chat_id, 1, None, self._t("bin_remove_failed", chat_id) + "\n\n")
 
         logger.info(f"BIN rule {rule.rule_id} removed by the admin")
+        self._tell_customer(self.db.get_customer(rule.customer_id), "bin_customer_notice_removed", rule)
         name = self._customer_names({rule.customer_id})[rule.customer_id]
         removed = self._t(
             "bin_admin_removed", chat_id, name=name, quantity=rule.quantity, rule=self._escape_html(rule.text)

@@ -155,6 +155,13 @@ class CallbackHandler:
             customer=True,
             keyboard=DELETE_MESSAGE,
         )
+        # The customer picked when /bin_for matched more than one (admin only)
+        self.router.register(
+            r"^bin_for_customer_([0-9a-f-]+)$",
+            lambda match, ctx: self.handlers["admin_bin"].handle_bin_for_customer_select(
+                ctx["chat_id"], match.group(1)
+            ),
+        )
         # 🗑 under /bins (admin only): any rule, then the list again
         self.router.register(
             r"^bin_admin_remove_([0-9a-f-]+)$",
