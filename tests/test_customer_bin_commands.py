@@ -11,6 +11,7 @@ from models.entities import BinRule, Customer, Offer, OfferStatus
 from services.database import DynamoDBService
 from services.offer_cache import OfferCache
 from services.user_cache import UserCache
+from tests.test_bin_rule_parser import ERRORS
 
 ADMIN_ID = 15005473
 JAN = 101
@@ -213,6 +214,19 @@ class TestAdd:
             handler._t("bin_error_quantity", JAN, max=3) + "\n\n" + handler._t("bin_usage_hint", JAN)
         )
         assert db.list_bin_rules() == []
+
+    @pytest.mark.parametrize("language", ["nl", "en"])
+    @pytest.mark.parametrize(("text", "key"), [(t, k) for t, k, _ in ERRORS])
+    def test_every_parser_error_can_be_said(self, db, handler, customers, text, key, language):
+        """Each refusal reaches the customer as its own text, in both languages (no error while translating)"""
+        db.update_customer(customers[JAN].customer_id, {"language": language})
+        UserCache.invalidate_cache()
+
+        assert handler.handle_bin_add(JAN, JAN, text.split() or ["-"]) == {"status": "invalid_rule"}
+
+        message = last_text(handler)
+        assert message.startswith("❌")
+        assert "{" not in message
 
     def test_the_error_parameters_are_escaped(self, handler, customers):
         handler.handle_bin_add(JAN, JAN, ["tommie", "price:<b>"])

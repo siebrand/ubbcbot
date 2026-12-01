@@ -141,7 +141,7 @@ class TestCommandAndLinks:
 
         assert last_text(handler) == handler._t("bin_usage", JAN) + "\n\n" + handler._t("bin_help_link", JAN, url=URL)
 
-    @pytest.mark.parametrize("rule", [["4x", "tommie"], ["i*a"], ["33cl"]])
+    @pytest.mark.parametrize("rule", [["4x", "tommie"], ["tommie", "abv:8"], ["i*a"], ["33cl"]])
     def test_the_link_ends_every_bin_add_error(self, handler, rule):
         handler.handle_bin_add(JAN, JAN, rule)
 

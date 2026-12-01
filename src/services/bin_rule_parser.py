@@ -27,7 +27,8 @@ BIN_MAX_QUANTITY = 3
 
 @dataclass
 class BinRuleError:
-    """Why a rule was refused: a translation key and its parameters"""
+    """Why a rule was refused: a translation key and its parameters (never one named ``key``: that is the first
+    argument of the translation call)"""
 
     key: str
     params: dict = field(default_factory=dict)
@@ -67,7 +68,7 @@ def _words(token: str) -> list[str]:
 def _list(key: str, value: str) -> list[str]:
     entries = [entry.strip() for entry in value.split(",") if entry.strip()]
     if not entries:
-        raise _Refused("bin_error_empty_value", key=key)
+        raise _Refused("bin_error_empty_value", keyword=key)
     return entries
 
 
@@ -104,7 +105,7 @@ def _parse(text: str, max_quantity: int) -> BinRule:
         if keyed:
             key, value = keyed.groups()
             if key not in KEYS:
-                raise _Refused("bin_error_unknown_key", key=key)
+                raise _Refused("bin_error_unknown_key", keyword=key)
             if key == "price":
                 rule.max_price = _price(value)
             elif key == "style":
