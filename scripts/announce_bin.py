@@ -29,7 +29,10 @@ from datetime import datetime
 import boto3
 import requests
 
-PAUSE_SECONDS = 0.1  # well under Telegram's limit of about 30 messages a second
+# Telegram: about 30 messages a second in total, and no more than about one a second to the same chat. Every customer
+# message comes with a copy to the admin, so the admin's chat sets the pace: one pair per PAUSE_SECONDS.
+PAUSE_SECONDS = 1.1
+MAX_RETRIES = 3  # on 429 Too Many Requests, wait the retry_after that Telegram gives and try again
 
 MESSAGE = "\n\n".join(
     [
@@ -104,12 +107,19 @@ def recipients(dynamodb, env: str) -> tuple[list[tuple[dict, list[dict]]], int, 
 
 
 def send(token: str, chat_id: int, text: str) -> bool:
-    response = requests.post(
-        f"https://api.telegram.org/bot{token}/sendMessage",
-        json={"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
-        timeout=10,
-    )
-    return response.ok
+    """Send one message; on 429 wait as long as Telegram asks and try again"""
+    for _ in range(MAX_RETRIES + 1):
+        response = requests.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
+            timeout=10,
+        )
+        if response.status_code != 429:
+            return response.ok
+        retry_after = response.json().get("parameters", {}).get("retry_after", 5)
+        print(f"Telegram asks to slow down: waiting {retry_after} s")
+        time.sleep(retry_after + 1)
+    return False
 
 
 def main() -> int:
@@ -146,14 +156,16 @@ def main() -> int:
     parameter = ssm.get_parameter(Name=f"/ubbc-bot/{args.env}/telegram-bot-token", WithDecryption=True)
     token = parameter["Parameter"]["Value"]
 
-    failed = []
+    failed: list[str] = []
+    copies_failed: list[str] = []
     for customer, rules in found:
         message = message_for(customer, rules, args.help_url)
         if args.send and not send(token, int(customer["telegram_user_id"]), message):
             failed.append(customer["customer_id"][:8])  # blocked the bot, or never started it
             time.sleep(PAUSE_SECONDS)
             continue
-        send(token, admin_id, ADMIN_COPY.format(name=full_name(customer), message=message))
+        if not send(token, admin_id, ADMIN_COPY.format(name=full_name(customer), message=message)):
+            copies_failed.append(customer["customer_id"][:8])
         time.sleep(PAUSE_SECONDS)
 
     sent = len(found) - len(failed)
@@ -161,6 +173,8 @@ def main() -> int:
     print(f"{datetime.now():%Y-%m-%d %H:%M}: {sent} {what}.")
     if failed:
         print(f"Not delivered to {len(failed)} customers (customer ID prefixes): {', '.join(failed)}")
+    if copies_failed:
+        print(f"{len(copies_failed)} copies to the admin failed (customer ID prefixes): {', '.join(copies_failed)}")
     return 0
 
 
