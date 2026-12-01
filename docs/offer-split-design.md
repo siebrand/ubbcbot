@@ -175,7 +175,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   vertalingen in `nl.json` en `en.json`. Rijen in `tests/test_command_dispatch.py` en
   `tests/test_callback_dispatch.py`. Na bevestigen voorlopig een eenvoudige bevestiging; het splitsscherm komt in OS-10.
 - [x] **OS-9 `feat: /move_boxes`.** Idem voor B, met `<offer_id> <aantal>` en de controle uit D5.
-- [ ] **OS-10 `feat: split screen to edit both offers`.** Het splitsscherm met de zes bewerkknoppen en het
+- [x] **OS-10 `feat: split screen to edit both offers`.** Het splitsscherm met de zes bewerkknoppen en het
   klantvoorbeeld; prompt types `split_name`, `split_price`, `split_description` in `ANSWER_ROUTES` (D14, geen sync);
   terug naar het scherm na elk antwoord; opnieuw openen via het commando op een aanbieding met `split_pending`. Tests:
   dispatch, validatie, geen `sync_offer_messages`, prompt na afronden doet niets.
@@ -246,3 +246,15 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
 - **B13 (OS-8). Een eigen handler, `offer_split`.** Alle commando's en knoppen van de splitsing zitten in
   `handlers/admin/offer_split_commands.py` (sleutel `offer_split`), niet in de grote `OfferCommands`. De bestaande
   handlers voor naam, prijs en beschrijving blijven ongemoeid.
+- **B14 (OS-10). De prijs van de kopie op het scherm.** Het voorbeeldscherm onder "Gebruik" laat bij A €0,00 voor de
+  kopie zien, maar D6 zegt dat de kopie eerst de prijs van het origineel heeft. Ik volg D6: het scherm geeft de prijs
+  van de aanbieding weer (de bestellingen van de kopie kosten tot het afronden €0, D2). De klantregels maken het
+  gevolg zichtbaar: zolang de admin niets aanpast, ziet elke klant bij A het dubbele bedrag ("€20,00 → €40,00").
+- **B15 (OS-10). Bewerken op het splitsscherm is voorwaardelijk.** Naam, prijs en beschrijving worden geschreven in
+  een transactie met de voorwaarde dat de splitsing loopt en niet wordt afgerond (`split_finishing`). Zo kan een
+  prijs niet veranderen nadat het afronden de bestellingen al herprijsde. Een prompt tijdens het afronden zegt dat.
+- **B16 (OS-10). Prijsinvoer.** "6,50", "6.5" en "€ 6" worden geaccepteerd; groter dan 0, kleiner dan 10000, hoogstens
+  twee decimalen. Een lege naam wordt geweigerd; een lege beschrijving mag. Na een ongeldig antwoord volgt het scherm
+  opnieuw (de prompt is dan gesloten; de admin tikt opnieuw op ✏️).
+- **B17 (OS-10). `/move_boxes <id>` zonder aantal** opent het scherm als de aanbieding `split_pending` heeft; zonder
+  lopende splitsing blijft het aantal verplicht.

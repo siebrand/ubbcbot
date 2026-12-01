@@ -959,5 +959,22 @@
   "split_offer_done": "✅ Offer [{offer_id}] was split: the copy is [{copy_id}]. The split is not finished yet.",
   "usage_move_boxes": "Usage: /move_boxes <offer_id> <count>\n\nFor an offer that was not delivered in full: the last <count> ordered boxes go, with their orders, to a copy. Then you change the name, price and description of both and finish the split.\n\nFinish the split before you process both offers in /process_delivery as delivered in full. Otherwise customers are also told about the same shortfall.",
   "move_boxes_refused_count": "❌ Offer {offer_id} has {boxes} ordered box(es). Move at least 1 and fewer than {boxes}, so both offers keep an ordered box.",
-  "move_boxes_preview": "✂️ Move the last {boxes} ordered box(es) of offer [{offer_id}] <b>{name}</b> to a copy (not everything was delivered)?\n\nWith them go {orders} order(s), {units} units, {customers} customer(s). Their price only changes when you finish the split. Then you change the name, price and description of both offers.\n\n{lines}"
+  "move_boxes_preview": "✂️ Move the last {boxes} ordered box(es) of offer [{offer_id}] <b>{name}</b> to a copy (not everything was delivered)?\n\nWith them go {orders} order(s), {units} units, {customers} customer(s). Their price only changes when you finish the split. Then you change the name, price and description of both offers.\n\n{lines}",
+  "split_screen": "✂️ <b>Split [{original_id}] ↔ [{copy_id}]</b> ({kind}), not finished yet\n\n{original}\n{copy}\n\n<b>Customers</b> (was → becomes):\n{lines}\n\nChange the name, price and description of both. The orders only get the new price when you finish the split; announcements in the group stay as they are.",
+  "split_screen_offer": "[{offer_id}] <b>{name}</b> · €{price:.2f} · {boxes} box(es) · {customers} customer(s)",
+  "split_kind_copy": "delivered in two parts",
+  "split_kind_move": "not everything delivered",
+  "split_screen_line": "• {name}: €{old:.2f} → €{new:.2f}",
+  "split_screen_line_same": "• {name}: €{old:.2f} (no change, no message)",
+  "split_edit_name_btn": "✏️ Name {offer_id}",
+  "split_edit_price_btn": "✏️ Price {offer_id}",
+  "split_edit_desc_btn": "✏️ Description {offer_id}",
+  "split_enter_name": "📝 New name for offer {offer_id} (now: {name}):",
+  "split_enter_price": "💰 New price per unit for offer {offer_id} (now: €{price:.2f}):",
+  "split_enter_description": "📦 New description for offer {offer_id}:",
+  "split_not_pending": "ℹ️ There is no (longer a) split going on for offer {offer_id}. Nothing was changed.",
+  "split_finishing_no_edit": "❌ The split of offer {offer_id} is already being finished: name, price and description are fixed. Nothing was changed.",
+  "split_price_invalid": "❌ Not a valid price. Type an amount above 0 with at most two decimals, for example 6.50.",
+  "split_name_empty": "❌ The name cannot be empty.",
+  "split_edit_failed": "❌ Offer {offer_id} was not changed: the split changed in the meantime or the database refused."
 }

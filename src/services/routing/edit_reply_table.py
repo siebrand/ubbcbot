@@ -92,6 +92,10 @@ ANSWER_ROUTES: dict[str, AnswerRoute] = {
     "instant_order_name": AnswerRoute("offer", "handle_instant_order_name_answer", entity_then_text),
     "instant_order_price": AnswerRoute("offer", "handle_instant_order_price_answer", entity_then_text),
     "instant_order_customer": AnswerRoute("offer", "handle_instant_order_customer_answer", entity_then_text),
+    # The split screen (offer-split-design.md, OS-10): the offer only, no announcement is synced
+    "split_name": AnswerRoute("offer_split", "handle_split_name_answer", entity_then_text),
+    "split_price": AnswerRoute("offer_split", "handle_split_price_answer", entity_then_text),
+    "split_description": AnswerRoute("offer_split", "handle_split_description_answer", description),
     # Users
     "customer_first_name": AnswerRoute("user", "handle_update_user_first_name", entity_and_text_as_args),
     "customer_last_name": AnswerRoute("user", "handle_update_user_last_name", entity_and_text_as_args),

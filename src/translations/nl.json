@@ -959,5 +959,22 @@
   "split_offer_done": "✅ Aanbieding [{offer_id}] is gesplitst: de kopie is [{copy_id}]. De splitsing is nog niet afgerond.",
   "usage_move_boxes": "Gebruik: /move_boxes <aanbieding_id> <aantal>\n\nVoor een aanbieding waarvan niet alles geleverd is: de laatste <aantal> bestelde colli's gaan met hun bestellingen naar een kopie. Daarna pas je naam, prijs en beschrijving van beide aan en rond je de splitsing af.\n\nRond de splitsing af vóór je beide aanbiedingen in /process_delivery als volledig geleverd verwerkt. Anders krijgen klanten ook een bericht over dezelfde tekorten.",
   "move_boxes_refused_count": "❌ Aanbieding {offer_id} heeft {boxes} bestelde colli('s). Verplaats er minstens 1 en minder dan {boxes}, zodat beide aanbiedingen een bestelde colli houden.",
-  "move_boxes_preview": "✂️ Van aanbieding [{offer_id}] <b>{name}</b> de laatste {boxes} bestelde colli('s) naar een kopie verplaatsen (niet alles geleverd)?\n\nMee gaan {orders} bestelling(en), {units} stuks, {customers} klant(en). Hun prijs verandert pas als je de splitsing afrondt. Daarna pas je naam, prijs en beschrijving van beide aanbiedingen aan.\n\n{lines}"
+  "move_boxes_preview": "✂️ Van aanbieding [{offer_id}] <b>{name}</b> de laatste {boxes} bestelde colli('s) naar een kopie verplaatsen (niet alles geleverd)?\n\nMee gaan {orders} bestelling(en), {units} stuks, {customers} klant(en). Hun prijs verandert pas als je de splitsing afrondt. Daarna pas je naam, prijs en beschrijving van beide aanbiedingen aan.\n\n{lines}",
+  "split_screen": "✂️ <b>Splitsing [{original_id}] ↔ [{copy_id}]</b> ({kind}), nog niet afgerond\n\n{original}\n{copy}\n\n<b>Klanten</b> (was → wordt):\n{lines}\n\nPas naam, prijs en beschrijving van beide aan. De bestellingen krijgen de nieuwe prijs pas als je de splitsing afrondt; aankondigingen in de groep blijven zoals ze zijn.",
+  "split_screen_offer": "[{offer_id}] <b>{name}</b> · €{price:.2f} · {boxes} colli('s) · {customers} klant(en)",
+  "split_kind_copy": "levering in twee delen",
+  "split_kind_move": "niet alles geleverd",
+  "split_screen_line": "• {name}: €{old:.2f} → €{new:.2f}",
+  "split_screen_line_same": "• {name}: €{old:.2f} (geen wijziging, geen bericht)",
+  "split_edit_name_btn": "✏️ Naam {offer_id}",
+  "split_edit_price_btn": "✏️ Prijs {offer_id}",
+  "split_edit_desc_btn": "✏️ Beschrijving {offer_id}",
+  "split_enter_name": "📝 Nieuwe naam voor aanbieding {offer_id} (nu: {name}):",
+  "split_enter_price": "💰 Nieuwe prijs per stuk voor aanbieding {offer_id} (nu: €{price:.2f}):",
+  "split_enter_description": "📦 Nieuwe beschrijving voor aanbieding {offer_id}:",
+  "split_not_pending": "ℹ️ Voor aanbieding {offer_id} loopt geen splitsing (meer). Er is niets veranderd.",
+  "split_finishing_no_edit": "❌ De splitsing van aanbieding {offer_id} wordt al afgerond: naam, prijs en beschrijving liggen vast. Er is niets veranderd.",
+  "split_price_invalid": "❌ Geen geldige prijs. Typ een bedrag groter dan 0 met hoogstens twee decimalen, bijvoorbeeld 6,50.",
+  "split_name_empty": "❌ De naam mag niet leeg zijn.",
+  "split_edit_failed": "❌ Aanbieding {offer_id} is niet aangepast: de splitsing is intussen veranderd of de database weigerde."
 }

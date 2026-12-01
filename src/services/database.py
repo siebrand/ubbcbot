@@ -196,6 +196,11 @@ class DynamoDBService:
             logger.error(f"Split of offer {state.original.offer_id} cancelled, the images of the copy stay")
         return result
 
+    def update_split_offer(self, state: SplitState, offer_id: int, updates: dict[str, Any]) -> bool:
+        """Change one offer of a pending split from the split screen, without announcing it (D14): only while the
+        split is pending and not being finished (see OfferRepository.update_during_split)"""
+        return self.offer_repo.update_during_split(state.original.offer_id, offer_id, updates)
+
     def finish_split(self, state: SplitState) -> FinishResult:
         """Finish a split as read (offer-split-design.md, OS-6; D10): every order of the split that is not cancelled
         gets the price of its offer, then split_pending goes off on both offers.

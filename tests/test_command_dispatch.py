@@ -889,6 +889,9 @@ class TestEditReplyTypes:
         "payment_link_input": ("delivery_overview", "handle_payment_link_input", (X, E)),
         "payment_amount_input": ("admin_order", "handle_payment_amount_answer", (E, X)),
         "report_customer_input": ("report", "handle_report_customer", (["two", "words"],)),
+        "split_name": ("offer_split", "handle_split_name_answer", (E, X)),
+        "split_price": ("offer_split", "handle_split_price_answer", (E, X)),
+        "split_description": ("offer_split", "handle_split_description_answer", (E, X, [])),
     }
     TEXT = "two words"
     ENTITY = "7"

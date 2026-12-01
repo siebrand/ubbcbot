@@ -2,16 +2,20 @@
 
 /split_offer (A, OS-8): the offer is delivered and paid in two parts; a copy gets the same customers.
 /move_boxes (B, OS-9): not everything was delivered; the last ordered boxes, with their orders, go to a copy.
+The split screen (OS-10): both offers, what each customer had and will have, and prompts of its own for the name, price
+and description of both (D14: the offer only, no announcement is synced).
 Every command and button here is the admin's (admin_command, admin-only routes): nothing a customer can reach.
 """
 
 import logging
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from handlers.base_handler import BaseHandler
+from handlers.admin.offer.base import OfferBaseHandler
 from models.entities import BoxStatus, Offer, OfferStatus, Order, OrderStatus
 from services.offer_split import (
     MAX_TRANSACTION_ITEMS,
+    SplitState,
     SplitWrite,
     boxes_to_move,
     copy_transaction_size,
@@ -19,6 +23,9 @@ from services.offer_split import (
     move_transaction_size,
     ordered_boxes,
 )
+from utils.edit_context import EditContextManager
+from utils.offer_name import clean_offer_name
+from utils.telegram_entities import entities_to_html
 
 logger = logging.getLogger()
 
@@ -33,7 +40,31 @@ WRITE_REFUSALS = {
 }
 
 
-class OfferSplitCommands(BaseHandler):
+# The edit buttons of the split screen: callback word, prompt type (ANSWER_ROUTES), prompt text, placeholder
+EDIT_FIELDS = {
+    "name": ("split_name", "split_enter_name", "placeholder_offer_name"),
+    "price": ("split_price", "split_enter_price", "placeholder_offer_price"),
+    "desc": ("split_description", "split_enter_description", "placeholder_offer_description"),
+}
+
+# A description is at most this long, as with /update_offer_description
+MAX_DESCRIPTION = 1000
+
+
+def parse_price(text: str) -> Decimal | None:
+    """A price per unit as typed: "6,50", "6.5", "€ 6": more than 0, less than 10000, at most two decimals"""
+    cleaned = (text or "").replace("€", "").strip().replace(",", ".")
+    try:
+        price = Decimal(cleaned)
+    except InvalidOperation:
+        return None
+    exponent = price.as_tuple().exponent
+    if not price.is_finite() or not isinstance(exponent, int) or exponent < -2 or not 0 < price < 10000:
+        return None
+    return price
+
+
+class OfferSplitCommands(OfferBaseHandler):
     # --- shared by /split_offer and /move_boxes -------------------------------------------------------
 
     def _offer_from_args(self, chat_id: int, args: list, usage_key: str) -> tuple[Offer | None, dict | None]:
@@ -117,12 +148,21 @@ class OfferSplitCommands(BaseHandler):
         if result is not SplitWrite.DONE or copy_id is None:
             key, status = WRITE_REFUSALS.get(result, ("split_write_failed", "error"))
             return self._send_error(chat_id, key, status, items=MAX_TRANSACTION_ITEMS)
-        logger.info(f"Offer {original.offer_id} split ({original.split_kind or 'new'}): copy {copy_id}")
+        logger.info(f"Offer {original.offer_id} split: copy {copy_id}")
         if not self.db.copy_split_images(original, copy_id):
             self._send_message(
                 chat_id, self._t("split_images_failed", chat_id, offer_id=original.offer_id, copy_id=copy_id)
             )
-        return self._send_success(chat_id, "split_offer_done", "split", offer_id=original.offer_id, copy_id=copy_id)
+        self._send_message(chat_id, self._t("split_offer_done", chat_id, offer_id=original.offer_id, copy_id=copy_id))
+        self.show_split_screen(chat_id, original.offer_id)
+        return {"status": "split"}
+
+    def _pending_screen(self, chat_id: int, offer: Offer, status: str) -> dict[str, Any] | None:
+        """An offer with a pending split: the split screen again instead of a new split (OS-10)"""
+        if not offer.split_pending:
+            return None
+        self.show_split_screen(chat_id, offer.offer_id)
+        return {"status": status}
 
     # --- /split_offer (A) -----------------------------------------------------------------------------------
 
@@ -149,6 +189,9 @@ class OfferSplitCommands(BaseHandler):
         offer, error = self._offer_from_args(chat_id, args, "usage_split_offer")
         if error or offer is None:
             return error or {"status": "error"}
+        screen = self._pending_screen(chat_id, offer, "split_screen")
+        if screen:
+            return screen
         boxes, orders, error = self._check_split_offer(chat_id, offer)
         if error:
             return error
@@ -174,6 +217,9 @@ class OfferSplitCommands(BaseHandler):
         offer = self.db.get_offer(offer_id)
         if not offer:
             return self._send_error(chat_id, "offer_not_found", "offer_not_found")
+        screen = self._pending_screen(chat_id, offer, "split_pending")
+        if screen:
+            return screen
         boxes, orders, error = self._check_split_offer(chat_id, offer)
         if error:
             return error
@@ -213,21 +259,21 @@ class OfferSplitCommands(BaseHandler):
             )
         return moved, moved_orders, None
 
-    def _offer_and_count(self, chat_id: int, args: list) -> tuple[Offer | None, int, dict | None]:
-        error = self._validate_args(args, 2, "usage_move_boxes", chat_id)
-        if error:
-            return None, 0, error
-        count, error = self._parse_int_arg(args[1], "usage_move_boxes", chat_id)
-        if error or count is None:
-            return None, 0, error or {"status": "invalid_format"}
-        offer, error = self._offer_from_args(chat_id, args, "usage_move_boxes")
-        return offer, count, error
-
     def handle_move_boxes(self, chat_id: int, args: list) -> dict[str, Any]:
-        """/move_boxes <offer> <count>: the last ordered boxes and who is in them, with [Confirm] [Cancel] (OS-9)"""
-        offer, count, error = self._offer_and_count(chat_id, args)
+        """/move_boxes <offer> <count>: the last ordered boxes and who is in them, with [Confirm] [Cancel] (OS-9).
+        On an offer with a pending split the split screen again; then the count may be left out."""
+        offer, error = self._offer_from_args(chat_id, args, "usage_move_boxes")
         if error or offer is None:
             return error or {"status": "error"}
+        screen = self._pending_screen(chat_id, offer, "split_screen")
+        if screen:
+            return screen
+        error = self._validate_args(args, 2, "usage_move_boxes", chat_id)
+        if error:
+            return error
+        count, error = self._parse_int_arg(args[1], "usage_move_boxes", chat_id)
+        if error or count is None:
+            return error or {"status": "invalid_format"}
         moved, moved_orders, error = self._check_move_boxes(chat_id, offer, count)
         if error:
             return error
@@ -252,6 +298,9 @@ class OfferSplitCommands(BaseHandler):
         offer = self.db.get_offer(offer_id)
         if not offer:
             return self._send_error(chat_id, "offer_not_found", "offer_not_found")
+        screen = self._pending_screen(chat_id, offer, "split_pending")
+        if screen:
+            return screen
         _, _, error = self._check_move_boxes(chat_id, offer, count)
         if error:
             return error
@@ -259,3 +308,167 @@ class OfferSplitCommands(BaseHandler):
         orders = self.db.get_orders_by_offer(offer.offer_id)
         result, copy_id = self.db.move_boxes_to_copy(offer, boxes, orders, count)
         return self._after_phase_one(chat_id, offer, result, copy_id)
+
+    # --- the split screen (OS-10) ---------------------------------------------------------------------------
+
+    def _offer_line(self, chat_id: int, offer: Offer, boxes: int, orders: list[Order]) -> str:
+        return self._t(
+            "split_screen_offer",
+            chat_id,
+            offer_id=offer.offer_id,
+            name=self._escape_html(offer.name),
+            price=offer.price_per_unit,
+            boxes=boxes,
+            customers=len({order.customer_id for order in orders}),
+        )
+
+    def _change_lines(self, chat_id: int, state: SplitState) -> str:
+        """Per customer the old and the new total, as the customers will see it (N1, N2); at most PREVIEW_LINES"""
+        customers = {customer.customer_id: customer for customer in self.db.get_all_customers()}
+        rows = sorted(
+            ((self._html_customer_name(customers.get(change.customer_id)), change) for change in state.changes()),
+            key=lambda row: row[0],
+        )
+        lines = [
+            self._t("split_screen_line", chat_id, name=name, old=change.old_total, new=change.new_total)
+            if change.changed
+            else self._t("split_screen_line_same", chat_id, name=name, old=change.old_total)
+            for name, change in rows[:PREVIEW_LINES]
+        ]
+        if len(rows) > PREVIEW_LINES:
+            lines.append(self._t("split_preview_more", chat_id, count=len(rows) - PREVIEW_LINES))
+        return "\n".join(lines)
+
+    def _screen_keyboard(self, chat_id: int, state: SplitState) -> dict[str, Any]:
+        rows = []
+        for offer in (state.original, state.copy):
+            offer_id = offer.offer_id
+            rows.append(
+                [
+                    {
+                        "text": self._t("split_edit_name_btn", chat_id, offer_id=offer_id),
+                        "callback_data": f"split_edit_name_{offer_id}",
+                    },
+                    {
+                        "text": self._t("split_edit_price_btn", chat_id, offer_id=offer_id),
+                        "callback_data": f"split_edit_price_{offer_id}",
+                    },
+                    {
+                        "text": self._t("split_edit_desc_btn", chat_id, offer_id=offer_id),
+                        "callback_data": f"split_edit_desc_{offer_id}",
+                    },
+                ]
+            )
+        return {"inline_keyboard": rows}
+
+    def show_split_screen(self, chat_id: int, offer_id: int) -> dict[str, Any]:
+        """The split screen of the split of ``offer_id`` (the original or the copy): both offers with their name,
+        price, boxes and customers, per customer the old and new total, and the edit buttons"""
+        state = self.db.read_split(offer_id)
+        if not state or not state.pending:
+            return self._send_error(chat_id, "split_not_pending", "not_pending", offer_id=offer_id)
+        original_orders = state.involved_original_orders()
+        text = self._t(
+            "split_screen",
+            chat_id,
+            original_id=state.original.offer_id,
+            copy_id=state.copy.offer_id,
+            kind=self._t(f"split_kind_{state.kind}", chat_id),
+            original=self._offer_line(chat_id, state.original, len(state.original_box_ids), original_orders),
+            copy=self._offer_line(chat_id, state.copy, len(state.copy_boxes), state.involved_copy_orders()),
+            lines=self._change_lines(chat_id, state),
+        )
+        self._send_message(chat_id, text, parse_mode="HTML", reply_markup=self._screen_keyboard(chat_id, state))
+        return {"status": "split_screen"}
+
+    def _editable_split(self, chat_id: int, offer_id: int) -> tuple[SplitState | None, dict | None]:
+        """The split of the offer, while its offers may still be changed; else the error that was sent (D14)"""
+        state = self.db.read_split(offer_id)
+        if not state or not state.pending:
+            return None, self._send_error(chat_id, "split_not_pending", "not_pending", offer_id=offer_id)
+        if state.original.split_finishing:
+            return None, self._send_error(chat_id, "split_finishing_no_edit", "finishing", offer_id=offer_id)
+        return state, None
+
+    def handle_split_edit_prompt(self, chat_id: int, field: str, offer_id: int) -> dict[str, Any]:
+        """✏️ on the split screen: ask for the new name, price or description (a prompt of its own, D14)"""
+        state, error = self._editable_split(chat_id, offer_id)
+        if error or state is None:
+            return error or {"status": "error"}
+        offer = state.original if state.original.offer_id == offer_id else state.copy
+        edit_type, prompt_key, placeholder_key = EDIT_FIELDS[field]
+        EditContextManager(self.db, self._t, self._send_message).store_edit_context(chat_id, edit_type, str(offer_id))
+        self._send_message(
+            chat_id,
+            self._t(prompt_key, chat_id, offer_id=offer_id, name=offer.name, price=offer.price_per_unit),
+            reply_markup={"force_reply": True, "input_field_placeholder": self._t(placeholder_key, chat_id)},
+        )
+        return {"status": "text_input_required"}
+
+    def _save_and_show(self, chat_id: int, state: SplitState, offer_id: int, updates: dict[str, Any]) -> dict:
+        """Write the change (no sync, D14) and show the screen again"""
+        if not self.db.update_split_offer(state, offer_id, updates):
+            self._send_message(chat_id, self._t("split_edit_failed", chat_id, offer_id=offer_id))
+            self.show_split_screen(chat_id, offer_id)
+            return {"status": "error"}
+        logger.info(f"Offer {offer_id} of a split changed: {', '.join(updates)}")
+        return self.show_split_screen(chat_id, offer_id)
+
+    def _invalid(self, chat_id: int, offer_id: int, error_key: str) -> dict[str, Any]:
+        self._send_message(chat_id, self._t(error_key, chat_id))
+        self.show_split_screen(chat_id, offer_id)
+        return {"status": "invalid"}
+
+    def _answer_offer_id(self, chat_id: int, entity_id: str) -> tuple[int | None, dict | None]:
+        try:
+            return int(entity_id), None
+        except ValueError:
+            return None, self._send_error(chat_id, "split_not_pending", "not_pending", offer_id=entity_id)
+
+    def handle_split_name_answer(self, chat_id: int, entity_id: str, text: str) -> dict[str, Any]:
+        """The new name typed after ✏️ Name (prompt split_name)"""
+        offer_id, error = self._answer_offer_id(chat_id, entity_id)
+        if offer_id is None:
+            return error or {"status": "error"}
+        state, error = self._editable_split(chat_id, offer_id)
+        if state is None:
+            return error or {"status": "error"}
+        name = clean_offer_name(text)
+        if not name:
+            return self._invalid(chat_id, offer_id, "split_name_empty")
+        valid, error_key = self._validate_offer_name(name)
+        if not valid:
+            return self._invalid(chat_id, offer_id, error_key)
+        return self._save_and_show(chat_id, state, offer_id, {"name": name})
+
+    def handle_split_price_answer(self, chat_id: int, entity_id: str, text: str) -> dict[str, Any]:
+        """The new price per unit typed after ✏️ Price (prompt split_price). The orders get it when the split is
+        finished (D2, D10)."""
+        offer_id, error = self._answer_offer_id(chat_id, entity_id)
+        if offer_id is None:
+            return error or {"status": "error"}
+        state, error = self._editable_split(chat_id, offer_id)
+        if state is None:
+            return error or {"status": "error"}
+        price = parse_price(text)
+        if price is None:
+            return self._invalid(chat_id, offer_id, "split_price_invalid")
+        return self._save_and_show(chat_id, state, offer_id, {"price_per_unit": price})
+
+    def handle_split_description_answer(
+        self, chat_id: int, entity_id: str, text: str, entities: list
+    ) -> dict[str, Any]:
+        """The new description typed after ✏️ Description (prompt split_description); its formatting is kept"""
+        offer_id, error = self._answer_offer_id(chat_id, entity_id)
+        if offer_id is None:
+            return error or {"status": "error"}
+        state, error = self._editable_split(chat_id, offer_id)
+        if state is None:
+            return error or {"status": "error"}
+        description = (entities_to_html(text, entities) if entities else text or "").strip()
+        if len(description) > MAX_DESCRIPTION:
+            return self._invalid(chat_id, offer_id, "description_too_long")
+        valid, error_key = self._validate_html_content(description)
+        if not valid:
+            return self._invalid(chat_id, offer_id, error_key)
+        return self._save_and_show(chat_id, state, offer_id, {"description": description})

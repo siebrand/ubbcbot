@@ -290,6 +290,9 @@ CMD = [
     ("split_go_12", C("offer_split", call.handle_confirm_split_offer(CHAT, 12))),
     ("split_no_12", C("offer_split", call.handle_cancel_split_preview(CHAT, 12))),
     ("move_go_12_2", C("offer_split", call.handle_confirm_move_boxes(CHAT, 12, 2))),
+    ("split_edit_name_12", C("offer_split", call.handle_split_edit_prompt(CHAT, "name", 12))),
+    ("split_edit_price_57", C("offer_split", call.handle_split_edit_prompt(CHAT, "price", 57))),
+    ("split_edit_desc_57", C("offer_split", call.handle_split_edit_prompt(CHAT, "desc", 57))),
 ]
 
 EDIT = [

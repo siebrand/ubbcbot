@@ -276,6 +276,13 @@ class CallbackHandler:
                 ctx["chat_id"], int(match.group(1)), int(match.group(2))
             ),
         )
+        # ✏️ on the split screen: a prompt of its own for the name, price or description of one offer (D14)
+        self.router.register(
+            r"^split_edit_(name|price|desc)_(\d+)$",
+            lambda match, ctx: self.handlers["offer_split"].handle_split_edit_prompt(
+                ctx["chat_id"], match.group(1), int(match.group(2))
+            ),
+        )
         self.router.register(
             r"^split_no_(\d+)$",
             lambda match, ctx: self.handlers["offer_split"].handle_cancel_split_preview(

@@ -368,6 +368,41 @@ class OfferRepository(BaseRepository):
         OfferCache.invalidate_cache()
         return True
 
+    def update_during_split(self, original_id: int, offer_id: int, updates: dict[str, Any]) -> bool:
+        """Change the name, price or description of an offer of a pending split (the split screen, D14): only while
+        the split is pending and nobody began finishing it (B9), so a change cannot come after the new prices were
+        written. One transaction: the offer, and a check of the original when the offer is the copy."""
+        serializer = TypeSerializer()
+        guard = "split_pending = :true AND (attribute_not_exists(split_finishing) OR split_finishing = :false)"
+        flags = {":true": {"BOOL": True}, ":false": {"BOOL": False}}
+        names = {f"#u{n}": attribute for n, attribute in enumerate(updates)}
+        values = {f":u{n}": serializer.serialize(value) for n, value in enumerate(updates.values())}
+        update: dict[str, Any] = {
+            "TableName": self.table_name,
+            "Key": {"offer_id": {"N": str(offer_id)}},
+            "UpdateExpression": "SET " + ", ".join(f"#u{n} = :u{n}" for n in range(len(updates))),
+            "ExpressionAttributeNames": names,
+        }
+        if offer_id == original_id:
+            update["ConditionExpression"] = guard
+            update["ExpressionAttributeValues"] = {**values, **flags}
+            items = [{"Update": update}]
+        else:
+            update["ConditionExpression"] = "split_pending = :true AND split_partner = :original"
+            update["ExpressionAttributeValues"] = {
+                **values,
+                ":true": flags[":true"],
+                ":original": {"N": str(original_id)},
+            }
+            check = {
+                "TableName": self.table_name,
+                "Key": {"offer_id": {"N": str(original_id)}},
+                "ConditionExpression": guard,
+                "ExpressionAttributeValues": flags,
+            }
+            items = [{"Update": update}, {"ConditionCheck": check}]
+        return self._write_split(items, offer_id, "Editing an offer of a split") is SplitWrite.DONE
+
     def close_split(self, original: Offer, copy: Offer) -> SplitWrite:
         """The last write of a finish (D4, D10): split_pending off on both offers, the boxes of the split and the
         finishing mark cleared; kind, partner and role stay. Only while finishing the split between these two offers
