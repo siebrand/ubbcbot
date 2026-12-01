@@ -997,5 +997,6 @@
   "split_cancelled_move": "↩️ Split cancelled: the boxes and orders of [{copy_id}] are back with [{original_id}] and the copy was removed. The name, price and description you changed on [{original_id}] stay changed. Customers get no message.",
   "split_cancel_refused_finishing": "❌ The split [{original_id}] ↔ [{copy_id}] is already being finished and can no longer be cancelled.",
   "split_cancel_refused_delivered": "❌ The split [{original_id}] ↔ [{copy_id}] can no longer be cancelled: something was delivered already. Finish it.",
-  "split_cancel_failed": "❌ Split not cancelled: something changed in the meantime or the database refused. Nothing was changed; please try again."
+  "split_cancel_failed": "❌ Split not cancelled: something changed in the meantime or the database refused. Nothing was changed; please try again.",
+  "split_overview_skipped": "✂️ Offer(s) {offers} are being split: their orders are not in this payment request, as their price is only final once the split is finished."
 }

@@ -24,11 +24,24 @@ class DeliveryOverviewHandler(PaymentMessageMixin, BaseHandler):
         self.message_sender_lambda = os.environ.get("MESSAGE_SENDER_LAMBDA_NAME")
 
     def start_send_overviews(self, chat_id: int) -> dict[str, Any]:
-        """Start the delivery overview sending process"""
+        """Start the delivery overview sending process. The orders of an offer with a pending split are left out:
+        their price is not final until the split is finished (offer-split-design.md, OS-12; D13)."""
         customers_data = []
-        for customer, labeling_completed_orders in self.db.get_approved_customers_with_orders(
-            OrderStatus.LABELING_COMPLETED.value
-        ):
+        ready = self.db.get_approved_customers_with_orders(OrderStatus.LABELING_COMPLETED.value)
+        offer_ids = {order.offer_id for _, orders in ready for order in orders}
+        # Each offer read now (not the cached list): a split that just began must not be missed
+        splitting = sorted(
+            offer_id for offer_id in offer_ids if (offer := self.db.get_offer(offer_id)) and offer.split_pending is True
+        )
+        if splitting:
+            self._send_message(
+                chat_id,
+                self._t("split_overview_skipped", self.admin_user_id, offers=", ".join(str(i) for i in splitting)),
+            )
+        for customer, labeling_completed_orders in ready:
+            labeling_completed_orders = [o for o in labeling_completed_orders if o.offer_id not in splitting]
+            if not labeling_completed_orders:
+                continue
             # Separate delivered and delayed items
             delivered_orders = [o for o in labeling_completed_orders if (o.received_quantity or 0) >= o.quantity]
             delayed_orders = [o for o in labeling_completed_orders if (o.received_quantity or 0) < o.quantity]

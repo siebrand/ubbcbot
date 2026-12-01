@@ -997,5 +997,6 @@
   "split_cancelled_move": "↩️ Splitsing geannuleerd: de colli's en bestellingen van [{copy_id}] staan weer bij [{original_id}] en de kopie is verwijderd. Naam, prijs en beschrijving die je bij [{original_id}] aanpaste, blijven aangepast. Klanten krijgen geen bericht.",
   "split_cancel_refused_finishing": "❌ De splitsing [{original_id}] ↔ [{copy_id}] wordt al afgerond en kan niet meer geannuleerd worden.",
   "split_cancel_refused_delivered": "❌ De splitsing [{original_id}] ↔ [{copy_id}] kan niet meer geannuleerd worden: er is al iets geleverd. Rond haar af.",
-  "split_cancel_failed": "❌ Splitsing niet geannuleerd: er is intussen iets veranderd of de database weigerde. Er is niets aangepast; probeer het opnieuw."
+  "split_cancel_failed": "❌ Splitsing niet geannuleerd: er is intussen iets veranderd of de database weigerde. Er is niets aangepast; probeer het opnieuw.",
+  "split_overview_skipped": "✂️ Aanbieding(en) {offers} worden gesplitst: hun bestellingen gaan niet mee in dit betaalverzoek, want hun prijs ligt pas vast als de splitsing is afgerond."
 }

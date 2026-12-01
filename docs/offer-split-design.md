@@ -183,7 +183,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   "Afronden zonder bericht" en "Splitsing annuleren"; berichten volgens N1–N5; samenvatting N7. Tests: één bericht
   per klant, gasten overgeslagen, geen bericht zonder wijziging, mislukt bericht stopt het afronden niet, taal per
   klant, dubbel tikken op afronden stuurt geen tweede bericht.
-- [ ] **OS-12 `feat: no payment request for orders of a pending split`.** Het betaalverzoek slaat bestellingen van
+- [x] **OS-12 `feat: no payment request for orders of a pending split`.** Het betaalverzoek slaat bestellingen van
   aanbiedingen met `split_pending` over en zegt dat (D13). Tests.
 - [ ] **OS-13 `docs: split_offer and move_boxes`.** Helptekst (met N8), `telegram-commands.json`, README, changelog.
   `setup-commands.sh` niet uitvoeren: dat doet de eigenaar bij het deployen.
@@ -268,3 +268,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   klantoverzichten worden berekend vóór het afronden schrijft (D2). Een klant die niet gevonden wordt, telt in de
   samenvatting bij "gast (of onbekende klant)". Een herhaalde afronding (B9) stuurt niemand een bericht en zegt dat
   tegen de admin.
+- **B21 (OS-12). Alleen bij de start van het betaalverzoek gefilterd.** `start_send_overviews` leest elke betrokken
+  aanbieding vers (niet de gecachte lijst) en laat de bestellingen van aanbiedingen met `split_pending` weg, ook als
+  vertraagde regel. Bij het invoeren van de betaallink wordt niet opnieuw gefilterd: een splitsing die daartussen
+  begint, bevat alleen bestellingen met status `ordered` (D5), dus geen bestelling uit dit overzicht.
