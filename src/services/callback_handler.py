@@ -12,8 +12,8 @@ logger = logging.getLogger()
 
 # Authorization: callback data is client-supplied, so the route a tap matches decides who may trigger it. A route
 # registered with customer=True is open to approved customers; every other route, and data that matches no route,
-# is admin-only. The customer routes are: order_, confirm_order_, view_offer_, cancel_confirmation and the pages of
-# the offer list, the changelog and the customer's own orders.
+# is admin-only. The customer routes are: order_, confirm_order_, view_offer_, cancel_confirmation, bin_remove_ and
+# the pages of the offer list, the changelog and the customer's own orders.
 
 
 class CallbackHandler:
@@ -143,6 +143,16 @@ class CallbackHandler:
             ),
             customer=True,
             keyboard=KEEP_KEYBOARD,
+        )
+
+        # BIN: 🗑 under /bin. The handler checks that the rule is the tapper's own, and sends the list again.
+        self.router.register(
+            r"^bin_remove_([0-9a-f-]+)$",
+            lambda match, ctx: self.handlers["customer_bin"].handle_remove_rule(
+                ctx["chat_id"], ctx["user_id"], match.group(1)
+            ),
+            customer=True,
+            keyboard=DELETE_MESSAGE,
         )
 
         # Offer/Supplier patterns - most specific first

@@ -33,6 +33,7 @@ HANDLER_KEYS = (
     "admin_order",
     "changelog",
     "credit",
+    "customer_bin",
     "customer_order",
     "data_export",
     "delivery_overview",
@@ -402,6 +403,49 @@ class TestCustomerPagination:
         assert_effect(env, effect, result, chat=CUSTOMER_ID)
 
 
+RULE_ID = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+
+
+class TestCustomerBin:
+    """🗑 under /bin: open to approved customers; the handler checks that the rule is their own"""
+
+    def test_an_approved_customer_removes_a_rule(self):
+        env = make_env()
+
+        result = tap(env, f"bin_remove_{RULE_ID}", user_id=CUSTOMER_ID)
+
+        assert_effect(
+            env, C("customer_bin", call.handle_remove_rule(CUSTOMER_ID, CUSTOMER_ID, RULE_ID)), result, CUSTOMER_ID
+        )
+
+    def test_the_admin_too(self):
+        env = make_env()
+
+        result = tap(env, f"bin_remove_{RULE_ID}")
+
+        assert_effect(env, C("customer_bin", call.handle_remove_rule(CHAT, ADMIN_ID, RULE_ID)), result)
+
+    def test_an_unapproved_customer_cannot(self):
+        env = make_env(approved=False)
+
+        assert tap(env, f"bin_remove_{RULE_ID}", user_id=CUSTOMER_ID) == {"status": "unauthorized"}
+        assert all_handler_calls(env) == {}
+
+    @pytest.mark.parametrize("data", ["bin_remove_", "bin_remove_<b>", f"bin_remove_{RULE_ID}_x"])
+    def test_malformed_data_is_admin_only(self, data):
+        env = make_env()
+
+        assert tap(env, data, user_id=CUSTOMER_ID) == {"status": "unauthorized"}
+        assert all_handler_calls(env) == {}
+
+    def test_the_list_is_replaced_not_kept(self):
+        env = make_env()
+
+        tap(env, f"bin_remove_{RULE_ID}", user_id=CUSTOMER_ID)
+
+        env.handler._delete_message.assert_called_once()
+
+
 # --- authorization ------------------------------------------------------------------------------------
 
 
@@ -442,6 +486,7 @@ class TestAuthorization:
 
         assert sorted(route.pattern for route in routes if route.customer) == sorted(
             [
+                r"^bin_remove_([0-9a-f-]+)$",
                 r"^cancel_confirmation$",
                 r"^confirm_order_(\d+)_(\d+)$",
                 r"^order_(\d+)_(\d+)$",

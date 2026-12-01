@@ -31,6 +31,7 @@ from handlers.admin.test_commands import TestCommands as SetupDataCommands
 from handlers.admin.user_commands import UserCommands
 from handlers.admin.wholesale_delivery_commands import WholesaleDeliveryCommands
 from handlers.customer.auth_commands import AuthCommands
+from handlers.customer.bin_commands import CustomerBinCommands
 from handlers.customer.changelog_commands import ChangelogCommands
 from handlers.customer.credit_commands import CustomerCreditCommands
 from handlers.customer.data_export_commands import DataExportCommands
@@ -57,6 +58,7 @@ HANDLER_CLASSES = {
     "auth": AuthCommands,
     "changelog": ChangelogCommands,
     "credit": CreditCommands,
+    "customer_bin": CustomerBinCommands,
     "customer_credit": CustomerCreditCommands,
     "customer_order": CustomerOrderCommands,
     "data_export": DataExportCommands,
@@ -168,6 +170,8 @@ CUSTOMER_COMMANDS = [
     customer_row("/fomo someone", "info", "handle_fomo", T, U, ARGS_OR_NONE),
     customer_row("/my_credit", "customer_credit", "handle_my_credit", T, U),
     customer_row("/my_data", "data_export", "handle_my_data", U),
+    customer_row("/bin", "customer_bin", "handle_bin", T, U, ARGS),
+    customer_row("/bin_add 2x folkingebrew style:ipa", "customer_bin", "handle_bin_add", T, U, ARGS),
 ]
 
 ADMIN_COMMANDS = [

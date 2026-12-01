@@ -195,6 +195,17 @@ def matches(rule: BinRule, offer, parsed: ParsedName | None = None) -> bool:
     return True
 
 
+def style_hints(rule: BinRule, offers) -> list[str]:
+    """The plain words of ``rule`` that are a style of one of ``offers``: the rule probably meant ``style:<word>``
+    (a plain word only matches the name part)"""
+    styles = {style for offer in offers for style in parse_name(offer.name or "").styles}
+    hints: list[str] = []
+    for word in rule.words:
+        if WILDCARD not in word and word in styles and word not in hints:
+            hints.append(word)
+    return hints
+
+
 def matches_for_offer(offer, rules: list[BinRule]) -> list[BinMatch]:
     """One buy per customer with a matching rule, with the highest quantity of their matching rules, ordered by the
     oldest matching rule"""

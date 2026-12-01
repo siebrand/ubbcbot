@@ -1,0 +1,281 @@
+"""/bin, /bin_add and 🗑 for customers, against the (mocked) database"""
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from unittest.mock import patch
+
+import pytest
+
+from handlers.customer.bin_commands import CustomerBinCommands
+from models.entities import BinRule, Customer, Offer, OfferStatus
+from services.database import DynamoDBService
+from services.offer_cache import OfferCache
+from services.user_cache import UserCache
+
+ADMIN_ID = 15005473
+JAN = 101
+PIET = 102
+
+
+@pytest.fixture
+def db(dynamodb):
+    UserCache.invalidate_cache()
+    OfferCache.invalidate_cache()
+    yield DynamoDBService()
+    UserCache.invalidate_cache()
+    OfferCache.invalidate_cache()
+
+
+@pytest.fixture
+def customers(db):
+    made = {}
+    for telegram_id, name in ((JAN, "Jan"), (PIET, "Piet"), (ADMIN_ID, "Admin")):
+        customer = Customer(telegram_user_id=telegram_id, first_name=name, authorization_status="approved")
+        db.create_customer(customer)
+        made[telegram_id] = customer
+    return made
+
+
+@pytest.fixture
+def handler(db):
+    handler = CustomerBinCommands(db, ADMIN_ID, "test", "token")
+    with patch.object(handler, "_send_message", return_value={"success": True}) as send:
+        handler.sent = send
+        yield handler
+
+
+def last_text(handler) -> str:
+    return handler.sent.call_args.args[1]
+
+
+def last_keyboard(handler) -> list:
+    return [b["callback_data"] for row in handler.sent.call_args.kwargs["reply_markup"]["inline_keyboard"] for b in row]
+
+
+def add_rule(db, customer, text="tommie", age=0, **fields) -> BinRule:
+    rule = BinRule(
+        customer_id=customer.customer_id,
+        words=text.split(),
+        text=text,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=age),
+        **fields,
+    )
+    db.create_bin_rule(rule)
+    return rule
+
+
+def add_offer(db, offer_id, name, status=OfferStatus.ACTIVE.value):
+    db.create_offer(Offer(offer_id=offer_id, name=name, price_per_unit=Decimal("5"), status=status))
+
+
+class TestList:
+    def test_no_rules_gives_the_examples(self, handler, customers):
+        result = handler.handle_bin(JAN, JAN, [])
+
+        assert result == {"status": "success", "rules": 0}
+        assert handler._t("bin_list_empty", JAN) in last_text(handler)
+        assert handler._t("bin_usage", JAN) in last_text(handler)
+
+    def test_own_rules_oldest_first_with_a_button_each(self, db, handler, customers):
+        newer = add_rule(db, customers[JAN], "kromme haring", age=5, quantity=2)
+        older = add_rule(db, customers[JAN], "tommie sjef", age=1)
+        add_rule(db, customers[PIET], "alvinne")
+
+        result = handler.handle_bin(JAN, JAN, [])
+
+        assert result == {"status": "success", "rules": 2}
+        text = last_text(handler)
+        assert "1. 1× <code>tommie sjef</code>" in text
+        assert "2. 2× <code>kromme haring</code>" in text
+        assert "alvinne" not in text
+        assert last_keyboard(handler) == [f"bin_remove_{older.rule_id}", f"bin_remove_{newer.rule_id}"]
+        assert handler.sent.call_args.kwargs["parse_mode"] == "HTML"
+
+    def test_added_by_the_admin_and_the_note_are_displayed_escaped(self, db, handler, customers):
+        add_rule(db, customers[JAN], "tommie", created_by="admin", note="PM <2026-11-30> & t.me/x")
+
+        handler.handle_bin(JAN, JAN, [])
+
+        text = last_text(handler)
+        assert f"({handler._t('bin_added_by_admin', JAN)})" in text
+        assert "📝 PM &lt;2026-11-30&gt; &amp; t.me/x" in text
+
+    def test_the_rule_text_is_escaped(self, db, handler, customers):
+        add_rule(db, customers[JAN], "<b>tommie</b>")
+
+        handler.handle_bin(JAN, JAN, [])
+
+        assert "<code>&lt;b&gt;tommie&lt;/b&gt;</code>" in last_text(handler)
+
+    def test_the_buttons_come_five_to_a_row(self, db, handler, customers):
+        for age in range(7):
+            add_rule(db, customers[JAN], f"word{age}", age=age)
+
+        handler.handle_bin(JAN, JAN, [])
+
+        rows = handler.sent.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        assert [len(row) for row in rows] == [5, 2]
+        assert [b["text"] for b in rows[1]] == ["🗑 6", "🗑 7"]
+
+    def test_a_read_failure_is_reported(self, db, handler, customers):
+        with patch.object(db, "list_bin_rules_by_customer", return_value=None):
+            assert handler.handle_bin(JAN, JAN, []) == {"status": "error"}
+
+        assert last_text(handler) == handler._t("bin_read_failed", JAN)
+
+    def test_an_unknown_user(self, handler, customers):
+        assert handler.handle_bin(999, 999, []) == {"status": "not_found"}
+
+
+class TestAdd:
+    def test_without_a_rule_the_examples(self, db, handler, customers):
+        assert handler.handle_bin_add(JAN, JAN, []) == {"status": "usage"}
+
+        assert last_text(handler) == handler._t("bin_usage", JAN)
+        assert db.list_bin_rules() == []
+
+    def test_a_rule_is_saved_for_the_customer(self, db, handler, customers):
+        result = handler.handle_bin_add(JAN, JAN, ["2x", "Folkingebrew", "style:*IPA", "not:bipa", "price:12,50"])
+
+        assert result["status"] == "success"
+        [rule] = db.list_bin_rules_by_customer(customers[JAN].customer_id)
+        assert rule.rule_id == result["rule_id"]
+        assert (rule.quantity, rule.words, rule.styles, rule.exclude, rule.max_price) == (
+            2,
+            ["folkingebrew"],
+            ["*ipa"],
+            ["bipa"],
+            Decimal("12.50"),
+        )
+        assert rule.text == "2x Folkingebrew style:*IPA not:bipa price:12,50"
+        assert (rule.created_by, rule.note) == ("customer", None)
+
+    def test_the_answer_is_the_rule_as_understood(self, handler, customers):
+        handler.handle_bin_add(JAN, JAN, ["2x", "kromme", "haring", "33cl", "style:neipa", "not:75cl", "price:9"])
+
+        text = last_text(handler)
+        assert handler._t("bin_added", JAN) in text
+        assert f"{handler._t('bin_part_words', JAN)}: <code>kromme</code>, <code>haring</code>" in text
+        assert f"{handler._t('bin_part_sizes', JAN)}: <code>33cl</code>" in text
+        assert f"{handler._t('bin_part_styles', JAN)}: <code>neipa</code>" in text
+        assert f"{handler._t('bin_part_exclude', JAN)}: <code>75cl</code>" in text
+        assert f"{handler._t('bin_part_price', JAN)}: €9.00" in text
+        assert f"{handler._t('bin_part_quantity', JAN)}: 2" in text
+
+    def test_the_last_twenty_published_offers_it_would_have_bought(self, db, handler, customers):
+        add_offer(db, 1, "Tommie Sjef Old (WILD) 75cl")  # 21st newest: out of range
+        for offer_id in range(2, 22):
+            add_offer(db, offer_id, f"Other Brewery Beer{offer_id} (IPA) 33cl", status=OfferStatus.COMPLETED.value)
+        add_offer(db, 10, "Tommie Sjef Kriek (WILD) 75cl", status=OfferStatus.SOLD_OUT.value)
+        add_offer(db, 30, "Tommie Sjef Draft (WILD) 75cl", status=OfferStatus.DRAFT.value)
+        add_offer(db, 31, "Tommie Sjef Import (WILD) 75cl", status=OfferStatus.IMPORT.value)
+
+        handler.handle_bin_add(JAN, JAN, ["tommie", "sjef"])
+
+        text = last_text(handler)
+        assert handler._t("bin_preview_header", JAN, count=20) in text
+        assert "• #10 Tommie Sjef Kriek (WILD) 75cl" in text
+        assert "#1 " not in text and "#30" not in text and "#31" not in text
+
+    def test_no_match_says_so(self, db, handler, customers):
+        add_offer(db, 1, "Kromme Haring X (NEIPA) 33cl")
+
+        handler.handle_bin_add(JAN, JAN, ["alvinne"])
+
+        assert handler._t("bin_preview_none", JAN, count=1) in last_text(handler)
+
+    def test_a_word_that_is_a_style_gives_a_hint(self, db, handler, customers):
+        add_offer(db, 1, "Folkingebrew Hop (IPA) 33cl")
+
+        handler.handle_bin_add(JAN, JAN, ["folkingebrew", "ipa"])
+
+        assert handler._t("bin_style_hint", JAN, style="ipa") in last_text(handler)
+        assert len(db.list_bin_rules()) == 1  # the rule is saved as typed
+
+    def test_no_hint_when_no_word_is_a_style(self, db, handler, customers):
+        add_offer(db, 1, "Folkingebrew Hop (IPA) 33cl")
+
+        handler.handle_bin_add(JAN, JAN, ["folkingebrew", "style:ipa"])
+
+        assert "💡" not in last_text(handler)
+
+    def test_offer_names_are_escaped(self, db, handler, customers):
+        add_offer(db, 1, "Tommie <b>X</b> (WILD) 75cl")
+
+        handler.handle_bin_add(JAN, JAN, ["tommie"])
+
+        assert "Tommie &lt;b&gt;X&lt;/b&gt; (WILD) 75cl" in last_text(handler)
+
+    def test_an_invalid_rule_is_refused_with_how_to_write_one(self, db, handler, customers):
+        assert handler.handle_bin_add(JAN, JAN, ["6x", "tommie"]) == {"status": "invalid_rule"}
+
+        assert last_text(handler) == (
+            handler._t("bin_error_quantity", JAN, max=5) + "\n\n" + handler._t("bin_usage_hint", JAN)
+        )
+        assert db.list_bin_rules() == []
+
+    def test_the_error_parameters_are_escaped(self, handler, customers):
+        handler.handle_bin_add(JAN, JAN, ["tommie", "price:<b>"])
+
+        assert "&lt;b&gt;" in last_text(handler)
+        assert "<b>" not in last_text(handler).replace("<b>BIN", "")
+
+    def test_a_save_failure_is_reported(self, db, handler, customers):
+        with patch.object(db, "create_bin_rule", return_value=False):
+            assert handler.handle_bin_add(JAN, JAN, ["tommie"]) == {"status": "error"}
+
+        assert last_text(handler) == handler._t("bin_save_failed", JAN)
+
+    def test_an_unknown_user(self, db, handler, customers):
+        assert handler.handle_bin_add(999, 999, ["tommie"]) == {"status": "not_found"}
+        assert db.list_bin_rules() == []
+
+
+class TestRemove:
+    def test_the_own_rule_is_removed_and_the_list_sent_again(self, db, handler, customers):
+        gone = add_rule(db, customers[JAN], "tommie", age=1, quantity=2)
+        kept = add_rule(db, customers[JAN], "alvinne", age=2)
+
+        result = handler.handle_remove_rule(JAN, JAN, gone.rule_id)
+
+        assert result == {"status": "success"}
+        assert db.get_bin_rule(gone.rule_id) is None
+        text = last_text(handler)
+        assert text.startswith(handler._t("bin_rule_removed", JAN, quantity=2, rule="tommie"))
+        assert last_keyboard(handler) == [f"bin_remove_{kept.rule_id}"]
+
+    def test_someone_elses_rule_is_not_found_and_stays(self, db, handler, customers):
+        other = add_rule(db, customers[PIET], "zwanze")
+
+        result = handler.handle_remove_rule(JAN, JAN, other.rule_id)
+
+        assert result == {"status": "rule_not_found"}
+        assert db.get_bin_rule(other.rule_id) is not None
+        assert last_text(handler).startswith(handler._t("bin_rule_not_found", JAN))
+        assert "zwanze" not in last_text(handler)  # the list is Jan's own
+
+    def test_an_unknown_rule_is_not_found(self, db, handler, customers):
+        assert handler.handle_remove_rule(JAN, JAN, "0f1e2d3c-0000-0000-0000-000000000000") == {
+            "status": "rule_not_found"
+        }
+
+    def test_the_admin_may_remove_any_rule(self, db, handler, customers):
+        other = add_rule(db, customers[PIET], "alvinne")
+
+        assert handler.handle_remove_rule(ADMIN_ID, ADMIN_ID, other.rule_id) == {"status": "success"}
+        assert db.get_bin_rule(other.rule_id) is None
+
+    def test_a_failed_delete_is_reported(self, db, handler, customers):
+        rule = add_rule(db, customers[JAN], "tommie")
+
+        with patch.object(db, "delete_bin_rule", return_value=False):
+            assert handler.handle_remove_rule(JAN, JAN, rule.rule_id) == {"status": "error"}
+
+        assert last_text(handler).startswith(handler._t("bin_remove_failed", JAN))
+        assert db.get_bin_rule(rule.rule_id) is not None
+
+    def test_an_unknown_user(self, db, handler, customers):
+        rule = add_rule(db, customers[JAN], "tommie")
+
+        assert handler.handle_remove_rule(999, 999, rule.rule_id) == {"status": "not_found"}
+        assert db.get_bin_rule(rule.rule_id) is not None

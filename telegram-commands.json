@@ -5,6 +5,8 @@
   "customer": [
     {"command": "start", "description": "Register and view help"},
     {"command": "help", "description": "Show help for specific section"},
+    {"command": "bin", "description": "Your BIN rules: automatic ordering of new offers"},
+    {"command": "bin_add", "description": "Add a BIN rule: [2x] words [style:] [not:] [price:]"},
     {"command": "cancel", "description": "Cancel pending operation"},
     {"command": "changelog", "description": "View bot updates and changes"},
     {"command": "confirm_order", "description": "Confirm duplicate order"},
@@ -27,6 +29,8 @@
     {"command": "archive_supplier", "description": "Archive a supplier: <name>"},
     {"command": "audit_offer", "description": "Audit offer capacity against orders"},
     {"command": "audit_orders", "description": "Audit orders: add update_date where missing"},
+    {"command": "bin", "description": "Your BIN rules: automatic ordering of new offers"},
+    {"command": "bin_add", "description": "Add a BIN rule: [2x] words [style:] [not:] [price:]"},
     {"command": "cancel", "description": "Cancel pending operation"},
     {"command": "cancel_offer", "description": "Cancel an offer and its orders: <offer_id>"},
     {"command": "cancel_order", "description": "Cancel a customer order"},

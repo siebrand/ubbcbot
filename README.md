@@ -263,6 +263,12 @@ has every admin command.
 - `/delete_completed_orders` - Delete all completed orders from personal register
 - `/changelog` - View bot updates and feature changes
 - `/my_data` - Download all data the bot stores about you as a zip with JSON files (approved users, once per 30 days, see "Personal Data Export")
+- `/bin` - Your BIN rules ("buy it now"): quantity, the rule, "added by the admin" and the admin's note where so, each
+  with a 🗑 button that removes it (only your own rule)
+- `/bin_add [<n>x] <word> … [style:<style>,…] [not:<word, style or size>,…] [price:<max>]` - Add a BIN rule: every
+  offer published later whose name matches is bought for you before it is announced (quantity 1 to 5, a size such as
+  `33cl` or `2x33cl` narrows it down, `*` at the start or end of a word, style or `not:` entry). The answer gives the
+  rule as understood and which of the last 20 published offers it would have bought. Without a rule: the examples
 
 ## Static Analysis
 

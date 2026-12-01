@@ -135,6 +135,8 @@ COMMAND_ROUTES: dict[str, Route] = {
     "/fomo": customer_command("info", "handle_fomo", fomo_arguments),
     "/my_credit": customer_command("customer_credit", "handle_my_credit", target_user),
     "/my_data": customer_command("data_export", "handle_my_data", user_only),
+    "/bin": customer_command("customer_bin", "handle_bin", target_user_rest),
+    "/bin_add": customer_command("customer_bin", "handle_bin_add", target_user_rest),
     # The admin only
     "/setup_test_data": admin_command("test", "handle_setup_test_data", private),
     "/test_user_message": admin_command("test", "handle_test_user_message", private_rest),

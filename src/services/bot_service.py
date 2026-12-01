@@ -19,6 +19,7 @@ from handlers.admin.user_commands import UserCommands
 from handlers.admin.wholesale_delivery_commands import WholesaleDeliveryCommands
 from handlers.base_handler import BaseHandler
 from handlers.customer.auth_commands import AuthCommands
+from handlers.customer.bin_commands import CustomerBinCommands
 from handlers.customer.changelog_commands import ChangelogCommands
 from handlers.customer.credit_commands import CustomerCreditCommands
 from handlers.customer.data_export_commands import DataExportCommands
@@ -138,6 +139,9 @@ class BotService:
         self.data_export_commands = DataExportCommands(
             self.db, self.admin_user_id, self.environment, self.telegram_token
         )
+        self.customer_bin_commands = CustomerBinCommands(
+            self.db, self.admin_user_id, self.environment, self.telegram_token
+        )
 
     def _init_services(self):
         """Initialize service components"""
@@ -160,6 +164,7 @@ class BotService:
             "credit": self.credit_commands,
             "customer_credit": self.customer_credit_commands,
             "data_export": self.data_export_commands,
+            "customer_bin": self.customer_bin_commands,
             "report": self.report_commands,
         }
 

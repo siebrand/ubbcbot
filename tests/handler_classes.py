@@ -13,6 +13,7 @@ from handlers.admin.test_commands import TestCommands as SetupDataCommands
 from handlers.admin.user_commands import UserCommands
 from handlers.admin.wholesale_delivery_commands import WholesaleDeliveryCommands
 from handlers.customer.auth_commands import AuthCommands
+from handlers.customer.bin_commands import CustomerBinCommands
 from handlers.customer.changelog_commands import ChangelogCommands
 from handlers.customer.credit_commands import CustomerCreditCommands
 from handlers.customer.data_export_commands import DataExportCommands
@@ -25,6 +26,7 @@ HANDLER_CLASSES = {
     "auth": AuthCommands,
     "changelog": ChangelogCommands,
     "credit": CreditCommands,
+    "customer_bin": CustomerBinCommands,
     "customer_credit": CustomerCreditCommands,
     "customer_order": CustomerOrderCommands,
     "data_export": DataExportCommands,

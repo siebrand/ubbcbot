@@ -6,7 +6,15 @@ from decimal import Decimal
 import pytest
 
 from models.entities import BinRule, Offer
-from services.bin_matching import Package, matches, matches_for_offer, normalize, parse_name, parse_package
+from services.bin_matching import (
+    Package,
+    matches,
+    matches_for_offer,
+    normalize,
+    parse_name,
+    parse_package,
+    style_hints,
+)
 
 VLAGGENSCHIP = "Kromme Haring Vlaggenschip (NEIPA) 33cl"
 KRIEK = "Tommie Sjef Oude Kriek (WILD / LAMBIC) 75cl"
@@ -213,6 +221,19 @@ def test_a_rule_without_words_or_styles_matches_nothing():
 
 def test_an_unreadable_size_in_a_rule_matches_nothing():
     assert matches(rule("kromme", sizes=["big"]), offer(VLAGGENSCHIP)) is False
+
+
+class TestStyleHints:
+    OFFERS = [offer("Folkingebrew Hop (IPA / NEIPA) 33cl"), offer("Track X ((BA)STOUT) 44cl")]
+
+    def test_plain_words_that_are_a_style(self):
+        assert style_hints(rule("folkingebrew", "ipa", "neipa", "ipa"), self.OFFERS) == ["ipa", "neipa"]
+
+    def test_both_forms_of_a_prefixed_style(self):
+        assert style_hints(rule("stout", "bastout"), self.OFFERS) == ["stout", "bastout"]
+
+    def test_wildcards_and_other_words_give_no_hint(self):
+        assert style_hints(rule("*ipa", "folkingebrew"), self.OFFERS) == []
 
 
 class TestMatchesForOffer:
