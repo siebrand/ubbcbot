@@ -5,10 +5,11 @@ import boto3
 from boto3.dynamodb.types import TypeSerializer
 from botocore.exceptions import ClientError
 
-from models.entities import Box, Offer, Order
+from models.entities import Box, BoxStatus, Offer, Order, OrderStatus, SplitKind, SplitRole
 from repositories.base_repository import BaseRepository
 from repositories.system_repository import SystemRepository
 from services.offer_cache import OfferCache
+from services.offer_split import MAX_TRANSACTION_ITEMS, SplitWrite
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,126 @@ class OfferRepository(BaseRepository):
             return False
         OfferCache.invalidate_cache()
         return True
+
+    def _put(self, table: str, entity, key: str) -> dict[str, Any]:
+        """A transaction item that writes ``entity`` to ``table``, only while its key does not exist yet"""
+        serializer = TypeSerializer()
+        item = {k: serializer.serialize(v) for k, v in self._prepare_item(entity.__dict__).items()}
+        return {
+            "Put": {
+                "TableName": f"{self.table_prefix}-{table}",
+                "Item": item,
+                "ConditionExpression": f"attribute_not_exists({key})",
+            }
+        }
+
+    def _start_split_item(self, original: Offer, kind: str, copy_id: int, box_ids: list[str]) -> dict[str, Any]:
+        """The transaction item that records a split on the original (offer-split-design.md, D4): only while no split
+        is pending on it and its status and name are as read. Its name is kept for the customer message (B3)."""
+        serializer = TypeSerializer()
+        values = {
+            ":kind": kind,
+            ":partner": copy_id,
+            ":role": SplitRole.ORIGINAL.value,
+            ":true": True,
+            ":false": False,
+            ":boxes": box_ids,
+            ":read_status": original.status,
+            ":read_name": original.name,
+        }
+        return {
+            "Update": {
+                "TableName": self.table_name,
+                "Key": {"offer_id": {"N": str(original.offer_id)}},
+                "UpdateExpression": (
+                    "SET split_kind = :kind, split_partner = :partner, split_role = :role, split_pending = :true, "
+                    "split_box_ids = :boxes, split_old_name = :read_name"
+                ),
+                "ConditionExpression": (
+                    "(attribute_not_exists(split_pending) OR split_pending = :false) "
+                    "AND #status = :read_status AND #name = :read_name"
+                ),
+                "ExpressionAttributeNames": {"#status": "status", "#name": "name"},
+                "ExpressionAttributeValues": {k: serializer.serialize(v) for k, v in values.items()},
+            }
+        }
+
+    def _write_split(self, items: list[dict[str, Any]], offer_id: int, what: str) -> SplitWrite:
+        """Write the items of a split in one transaction (all or nothing), at most MAX_TRANSACTION_ITEMS (D11)"""
+        if len(items) > MAX_TRANSACTION_ITEMS:
+            logger.warning(f"{what} of offer {offer_id} needs {len(items)} writes: refused")
+            return SplitWrite.TOO_LARGE
+        try:
+            # A plain low-level client, as in OrderRepository.create_with_box_increment
+            boto3.client("dynamodb").transact_write_items(TransactItems=items)
+        except ClientError as e:
+            code = e.response["Error"]["Code"]
+            if code in ("TransactionCanceledException", "ConditionalCheckFailedException"):
+                logger.warning(f"{what} of offer {offer_id} rejected: it changed since it was read")
+                return SplitWrite.CHANGED
+            logger.error(f"{what} of offer {offer_id} failed: {code}")
+            return SplitWrite.FAILED
+        except Exception as e:
+            logger.error(f"{what} of offer {offer_id} failed: {type(e).__name__}")
+            return SplitWrite.FAILED
+        OfferCache.invalidate_cache()
+        return SplitWrite.DONE
+
+    def create_split_copy(
+        self,
+        original: Offer,
+        copy: Offer,
+        box_pairs: list[tuple[Box, Box]],
+        order_pairs: list[tuple[Order, Order]],
+    ) -> SplitWrite:
+        """/split_offer, phase 1 (offer-split-design.md, OS-3; D6, D7, D11): write the copy, its boxes and orders, and
+        record the split on the original, in one transaction.
+
+        Each new item only when its key does not exist yet; the original only while no split is pending on it and its
+        status and name are as read; each copied box only while it is still ordered, of the original and holds what
+        was read; each copied order only while it is still ordered, in its box, with the quantity read. Every check
+        is a transaction item of its own, so the transaction holds 2 + 2 × (boxes + orders) items (B4).
+        """
+        names = {"#status": "status"}
+        items = [
+            self._put("offers", copy, "offer_id"),
+            self._start_split_item(original, SplitKind.COPY.value, copy.offer_id, [box.box_id for box, _ in box_pairs]),
+        ]
+        for box, copied in box_pairs:
+            items.append(
+                {
+                    "ConditionCheck": {
+                        "TableName": f"{self.table_prefix}-boxes",
+                        "Key": {"box_id": {"S": box.box_id}},
+                        "ConditionExpression": "#status = :ordered AND offer_id = :offer AND current_quantity = :qty",
+                        "ExpressionAttributeNames": names,
+                        "ExpressionAttributeValues": {
+                            ":ordered": {"S": BoxStatus.ORDERED.value},
+                            ":offer": {"N": str(original.offer_id)},
+                            ":qty": {"N": str(box.current_quantity)},
+                        },
+                    }
+                }
+            )
+            items.append(self._put("boxes", copied, "box_id"))
+        for order, copied in order_pairs:
+            items.append(
+                {
+                    "ConditionCheck": {
+                        "TableName": f"{self.table_prefix}-orders",
+                        "Key": {"order_id": {"S": order.order_id}},
+                        "ConditionExpression": "#status = :ordered AND box_id = :box AND quantity = :qty",
+                        "ExpressionAttributeNames": names,
+                        "ExpressionAttributeValues": {
+                            ":ordered": {"S": OrderStatus.ORDERED.value},
+                            ":box": {"S": order.box_id},
+                            ":qty": {"N": str(order.quantity)},
+                        },
+                    }
+                }
+            )
+            items.append(self._put("orders", copied, "order_id"))
+        return self._write_split(items, original.offer_id, "Copying for a split")
 
     @staticmethod
     def _item_to_offer(item: dict[str, Any]) -> Offer:

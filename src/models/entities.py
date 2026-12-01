@@ -99,6 +99,8 @@ class Offer:
     split_role: str | None = None
     split_pending: bool = False
     split_box_ids: list[str] = field(default_factory=list)
+    # On the original: its name when the split began, for the customer message (the split screen changes the name)
+    split_old_name: str | None = None
 
 
 class SplitKind(Enum):

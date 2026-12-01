@@ -155,7 +155,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   betrokken bestellingen van twee aanbiedingen en hun (nieuwe) naam en prijs per klant oud totaal, nieuw totaal en de
   regels voor het bericht, plus "verandert er iets" (N1, N2). Tests: A, B verplaatst, B niet verplaatst, geannuleerde
   bestellingen, ongewijzigde klant, niet-betrokken dozen van een eerdere ronde.
-- [ ] **OS-3 `feat: copy an offer with its ordered boxes and orders in one transaction`.**
+- [x] **OS-3 `feat: copy an offer with its ordered boxes and orders in one transaction`.**
   `OfferRepository.create_split_copy` (D6, D7, D11): `attribute_not_exists` op nieuwe items; het origineel krijgt de
   splitsvelden onder voorwaarde dat `split_pending` uit staat en de status gelijk is aan wat gelezen is; elke
   gekopieerde bestelling en doos onder voorwaarde dat ze nog `ordered` is. Facade-methode in `database.py`. Tests
@@ -197,3 +197,12 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   als parameter; fase 1 bewaart hem op het origineel (B3). Het oude totaal komt wel uit de bestellingen (D2).
 - **B2 (OS-2). Oud aantal.** Bij A heeft iedere klant hetzelfde aantal in beide aanbiedingen: het oude aantal is
   wat de klant in het origineel bestelde (niet de som, dat zou dubbel tellen). Bij B is het de som van beide.
+- **B3 (OS-3). Nieuw veld `split_old_name`.** Fase 1 schrijft de naam van het origineel in `split_old_name`, in
+  dezelfde transactie, onder voorwaarde dat de naam nog is zoals gelezen. Zonder dit veld is de oude naam voor het
+  klantbericht (N2) na fase 2 weg.
+- **B4 (OS-3). Transactiegrootte bij A is 2 + 2 × (dozen + bestellingen).** OS-3 vraagt een voorwaarde op elke
+  gekopieerde doos en bestelling ("nog `ordered`"). Een `Put` van de kopie kan geen voorwaarde op het origineel
+  hebben, dus elke voorwaarde is een eigen `ConditionCheck`, en die telt mee in de 100 items. D11 rekende met
+  2 + dozen + bestellingen. Liever weigeren dan zonder controle kopiëren: de grens ligt daardoor bij 49 dozen plus
+  bestellingen samen. Het voorbeeld weigert al vóór het bevestigen (zelfde berekening, `copy_transaction_size`).
+  Het `offer_id` van de kopie wordt pas na die controle uitgegeven.

@@ -33,6 +33,14 @@ from repositories.system_repository import SystemRepository
 from services.box_refill import REFILLABLE_BOX_STATUSES
 from services.image_store import ImageStore
 from services.offer_cache import OfferCache
+from services.offer_split import (
+    MAX_TRANSACTION_ITEMS,
+    SplitWrite,
+    build_split_copy,
+    copy_transaction_size,
+    involved_orders,
+    ordered_boxes,
+)
 from services.purchase_events import PurchaseEvents
 
 logger = logging.getLogger(__name__)
@@ -97,6 +105,24 @@ class DynamoDBService:
         except Exception as e:
             logger.error(f"Instant offer {offer.offer_id} created but the analytics event failed: {type(e).__name__}")
         return True
+
+    def create_split_copy(
+        self, original: Offer, boxes: list[Box], orders: list[Order]
+    ) -> tuple[SplitWrite, int | None]:
+        """/split_offer, phase 1 (offer-split-design.md, OS-3): copy the offer with its ordered boxes and the orders
+        in them that are not cancelled, in one transaction (see OfferRepository.create_split_copy).
+
+        ``boxes`` and ``orders`` may be all of the offer: delivered rounds (D3) and cancelled orders are left out here.
+        No ORDER_CREATED event: the copies are not new purchases (D7). Returns the outcome and the id of the copy.
+        """
+        split_boxes = ordered_boxes(boxes)
+        box_ids = {box.box_id for box in split_boxes}
+        split_orders = involved_orders(orders, box_ids)
+        if copy_transaction_size(len(split_boxes), len(split_orders)) > MAX_TRANSACTION_ITEMS:
+            return SplitWrite.TOO_LARGE, None
+        copy, box_pairs, order_pairs = build_split_copy(original, self._get_next_offer_id(), split_boxes, split_orders)
+        result = self.offer_repo.create_split_copy(original, copy, box_pairs, order_pairs)
+        return result, copy.offer_id if result is SplitWrite.DONE else None
 
     def get_offer(self, offer_id: int) -> Offer | None:
         return self.offer_repo.get_offer(offer_id)

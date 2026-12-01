@@ -1,16 +1,111 @@
-"""Splitting an offer (offer-split-design.md): what each customer had before the split and has after it.
+"""Splitting an offer (offer-split-design.md): which boxes and orders take part, the copy of an offer with its boxes
+and orders (OS-3), and what each customer had before the split and has after it (OS-2).
 
-Pure functions, no database: the caller reads the orders and passes the offers with their current (new) name and
-price. Before the split is finished nothing changed financially (D2): the copies of /split_offer cost €0 and the
-orders moved by /move_boxes keep their old price, so what a customer paid before the split is the sum of their
-orders in both offers. That is the "was" total, without a snapshot.
+No database here: the caller reads the offers, boxes and orders and writes the result. Before the split is finished
+nothing changed financially (D2): the copies of /split_offer cost €0 and the orders moved by /move_boxes keep their
+old price, so what a customer paid before the split is the sum of their orders in both offers. That is the "was"
+total, without a snapshot.
 """
 
+import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from decimal import Decimal
+from enum import Enum
 
-from models.entities import Order, OrderStatus, SplitKind
+from models.entities import Box, BoxStatus, Offer, Order, OrderStatus, SplitKind, SplitRole
+
+# DynamoDB refuses a transaction of more items (D11)
+MAX_TRANSACTION_ITEMS = 100
+
+
+class SplitWrite(Enum):
+    """The outcome of a write of a split"""
+
+    DONE = "done"
+    TOO_LARGE = "too_large"  # more than one transaction holds (D11): nothing written
+    CHANGED = "changed"  # something changed since it was read: nothing written
+    FAILED = "failed"  # the database refused for another reason: nothing written
+
+
+def ordered_boxes(boxes: Iterable[Box]) -> list[Box]:
+    """The boxes that take part in a split: ordered at the wholesaler, not delivered (D3), oldest first"""
+    return sorted((box for box in boxes if box.status == BoxStatus.ORDERED.value), key=lambda box: str(box.created_at))
+
+
+def copy_transaction_size(boxes: int, orders: int) -> int:
+    """The items of the transaction of /split_offer: the copy and the original, and per box and per order a check of
+    the original and its copy (offer-split-design.md, B4)"""
+    return 2 + 2 * (boxes + orders)
+
+
+def move_transaction_size(boxes: int, orders: int) -> int:
+    """The items of the transaction of /move_boxes: the copy, the original and every moved box and order (D11)"""
+    return 2 + boxes + orders
+
+
+def build_split_copy(
+    original: Offer, copy_id: int, boxes: list[Box], orders: list[Order]
+) -> tuple[Offer, list[tuple[Box, Box]], list[tuple[Order, Order]]]:
+    """The copy of /split_offer (offer-split-design.md, D6 and D7): the offer, and each box and each order paired with
+    its copy. ``boxes`` are the ordered boxes of the original, ``orders`` the orders in them that are not cancelled.
+
+    The copy is never published (no images yet, no BIN); its orders cost nothing until the split is finished (D2).
+    """
+    now = datetime.now(UTC)
+    copy = Offer(
+        offer_id=copy_id,
+        supplier_name=original.supplier_name,
+        name=original.name,
+        description=original.description,
+        images=[],
+        price_per_unit=original.price_per_unit,
+        wholesale_box_size=original.wholesale_box_size,
+        max_quantity=original.max_quantity,
+        status=original.status,
+        created_at=now,
+        bin_skip=[],
+        split_kind=SplitKind.COPY.value,
+        split_partner=original.offer_id,
+        split_role=SplitRole.COPY.value,
+        split_pending=True,
+    )
+    box_pairs = [
+        (box, replace(box, box_id=str(uuid.uuid4()), offer_id=copy_id, status=BoxStatus.ORDERED.value)) for box in boxes
+    ]
+    copy_box_ids = {box.box_id: copied.box_id for box, copied in box_pairs}
+    order_pairs = [
+        (
+            order,
+            Order(
+                order_id=str(uuid.uuid4()),
+                customer_id=order.customer_id,
+                box_id=copy_box_ids[order.box_id],
+                offer_id=copy_id,
+                quantity=int(order.quantity),
+                received_quantity=0,
+                unit_price=Decimal("0"),
+                total_price=Decimal("0"),
+                credit_applied=Decimal("0"),
+                payment_link=None,
+                status=order.status,
+                placed_by_admin=order.placed_by_admin,
+                created_at=order.created_at,
+                update_date=now,
+                bin_rule_id=order.bin_rule_id,
+            ),
+        )
+        for order in orders
+    ]
+    return copy, box_pairs, order_pairs
+
+
+def build_move_copy(original: Offer, copy_id: int) -> Offer:
+    """The copy of /move_boxes (D6): the original without boxes, orders or images; the boxes move to it (D8)"""
+    copy, _, _ = build_split_copy(original, copy_id, [], [])
+    copy.split_kind = SplitKind.MOVE.value
+    return copy
 
 
 @dataclass(frozen=True)
