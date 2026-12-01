@@ -78,19 +78,30 @@ class OfferRepository(BaseRepository):
         OfferCache.invalidate_cache()
         return True
 
+    @staticmethod
+    def _item_to_offer(item: dict[str, Any]) -> Offer:
+        """An offer from a stored item. DynamoDB returns numbers as Decimal: the box size and the split partner are
+        plain ints. An item stored before the split fields existed (offer-split-design.md, OS-1) gets their defaults
+        from the dataclass."""
+        if "wholesale_box_size" in item:
+            item["wholesale_box_size"] = int(item["wholesale_box_size"])
+        if item.get("split_partner") is not None:
+            item["split_partner"] = int(item["split_partner"])
+        if "split_pending" in item:
+            item["split_pending"] = bool(item["split_pending"])
+        if "split_box_ids" in item:
+            item["split_box_ids"] = list(item["split_box_ids"])
+        # Remove deprecated fields for backward compatibility
+        item.pop("min_quantity_breakeven", None)
+        return Offer(**item)
+
     def get_offer(self, offer_id: int) -> Offer | None:
         try:
             # Ensure offer_id is an integer (handle float inputs)
             offer_id = int(offer_id)
             response = self.table.get_item(Key={"offer_id": offer_id})
             if "Item" in response:
-                item = response["Item"]
-                # Convert Decimal fields to appropriate types
-                if "wholesale_box_size" in item:
-                    item["wholesale_box_size"] = int(item["wholesale_box_size"])
-                # Remove deprecated fields for backward compatibility
-                item.pop("min_quantity_breakeven", None)
-                return Offer(**item)
+                return self._item_to_offer(response["Item"])
             return None
         except Exception as e:
             logger.error(f"Error getting offer: {e}")
@@ -106,12 +117,7 @@ class OfferRepository(BaseRepository):
         try:
             offers = []
             for item in self._scan_items(ConsistentRead=True):
-                # Convert Decimal fields to appropriate types
-                if "wholesale_box_size" in item:
-                    item["wholesale_box_size"] = int(item["wholesale_box_size"])
-                # Remove deprecated fields for backward compatibility
-                item.pop("min_quantity_breakeven", None)
-                offers.append(Offer(**item))
+                offers.append(self._item_to_offer(item))
             return offers
         except Exception as e:
             logger.error(f"Error listing offers: {e}")

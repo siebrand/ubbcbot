@@ -90,6 +90,25 @@ class Offer:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     # BIN: the customer IDs left out for this offer, or ["*"] for all. Only meaningful for a draft.
     bin_skip: list[str] = field(default_factory=list)
+    # A split (offer-split-design.md, D4): "copy" (/split_offer) or "move" (/move_boxes), the offer_id of the other
+    # offer, and "original" or "copy". Kind, partner and role stay after the split is finished (where the copy came
+    # from); split_pending is on from the first write until it is finished or cancelled; split_box_ids are, on the
+    # original, the boxes of the split that stay with it (every box of the copy takes part), empty when finished.
+    split_kind: str | None = None
+    split_partner: int | None = None
+    split_role: str | None = None
+    split_pending: bool = False
+    split_box_ids: list[str] = field(default_factory=list)
+
+
+class SplitKind(Enum):
+    COPY = "copy"  # A: delivered in two parts, every customer gets both (/split_offer)
+    MOVE = "move"  # B: not everything was delivered, the last boxes go to a copy (/move_boxes)
+
+
+class SplitRole(Enum):
+    ORIGINAL = "original"
+    COPY = "copy"
 
 
 @dataclass

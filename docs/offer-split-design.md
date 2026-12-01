@@ -148,7 +148,7 @@ prompts alleen in de privéchat van de admin. Knopdata blijft onder 64 bytes (`o
 
 Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_under`).
 
-- [ ] **OS-1 `feat: split fields on offers`.** `split_kind`, `split_partner`, `split_role`, `split_pending`,
+- [x] **OS-1 `feat: split fields on offers`.** `split_kind`, `split_partner`, `split_role`, `split_pending`,
   `split_box_ids` op `Offer`; lezen en schrijven in `OfferRepository` (ontbreekt in oude items: `None`/`False`/`[]`).
   Tests: rondreis door de repository, oude items zonder de velden.
 - [ ] **OS-2 `feat: per-customer totals before and after a split`.** Pure functie in `services/offer_split.py`: uit de
