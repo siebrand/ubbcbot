@@ -145,6 +145,31 @@ class OfferRepository(BaseRepository):
             logger.error(f"Error updating offer: {e}")
             return False
 
+    def publish_draft(self, offer_id: int, active_status: str, draft_status: str) -> bool | None:
+        """Set a draft offer to active, only while it is still a draft (a conditional write).
+
+        Returns True when this call published it, False when the offer was no longer a draft (another publish won),
+        and None when the write failed for another reason.
+        """
+        try:
+            self.table.update_item(
+                Key={"offer_id": offer_id},
+                UpdateExpression="SET #status = :active",
+                ConditionExpression="#status = :draft",
+                ExpressionAttributeNames={"#status": "status"},
+                ExpressionAttributeValues={":active": active_status, ":draft": draft_status},
+            )
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            logger.error(f"Error publishing offer {offer_id}: {e.response['Error']['Code']}")
+            return None
+        except Exception as e:
+            logger.error(f"Error publishing offer {offer_id}: {type(e).__name__}")
+            return None
+        OfferCache.invalidate_cache()
+        return True
+
     def append_offer_image(self, offer_id: int, image_url: str) -> bool:
         """Atomically append an image to offer's images list"""
         try:

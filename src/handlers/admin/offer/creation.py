@@ -138,8 +138,12 @@ class OfferCreationHandler(OfferBaseHandler):
 
             box_size = offer.wholesale_box_size
 
-            # Update offer status to active
-            if self.db.update_offer(offer_id, {"status": OfferStatus.ACTIVE.value}):
+            # Draft → active only while it is still a draft: of two publishes (a double tap) one wins, the other
+            # does nothing
+            published = self.db.publish_draft_offer(offer_id)
+            if published is False:
+                return {"status": "already_published"}
+            if published:
                 # Update offer object for announcement
                 offer.status = OfferStatus.ACTIVE.value
                 # Create initial box

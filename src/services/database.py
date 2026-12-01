@@ -4,7 +4,17 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from models.entities import AuthorizationStatus, Box, BoxStatus, Customer, Offer, Order, OrderStatus, Supplier
+from models.entities import (
+    AuthorizationStatus,
+    Box,
+    BoxStatus,
+    Customer,
+    Offer,
+    OfferStatus,
+    Order,
+    OrderStatus,
+    Supplier,
+)
 from repositories.box_repository import BoxRepository
 from repositories.credit_repository import CreditRepository
 from repositories.customer_repository import CustomerRepository
@@ -91,6 +101,11 @@ class DynamoDBService:
 
     def update_offer(self, offer_id: int, updates: dict[str, Any]) -> bool:
         return self.offer_repo.update_offer(offer_id, updates)
+
+    def publish_draft_offer(self, offer_id: int) -> bool | None:
+        """Draft → active in one conditional write: True when this call published it, False when it was no longer a
+        draft, None when the write failed"""
+        return self.offer_repo.publish_draft(offer_id, OfferStatus.ACTIVE.value, OfferStatus.DRAFT.value)
 
     def append_offer_image(self, offer_id: int, image_url: str) -> bool:
         """Atomically append an image to offer's images list"""
