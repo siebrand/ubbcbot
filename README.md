@@ -245,6 +245,12 @@ has every admin command.
   wholesaler: the delivered boxes and their ready-for-labeling or labeled orders become ordered again (nothing
   received), the offer active or sold out. After a confirmation, in one write; refused once a payment was requested.
   Customers are not messaged
+- `/split_offer <offer_id>` - An offer that is delivered and paid in two parts: after a preview and a confirmation, a
+  copy is made with the same customers (its orders cost €0 until the split is finished). See "Splitting an offer"
+- `/move_boxes <offer_id> <count>` - Not everything of an offer was delivered: after a preview and a confirmation, the
+  last `<count>` ordered boxes, with their orders, go to a copy. Finish the split before processing both offers in
+  `/process_delivery` as delivered in full, or customers are also told about the same shortfall. See "Splitting an
+  offer"
 - `/process_labeling` - Complete labeling process for delivered orders
 - `/send_delivery_overviews` - Send delivery overviews to customers
 - `/process_payment` - Mark customers as paid: ✓ pays all their open orders, 💶 asks for the amount received and pays
@@ -407,6 +413,31 @@ See [docs/static-analysis.md](docs/static-analysis.md) for details.
 - **The customer** is told from the admin account what was received and what is still to pay (guests get nothing).
 - **Limits**: more than 60 open orders, or more than €100 000 open, cannot be searched; pay those with ✓ or
   `/edit_order`.
+
+### Splitting an Offer
+
+Design: `docs/offer-split-design.md`. Two situations after an offer was ordered at the wholesaler:
+
+- **Delivered in two parts** (`/split_offer <offer_id>`): a copy is made with the same customers; every customer gets
+  both parts in the same quantity. The copies of the orders cost €0 until the split is finished.
+- **Not everything delivered** (`/move_boxes <offer_id> <count>`): the last `<count>` ordered boxes, with every order in
+  them, go to a copy. The moved orders keep their price until the split is finished.
+- **Conditions**: the offer is active or sold out, has no open or full box, at least one ordered box, and every order in
+  its ordered boxes is still ordered. With `/move_boxes` both offers keep at least one ordered box. Earlier, delivered
+  rounds of the offer stay where they are. The copy is written in one transaction (at most 100 items: with
+  `/split_offer` 2 + 2 × (boxes + orders), with `/move_boxes` 2 + boxes + orders); a larger split is refused.
+- **Split screen**: after confirming (or `/split_offer` / `/move_boxes` on an offer with a pending split) the screen
+  shows both offers and, per customer, the old and the new total. ✏️ changes the name, price or description of either
+  offer: the offer only, announcements are not updated. The copy is never published (no BIN, group or subscriber
+  message) and gets its own copies of the images.
+- **Finish**: every order of the split gets the price of its offer (refused once a payment was asked for one of them),
+  and with "Finish and tell the customers" every customer whose name or total changes gets one message in their own
+  language (guests get nothing). The admin gets a summary. A finish that is repeated after one that stopped halfway
+  tells nobody, because the old amounts are no longer known.
+- **Cancel**: until the finish began, and while nothing was delivered, the split can be undone in one transaction (the
+  copy is removed, or the boxes go back). Changes to name, price and description stay. Customers are not told.
+- **While pending**: neither offer takes new orders, and the delivery overview (payment request) leaves their orders
+  out. Delivering and labeling work as usual.
 
 ### Export Expiry
 

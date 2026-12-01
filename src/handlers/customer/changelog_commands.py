@@ -8,6 +8,14 @@ class ChangelogCommands(BaseHandler):
         super().__init__(*args, **kwargs)
         self.changelog_entries = [
             {
+                "title": "From 2026-12-01",
+                "content": """<b>User-Facing Updates</b>
+• <b>Offers Delivered in Parts</b> - When an offer you ordered is delivered in two parts, or not all of it arrived, the admin can split it in two offers. You get one message with what you had, what you have now and the new total
+
+<b>Admin-Facing Updates</b>
+• <b>New /split_offer and /move_boxes Commands</b> - Split an offer that is delivered in two parts (a copy with the same customers), or move the last ordered boxes of an offer that was not delivered in full to a copy. After a preview, a split screen shows both offers and every customer's old and new total; change the name, price and description of both, then finish (with or without telling the customers) or cancel. Until it is finished neither offer takes orders and the payment request leaves them out. Finish a /move_boxes split before /process_delivery""",
+            },
+            {
                 "title": "Up to 2026-12-01",
                 "content": """<b>User-Facing Updates</b>
 • <b>New: BIN (buy it now)</b> - Tell the bot which beers you always want, and it orders every new offer that matches before the offer is announced: <code>/bin_add 2x folkingebrew style:ipa</code>. Rules look at the offer name (words, sizes such as <code>33cl</code>, <code>style:</code>, <code>not:</code>, <code>price:</code> and <code>*</code>), buy at most 3 units each, and the oldest rule is ordered first. An offer with several styles (IPA / DIPA / TIPA, or (BA)STOUT: a bastout and a stout) only matches when <code>style:</code> covers all of them. A match is a purchase: BIN orders are final. You get a message for every buy

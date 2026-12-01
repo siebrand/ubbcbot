@@ -1,6 +1,6 @@
 # Ontwerp: aanbieding splitsen en dozen verplaatsen
 
-Status: klaar voor bouw. Verwijs in code en tests naar dit document met de stapnummers (OS-n).
+Status: gebouwd (OS-1 tot en met OS-13); de handmatige controle op de test-stack staat nog open. Verwijs in code en tests naar dit document met de stapnummers (OS-n).
 
 ## Aanleiding
 
@@ -185,7 +185,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   klant, dubbel tikken op afronden stuurt geen tweede bericht.
 - [x] **OS-12 `feat: no payment request for orders of a pending split`.** Het betaalverzoek slaat bestellingen van
   aanbiedingen met `split_pending` over en zegt dat (D13). Tests.
-- [ ] **OS-13 `docs: split_offer and move_boxes`.** Helptekst (met N8), `telegram-commands.json`, README, changelog.
+- [x] **OS-13 `docs: split_offer and move_boxes`.** Helptekst (met N8), `telegram-commands.json`, README, changelog.
   `setup-commands.sh` niet uitvoeren: dat doet de eigenaar bij het deployen.
 
 ## Beslissingen tijdens de bouw
@@ -272,3 +272,6 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   aanbieding vers (niet de gecachte lijst) en laat de bestellingen van aanbiedingen met `split_pending` weg, ook als
   vertraagde regel. Bij het invoeren van de betaallink wordt niet opnieuw gefilterd: een splitsing die daartussen
   begint, bevat alleen bestellingen met status `ordered` (D5), dus geen bestelling uit dit overzicht.
+- **B22 (OS-13). Een nieuw changelog-item.** De pagina "Up to 2026-12-01" paste met de nieuwe regels niet meer in
+  één Telegram-bericht (`tests/test_changelog.py`). De regels staan daarom in een nieuw bovenste item,
+  "From 2026-12-01". De README heeft een eigen sectie "Splitting an Offer".
