@@ -8,6 +8,7 @@ from handlers.admin.feedback_commands import AdminFeedbackCommands
 from handlers.admin.import_handler import ImportHandler
 from handlers.admin.labeling_commands import LabelingCommands
 from handlers.admin.offer_commands import OfferCommands
+from handlers.admin.offer_split_commands import OfferSplitCommands
 from handlers.admin.order_commands import AdminOrderCommands
 from handlers.admin.report_commands import ReportCommands
 from handlers.admin.supplier_commands import SupplierCommands
@@ -41,6 +42,7 @@ HANDLER_CLASSES = {
     "info": InfoCommands,
     "labeling": LabelingCommands,
     "offer": OfferCommands,
+    "offer_split": OfferSplitCommands,
     "report": ReportCommands,
     "supplier": SupplierCommands,
     "test": SetupDataCommands,

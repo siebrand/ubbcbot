@@ -44,6 +44,7 @@ HANDLER_KEYS = (
     "info",
     "labeling",
     "offer",
+    "offer_split",
     "report",
     "supplier",
     "test",
@@ -286,6 +287,8 @@ CMD = [
     ("cmd:nonsense", Says("unknown_callback")),
     ("cmd", Says("unknown_callback")),
     ("refill_boxes_confirm_7", C("offer", call.handle_confirm_refill_boxes(CHAT, 7))),
+    ("split_go_12", C("offer_split", call.handle_confirm_split_offer(CHAT, 12))),
+    ("split_no_12", C("offer_split", call.handle_cancel_split_preview(CHAT, 12))),
 ]
 
 EDIT = [

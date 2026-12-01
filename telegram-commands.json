@@ -99,6 +99,7 @@
     {"command": "send_delivery_overviews", "description": "Send delivery overviews to customers"},
     {"command": "send_payment_reminder", "description": "Send payment reminders"},
     {"command": "setup_test_data", "description": "Create test data (test environment only)"},
+    {"command": "split_offer", "description": "Split an offer delivered in two parts: <offer_id>"},
     {"command": "start", "description": "Register and view help"},
     {"command": "subscribe", "description": "Subscribe to offer notifications"},
     {"command": "test_user_message", "description": "Send a message from your own account: <customer> <message>"},

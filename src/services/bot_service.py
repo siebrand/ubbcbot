@@ -11,6 +11,7 @@ from handlers.admin.feedback_commands import AdminFeedbackCommands
 from handlers.admin.import_handler import ImportHandler
 from handlers.admin.labeling_commands import LabelingCommands
 from handlers.admin.offer_commands import OfferCommands
+from handlers.admin.offer_split_commands import OfferSplitCommands
 from handlers.admin.order_commands import AdminOrderCommands
 from handlers.admin.report_commands import ReportCommands
 
@@ -132,6 +133,9 @@ class BotService:
         self.admin_feedback_commands = AdminFeedbackCommands(
             self.db, self.admin_user_id, self.environment, self.telegram_token
         )
+        self.offer_split_commands = OfferSplitCommands(
+            self.db, self.admin_user_id, self.environment, self.telegram_token
+        )
 
         # Customer handlers
         self.customer_order_commands = CustomerOrderCommands(
@@ -179,6 +183,7 @@ class BotService:
             "feedback": self.customer_feedback_commands,
             "admin_feedback": self.admin_feedback_commands,
             "report": self.report_commands,
+            "offer_split": self.offer_split_commands,
         }
 
         self.handlers = handlers

@@ -170,7 +170,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   een halve afronding, weigering, niet-betrokken dozen ongemoeid.
 - [x] **OS-7 `feat: copy offer images for a split copy`.** S3-objecten kopiëren naar het prefix van de kopie en
   `images` van de kopie daarnaar laten wijzen (D9). Tests (moto S3): wissen op het origineel laat de kopie intact.
-- [ ] **OS-8 `feat: /split_offer`.** Regel in `COMMAND_ROUTES` (`admin_command`), voorbeeld, bevestigen en annuleren
+- [x] **OS-8 `feat: /split_offer`.** Regel in `COMMAND_ROUTES` (`admin_command`), voorbeeld, bevestigen en annuleren
   van het voorbeeld; callback-routes (admin-only, passende `keyboard=`); voorwaarden D5 met eigen foutmeldingen;
   vertalingen in `nl.json` en `en.json`. Rijen in `tests/test_command_dispatch.py` en
   `tests/test_callback_dispatch.py`. Na bevestigen voorlopig een eenvoudige bevestiging; het splitsscherm komt in OS-10.
@@ -235,3 +235,14 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
 - **B10 (OS-6). Welke statussen een nieuwe prijs krijgen.** Toegestaan: `pending`, `ordered`,
   `received_partial_delayed`, `ready_for_labeling`, `labeling_completed`. Weigeren: `awaiting_payment` en
   `completed`. Het tegoed (`credit_applied`) blijft zoals het is, met een voorwaarde dat het niet veranderd is.
+- **B11 (OS-8). B8 gebouwd, met een kleine rest.** `_place_request` leest de aanbieding opnieuw vóór elke poging
+  en plaatst niets als `split_pending` aan staat (de klant krijgt de gewone melding "uitverkocht"). Er blijft een
+  venster van milliseconden: een bestelling die de aanbieding net vóór fase 1 las en net ná fase 1 schrijft. Dat
+  sluiten vraagt een voorwaarde op de aanbieding in de bestaande ordertransactie; die raakt elke bestelling en valt
+  buiten deze functie. Een splitsing begint vrijwel altijd op een uitverkochte aanbieding zonder ruimte.
+- **B12 (OS-8). Menu-regels al bij het commando.** `tests/test_command_menu.py` eist dat elk admin-commando in het
+  admin-menu van `telegram-commands.json` staat. De regel voor `/split_offer` (en in OS-9 `/move_boxes`) komt
+  daarom in de stap van het commando; OS-13 doet de rest van de documentatie.
+- **B13 (OS-8). Een eigen handler, `offer_split`.** Alle commando's en knoppen van de splitsing zitten in
+  `handlers/admin/offer_split_commands.py` (sleutel `offer_split`), niet in de grote `OfferCommands`. De bestaande
+  handlers voor naam, prijs en beschrijving blijven ongemoeid.

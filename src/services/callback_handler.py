@@ -263,6 +263,19 @@ class CallbackHandler:
                 ctx["chat_id"], int(match.group(1))
             ),
         )
+        # Splitting an offer (offer-split-design.md), admin only: confirm or cancel the preview
+        self.router.register(
+            r"^split_go_(\d+)$",
+            lambda match, ctx: self.handlers["offer_split"].handle_confirm_split_offer(
+                ctx["chat_id"], int(match.group(1))
+            ),
+        )
+        self.router.register(
+            r"^split_no_(\d+)$",
+            lambda match, ctx: self.handlers["offer_split"].handle_cancel_split_preview(
+                ctx["chat_id"], int(match.group(1))
+            ),
+        )
         self.router.register(
             r"^upload_offer_image_(\d+)$",
             lambda match, ctx: self._handle_upload_offer_image(ctx["chat_id"], match.group(1)),

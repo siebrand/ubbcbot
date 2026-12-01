@@ -114,6 +114,11 @@ class CustomerOrderCommands(PaymentMessageMixin, BaseHandler):
         request took the room between the read and the write, the boxes are read again (ORDER_ATTEMPTS times); None
         when the write kept failing."""
         for _ in range(ORDER_ATTEMPTS):
+            # An offer that is being split takes no new orders, not even in an ordered box with room: they would be
+            # in one of the two offers only (offer-split-design.md, B8). Read now, not as the caller read it.
+            current = self.db.get_offer(offer.offer_id)
+            if current is not None and current.split_pending is True:
+                return [], allocate([], quantity, offer.wholesale_box_size, False)
             boxes = self.db.get_boxes_by_offer(offer.offer_id)
             allocation = allocate(boxes, quantity, offer.wholesale_box_size, may_create_boxes(offer, boxes))
             if allocation.placed == 0:
