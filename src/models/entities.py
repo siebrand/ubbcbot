@@ -162,6 +162,24 @@ class EditContext:
 
 
 @dataclass
+class BinRule:
+    """A BIN ("buy it now") rule: when a published offer matches, the customer buys it (services/bin_matching.py)"""
+
+    rule_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str = ""
+    words: list[str] = field(default_factory=list)  # normalized; all must be name words
+    sizes: list[str] = field(default_factory=list)  # normalized to cl: "33cl", "2x33cl"; all must be in the contents
+    styles: list[str] = field(default_factory=list)  # normalized; any must be a style of the offer
+    exclude: list[str] = field(default_factory=list)  # normalized words, styles and sizes; none may match
+    max_price: Decimal | None = None  # maximum price per unit
+    quantity: int = 1
+    text: str = ""  # the rule as typed, for display
+    note: str | None = None  # set by the admin: where or when the customer asked; visible to the customer
+    created_by: str = "customer"  # "customer" | "admin"
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))  # also the priority: older first
+
+
+@dataclass
 class NotificationMessage:
     notification_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     offer_id: int = 0
