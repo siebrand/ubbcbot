@@ -3,8 +3,9 @@ import os
 from decimal import Decimal
 from typing import Any
 
-from handlers.bin_messages import draft_bin_section
-from models.entities import Box, Offer, OfferStatus
+from handlers.bin_messages import SKIP_ALL, draft_bin_section
+from models.entities import AuthorizationStatus, Box, Offer, OfferStatus
+from services.bin_matching import matches_for_offer
 from services.box_status_manager import BoxStatusManager
 from utils.offer_name import clean_offer_name
 
@@ -161,8 +162,17 @@ class OfferCreationHandler(OfferBaseHandler):
 
                 # A published offer starts with an empty box: the admin orders like anyone else
 
+                # BIN: the matching rules buy before the offer is announced
+                order_handler, bought = self._buy_bin_matches(chat_id, offer)
+                if bought:
+                    offer = self.db.get_offer(offer_id) or offer  # the buys may have changed its status
+
                 # Announce offer to default group and subscribers
                 self._announce_offer(offer)
+                # Then the BIN buys, so the group never reads about an order for an offer it has not seen yet
+                # (not for guests, not for the admin's own orders)
+                for customer, placed in bought:
+                    order_handler.announce_order_for(customer, offer, placed)
                 self._send_message(chat_id, self._t("offer_published_announced", offer_id=offer_id))
                 return {"status": "success"}
             else:
@@ -172,6 +182,107 @@ class OfferCreationHandler(OfferBaseHandler):
         except ValueError:
             self._send_message(chat_id, self._t("invalid_offer_id"))
             return {"status": "invalid_format"}
+
+    def _buy_bin_matches(self, chat_id: int, offer) -> tuple[Any, list[tuple[Any, int]]]:
+        """Place an order for every BIN match of a just published offer, oldest rule first, one buy per customer
+        with the highest quantity of their matching rules. Customers left out for the offer, and rules of a customer
+        record that no longer exists, buy nothing; a customer who is not approved buys nothing and is named in the
+        admin summary. A buy is at most 3 (the rule's quantity, see services/bin_rule_parser.py); there is no cap on
+        the total across customers: the offer gets the boxes it needs. Should the room still run out (execute_order
+        cannot open a box), what does not fit is the shortfall, and older rules have had their turn first. Each
+        customer is told (guests and the admin are not); the admin gets one summary. Returns the order handler and the
+        buys (customer, units placed), which the caller announces in the group after the offer itself."""
+        from handlers.customer.order_commands import CustomerOrderCommands
+
+        order_handler = CustomerOrderCommands(self.db, self.admin_user_id, self.environment, self.telegram_token)
+        rules = self.db.list_bin_rules()
+        if rules is None:
+            self._send_message(chat_id, self._t("bin_publish_read_failed", chat_id, offer_id=offer.offer_id))
+            return order_handler, []
+        skip = set(offer.bin_skip or [])
+        if SKIP_ALL in skip:
+            return order_handler, []
+
+        bought: list[tuple[Any, int]] = []
+        short: list[tuple[Any, int, int]] = []
+        not_approved: list[Any] = []
+        failed: list[Any] = []
+        for match in matches_for_offer(offer, rules):
+            customer = None if match.customer_id in skip else self.db.get_customer(match.customer_id)
+            if not customer:
+                continue
+            if customer.authorization_status != AuthorizationStatus.APPROVED.value:
+                not_approved.append(customer)
+                continue
+
+            result = order_handler.execute_order(
+                chat_id,
+                customer.telegram_user_id,
+                match.quantity,
+                offer,
+                customer,
+                placed_by_admin=True,
+                bin_rule_id=match.rule.rule_id,
+            )
+            if result["status"] == "sold_out":
+                short.append((customer, match.quantity, 0))
+                continue
+            if result["status"] != "success":
+                failed.append(customer)
+                continue
+
+            orders = result["orders"]
+            placed = sum(order.quantity for order in orders)
+            bought.append((customer, placed))
+            if placed < match.quantity:
+                short.append((customer, match.quantity, placed))
+            logger.info(f"BIN rule {match.rule.rule_id} bought {placed} of offer {offer.offer_id}")
+            if not self._is_admin(customer.telegram_user_id):
+                self._tell_bin_buyer(customer, offer, match, orders)
+
+        if bought or short or not_approved or failed:
+            self._send_bin_summary(chat_id, offer, bought, short, not_approved, failed)
+        return order_handler, bought
+
+    def _tell_bin_buyer(self, customer, offer, match, orders: list) -> None:
+        """The customer's message: which rule bought what, for how much; BIN orders are final"""
+        placed = sum(order.quantity for order in orders)
+        params = {
+            "rule": self._escape_html(match.rule.text),
+            "quantity": placed,
+            "offer_id": offer.offer_id,
+            "name": self._escape_html(offer.name),
+            "total": float(sum(order.total_price for order in orders)),
+        }
+        if placed < match.quantity:
+            self._notify_customer(customer, "bin_bought_partly", parse_mode="HTML", requested=match.quantity, **params)
+        else:
+            self._notify_customer(customer, "bin_bought", parse_mode="HTML", **params)
+
+    def _send_bin_summary(self, chat_id: int, offer, bought: list, short: list, not_approved: list, failed: list):
+        """One message for the admin: who bought how many, what did not fit, and who bought nothing"""
+        name = self._html_customer_name
+        parts = [self._t("bin_summary_header", chat_id, offer_id=offer.offer_id, name=self._escape_html(offer.name))]
+        if bought:
+            lines = [self._t("bin_summary_bought", chat_id)]
+            lines += [f"• {name(customer)} — {placed}×" for customer, placed in bought]
+            parts.append("\n".join(lines))
+        if short:
+            lines = [self._t("bin_summary_short", chat_id)]
+            lines += [
+                self._t("bin_summary_short_line", chat_id, name=name(customer), requested=requested, placed=placed)
+                for customer, requested, placed in short
+            ]
+            parts.append("\n".join(lines))
+        if not_approved:
+            lines = [self._t("bin_summary_not_approved", chat_id)]
+            lines += [f"• {name(customer)}" for customer in not_approved]
+            parts.append("\n".join(lines))
+        if failed:
+            lines = [self._t("bin_summary_failed", chat_id)]
+            lines += [f"• {name(customer)}" for customer in failed]
+            parts.append("\n".join(lines))
+        self._send_message(chat_id, "\n\n".join(parts), parse_mode="HTML")
 
     def _announce_offer(self, offer):
         """Announce new offer to default group and subscribers using rich format"""

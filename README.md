@@ -188,7 +188,10 @@ has every admin command.
 - `/update_offer_name <offer_id> <new_name>` - Update offer name
 - `/update_offer_price <offer_id> <new_price>` - Update offer price
 - `/update_offer_description <offer_id> <description>` - Update offer description
-- `/publish_offer <offer_id>` - Publish draft offer and announce to customers
+- `/publish_offer <offer_id>` - Publish draft offer and announce to customers. Before the announcement every matching
+  BIN rule buys (at most 3 per customer, oldest rule first, no cap on the total: boxes are added as needed), except
+  for customers left out in the draft; the customers are told, the admin gets one summary (also of customers who are
+  not approved: they buy nothing), and the group reads about the buys after the offer
 - `/cancel_offer <offer_id>` - Cancel offer and all related orders (button confirmation)
 - `/delete_offer <offer_id>` - Delete completed or inactive offer from database
 - `/create_box <offer_id>` - Add single box to offer (updates sold out offers to active)

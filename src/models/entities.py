@@ -147,6 +147,7 @@ class Order:
     placed_by_admin: bool = False
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     update_date: datetime | None = field(default_factory=lambda: datetime.now(UTC))
+    bin_rule_id: str | None = None  # the BIN rule that placed the order, when a rule did
 
     @property
     def amount_due(self) -> Decimal:

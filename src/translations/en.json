@@ -888,5 +888,14 @@
   "bin_skip_all_btn": "🚫 No BIN for this offer",
   "bin_unskip_all_btn": "↩️ BIN for this offer",
   "bin_skip_not_draft": "Offer #{offer_id} is no longer a draft: BIN can only be left out before it is published.",
-  "bin_skip_failed": "❌ The change could not be saved. Please try again."
+  "bin_skip_failed": "❌ The change could not be saved. Please try again.",
+  "bin_bought": "🛒 Your BIN rule <code>{rule}</code> bought {quantity}× #{offer_id} <b>{name}</b> for €{total:.2f}. BIN orders are final.",
+  "bin_bought_partly": "🛒 Your BIN rule <code>{rule}</code> bought {quantity}× #{offer_id} <b>{name}</b> for €{total:.2f}. Your rule asked for {requested}: there was no room for more. BIN orders are final.",
+  "bin_publish_read_failed": "⚠️ BIN: the rules could not be read, so nothing was bought for offer #{offer_id}.",
+  "bin_summary_header": "🛒 <b>BIN for #{offer_id}</b> {name}",
+  "bin_summary_bought": "Bought:",
+  "bin_summary_short": "Did not fit:",
+  "bin_summary_short_line": "• {name}: {requested} asked, {placed} bought",
+  "bin_summary_not_approved": "⚠️ Not approved, nothing bought:",
+  "bin_summary_failed": "❌ The order failed:"
 }

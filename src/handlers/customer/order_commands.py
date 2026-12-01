@@ -65,16 +65,24 @@ class CustomerOrderCommands(PaymentMessageMixin, BaseHandler):
         return self.handle_create_order(chat_id, user_id, args, skip_duplicate_check=True)
 
     def execute_order(
-        self, chat_id: int, user_id: int, quantity: int, offer, customer, placed_by_admin: bool = False
+        self,
+        chat_id: int,
+        user_id: int,
+        quantity: int,
+        offer,
+        customer,
+        placed_by_admin: bool = False,
+        bin_rule_id: str | None = None,
     ) -> dict[str, Any]:
         """Place a request: spread over the boxes of the offer that have room and, while the offer may get them, new
         boxes (services/order_allocation.py), one order per box, all in one transaction. What does not fit is not
         ordered, and the customer is told; with no room at all the offer is sold out. One confirmation and one group
-        announcement per request. The order limit and the duplicate check are the caller's, on the whole request."""
+        announcement per request. The order limit and the duplicate check are the caller's, on the whole request.
+        ``bin_rule_id``: the BIN rule that places the request (kept on its orders)."""
         # The messages below go to chat_id: the admin's own chat for an order the admin places
         reader = chat_id if placed_by_admin else user_id
         try:
-            placed = self._place_request(customer, offer, quantity, placed_by_admin)
+            placed = self._place_request(customer, offer, quantity, placed_by_admin, bin_rule_id)
             if placed is None:
                 self._send_message(chat_id, self._t("order_failed", reader))
                 return {"status": "error"}
@@ -101,7 +109,7 @@ class CustomerOrderCommands(PaymentMessageMixin, BaseHandler):
             self._send_message(chat_id, self._t("order_processing_failed", reader))
             return {"status": "error"}
 
-    def _place_request(self, customer, offer, quantity: int, placed_by_admin: bool):
+    def _place_request(self, customer, offer, quantity: int, placed_by_admin: bool, bin_rule_id: str | None = None):
         """Allocate and write the request: (orders, allocation), no orders when there is no room. When another
         request took the room between the read and the write, the boxes are read again (ORDER_ATTEMPTS times); None
         when the write kept failing."""
@@ -121,10 +129,12 @@ class CustomerOrderCommands(PaymentMessageMixin, BaseHandler):
                 for units in allocation.new_boxes
             ]
             orders = [
-                self._new_order(customer, offer, box, units, placed_by_admin) for box, units in allocation.existing
+                self._new_order(customer, offer, box, units, placed_by_admin, bin_rule_id)
+                for box, units in allocation.existing
             ]
             orders += [
-                self._new_order(customer, offer, box, box.current_quantity, placed_by_admin) for box in new_boxes
+                self._new_order(customer, offer, box, box.current_quantity, placed_by_admin, bin_rule_id)
+                for box in new_boxes
             ]
             increments = [(box.box_id, units, box.max_capacity) for box, units in allocation.existing]
             if self.db.create_orders_in_boxes(orders, new_boxes, increments):
@@ -132,7 +142,7 @@ class CustomerOrderCommands(PaymentMessageMixin, BaseHandler):
         return None
 
     @staticmethod
-    def _new_order(customer, offer, box, quantity: int, placed_by_admin: bool) -> Order:
+    def _new_order(customer, offer, box, quantity: int, placed_by_admin: bool, bin_rule_id: str | None = None) -> Order:
         """An order of ``quantity`` in ``box``, its status from the box: delivered units are ready for labeling, units
         in an ordered box are ordered, others pending"""
         if box.status == BoxStatus.DELIVERED.value:
@@ -151,6 +161,7 @@ class CustomerOrderCommands(PaymentMessageMixin, BaseHandler):
             total_price=offer.price_per_unit * quantity,
             status=status,
             placed_by_admin=placed_by_admin,
+            bin_rule_id=bin_rule_id,
         )
 
     @staticmethod
