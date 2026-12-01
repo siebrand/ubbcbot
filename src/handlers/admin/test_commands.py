@@ -7,7 +7,7 @@ from typing import Any
 import boto3
 
 from handlers.base_handler import BaseHandler
-from models.entities import AuthorizationStatus, Box, Offer, Order, Supplier
+from models.entities import AuthorizationStatus, Box, Offer, Supplier
 from services.box_status_manager import BoxStatusManager
 
 logger = logging.getLogger()
@@ -68,22 +68,6 @@ class TestCommands(BaseHandler):
                     # Create initial box
                     box = Box(offer_id=offer.offer_id, max_capacity=offer_data["box_size"])
                     self.db.create_box(box)
-
-                    # Auto-order 1 unit for admin
-                    admin_customer = self.db.get_customer_by_telegram_id(self.admin_user_id)
-                    if admin_customer:
-                        admin_order = Order(
-                            customer_id=admin_customer.customer_id,
-                            box_id=box.box_id,
-                            offer_id=offer.offer_id,
-                            quantity=1,
-                            unit_price=Decimal(str(offer_data["price"])),
-                            total_price=Decimal(str(offer_data["price"])),
-                        )
-                        self.db.create_order(admin_order)
-
-                        # Update box quantity via service
-                        self.box_status_manager.update_box_after_order_placement(box.box_id, 1)
 
             self._send_message(
                 chat_id, self._t("test_data_success", chat_id, suppliers=created_suppliers, offers=created_offers)

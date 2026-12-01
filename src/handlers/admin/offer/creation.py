@@ -3,7 +3,7 @@ import os
 from decimal import Decimal
 from typing import Any
 
-from models.entities import Box, Offer, OfferStatus, Order
+from models.entities import Box, Offer, OfferStatus
 from services.box_status_manager import BoxStatusManager
 from utils.offer_name import clean_offer_name
 
@@ -155,33 +155,7 @@ class OfferCreationHandler(OfferBaseHandler):
                     self._send_message(chat_id, self._t("failed_publish_offer"))
                     return {"status": "error"}
 
-                # Auto-order 1 unit for admin
-                admin_customer = self.db.get_customer_by_telegram_id(self.admin_user_id)
-                if admin_customer:
-                    admin_order = Order(
-                        customer_id=admin_customer.customer_id,
-                        box_id=created_box.box_id,
-                        offer_id=offer_id,
-                        quantity=1,
-                        unit_price=offer.price_per_unit,
-                        total_price=offer.price_per_unit,
-                    )
-                    created_admin_order = self.db.create_order(admin_order, admin_id=self.admin_user_id)
-
-                    if not created_admin_order:
-                        logger.error(f"Failed to create admin order for offer {offer_id}")
-                        self._send_message(chat_id, self._t("failed_publish_offer"))
-                        return {"status": "error"}
-
-                    # Update box quantity via service
-                    if not self.box_status_manager.update_box_after_order_placement(created_box.box_id, 1):
-                        logger.error(f"Failed to update box {created_box.box_id} for offer {offer_id}")
-                        self._send_message(chat_id, self._t("failed_publish_offer"))
-                        return {"status": "error"}
-                else:
-                    logger.error(f"Admin customer not found for user_id {self.admin_user_id}")
-                # Update offer object for announcement
-                offer.status = OfferStatus.ACTIVE.value
+                # A published offer starts with an empty box: the admin orders like anyone else
 
                 # Announce offer to default group and subscribers
                 self._announce_offer(offer)

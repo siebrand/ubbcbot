@@ -25,7 +25,7 @@
 /list_suppliers
 /list_boxes
 ```
-*Expected: Should show 8 active offers with boxes, each having 1/X capacity from admin auto-orders*
+*Expected: Should show 8 active offers, each with an empty box (0/X)*
 
 ---
 
@@ -181,11 +181,11 @@ https://payment.example.com/ubbc-test-batch-1
 
 ### After Phase 2:
 - Offer 1 created with ACTIVE status
-- Box created with 1/12 capacity (admin auto-order)
+- Box created with 0/12 capacity (empty)
 
 ### After Phase 3:
 - Offer 2 created with ACTIVE status
-- Box created with 1/6 capacity (admin auto-order)
+- Box created with 0/6 capacity (empty)
 
 ### After Phase 4:
 - Offer 1 box: FULL status (12/12 units)
@@ -206,7 +206,7 @@ https://payment.example.com/ubbc-test-batch-1
 - Customer orders show COMPLETED status
 - Box shows DELIVERED status
 - Offer 1 shows COMPLETED status
-- Offer 2 remains ACTIVE with 1/6 capacity
+- Offer 2 remains ACTIVE with 0/6 capacity
 
 ---
 

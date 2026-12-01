@@ -55,6 +55,15 @@ def test_a_draft_is_published(db, handler, draft):
     handler.announce.assert_called_once()
 
 
+def test_a_published_offer_has_one_empty_box_and_no_orders(db, handler, draft):
+    """The admin has a customer record, but publishing orders nothing for them"""
+    handler.handle_publish_offer(ADMIN_ID, [str(draft.offer_id)])
+
+    [box] = db.get_boxes_by_offer(draft.offer_id)
+    assert (box.current_quantity, box.status) == (0, "open")
+    assert db.get_orders_by_offer(draft.offer_id) == []
+
+
 def test_a_second_publish_does_nothing(db, handler, draft):
     handler.handle_publish_offer(ADMIN_ID, [str(draft.offer_id)])
     handler.announce.reset_mock()
