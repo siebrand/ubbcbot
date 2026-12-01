@@ -43,6 +43,7 @@ MESSAGE = "\n\n".join(
         "<b>Kijk ze even na.</b> Een match is een aankoop en BIN-bestellingen zijn definitief. Klopt er iets niet, "
         "verwijder de regel dan met /bin en voeg een betere toe met /bin_add. Een regel koopt hoogstens 3 per "
         "aanbieding.",
+        "Vind je het lastig om je BIN-regels zelf bij te houden? @siebrand helpt je graag en stelt ze voor je in.",
         "Hoe BIN werkt, met voorbeelden: /bin_help of {help_url}",
     ]
 )
