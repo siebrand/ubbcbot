@@ -29,7 +29,7 @@ class FakeTelegram:
 
     def call(self, method, data=None, get=False):
         if method == "sendMessage":
-            FakeTelegram.events.append(("message", data["chat_id"], data["text"]))
+            FakeTelegram.events.append(("message", data["chat_id"], data["text"], data.get("reply_markup")))
         return SimpleNamespace(ok=True, message_id=1, result={"username": "ubbc_bot"}, status_code=200, body="")
 
 
@@ -237,6 +237,83 @@ class TestWhoBuysNothing:
         assert publish(offers, offer) == {"status": "success"}
 
         assert db.get_orders_by_offer(offer.offer_id) == []
+        assert messages_to(GROUP_ID) == []  # no order announced
+
+
+class TestLeftOut:
+    """Customers left out for an offer are told, so they can still order it; the admin's summary says so"""
+
+    def events_to(self, chat_id) -> list:
+        return [e for e in FakeTelegram.events if e[0] == "message" and e[1] == chat_id]
+
+    def test_a_customer_left_out_is_told_after_the_announcement_with_an_order_button(self, db, offers):
+        anna = add_customer(db, 101, "Anna")
+        add_rule(db, anna, "folkingebrew", quantity=2)
+        offer = add_draft(db, bin_skip=[anna.customer_id])
+
+        publish(offers, offer)
+
+        [(_, _, text, markup)] = self.events_to(101)
+        assert text.removeprefix("TEST - ") == offers._t(
+            "bin_skipped",
+            101,
+            rule="folkingebrew",
+            offer_id=offer.offer_id,
+            name="Folkingebrew Hop &amp; Co (IPA) 33cl",
+        )
+        label = offers._t("bin_skipped_order_btn", 101, quantity=2)
+        button = {"text": label, "callback_data": f"order_{offer.offer_id}_2"}
+        assert markup == {"inline_keyboard": [[button]]}
+        announced = next(i for i, e in enumerate(FakeTelegram.events) if e[0] == "announce")
+        told = next(i for i, e in enumerate(FakeTelegram.events) if e[0] == "message" and e[1] == 101)
+        assert told > announced
+
+    def test_the_summary_names_who_was_left_out(self, db, offers):
+        anna = add_customer(db, 101, "Anna")
+        add_rule(db, anna, quantity=2)
+        add_rule(db, add_customer(db, 102, "Bert"))
+        offer = add_draft(db, bin_skip=[anna.customer_id])
+
+        publish(offers, offer)
+
+        summary = next(m for m in messages_to(ADMIN_ID) if m.startswith("🛒"))
+        assert offers._t("bin_summary_left_out", ADMIN_ID) + "\n• Anna — 2×" in summary
+        assert "• Bert — 1×" in summary  # Bert bought
+
+    def test_all_left_out_tells_everyone_and_says_so(self, db, offers):
+        for telegram_id, name in ((101, "Anna"), (102, "Bert")):
+            add_rule(db, add_customer(db, telegram_id, name))
+        offer = add_draft(db, bin_skip=["*"])
+
+        publish(offers, offer)
+
+        assert db.get_orders_by_offer(offer.offer_id) == []
+        assert len(messages_to(101)) == len(messages_to(102)) == 1
+        summary = next(m for m in messages_to(ADMIN_ID) if m.startswith("🛒"))
+        assert offers._t("bin_summary_all_left_out", ADMIN_ID) + "\n• Anna — 1×\n• Bert — 1×" in summary
+        assert offers._t("bin_summary_left_out", ADMIN_ID) not in summary
+
+    def test_no_message_to_a_guest_the_admin_or_a_customer_who_is_not_approved(self, db, offers):
+        add_rule(db, add_customer(db, -1, "Gast", is_guest=True))
+        add_rule(db, add_customer(db, ADMIN_ID, "Admin"))
+        add_rule(db, add_customer(db, 104, "Kees", status="unauthorized"))
+        offer = add_draft(db, bin_skip=["*"])
+
+        publish(offers, offer)
+
+        assert messages_to(-1) == [] and messages_to(104) == []
+        summary = next(m for m in messages_to(ADMIN_ID) if m.startswith("🛒"))
+        assert "Gast" in summary and "Admin" in summary  # left out, named
+        assert "Kees" not in summary  # not approved: would not have bought anyway
+        assert all(markup is None for *_, markup in self.events_to(ADMIN_ID))  # no order button for the admin
+
+    def test_nothing_left_out_without_matches(self, db, offers):
+        add_rule(db, add_customer(db, 101, "Anna"), "alvinne")
+        offer = add_draft(db, bin_skip=["*"])
+
+        publish(offers, offer)
+
+        assert messages_to(101) == []
         assert not any(m.startswith("🛒") for m in messages_to(ADMIN_ID))
 
     @pytest.mark.parametrize("status", ["unauthorized", "rejected"])

@@ -901,5 +901,9 @@
   "bin_help_info": "🛒 <b>BIN: automatic ordering</b>\n\nHow BIN works, with examples (in Dutch):\n{url}",
   "bin_help_link": "ℹ️ How BIN works: {url}",
   "bin_admin_notice_added": "🛒 BIN: {name} added {quantity}× <code>{rule}</code>.",
-  "bin_admin_notice_removed": "🗑 BIN: {name} removed {quantity}× <code>{rule}</code>."
+  "bin_admin_notice_removed": "🗑 BIN: {name} removed {quantity}× <code>{rule}</code>.",
+  "bin_skipped": "🛒 Your BIN rule <code>{rule}</code> matches #{offer_id} <b>{name}</b>, but it is not ordered automatically for this offer. Still want it? Then order it yourself.",
+  "bin_skipped_order_btn": "🛒 Order {quantity}",
+  "bin_summary_all_left_out": "🚫 BINs are not processed for this offer. The customers concerned are told:",
+  "bin_summary_left_out": "🚫 Not all BINs for this offer were processed. The customers concerned are told:"
 }

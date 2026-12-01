@@ -18,7 +18,7 @@ class ChangelogCommands(BaseHandler):
 
 <b>Admin-Facing Updates</b>
 • <b>BIN for Customers and Guests</b> - <code>/bin_for &lt;customer&gt; &lt;rule&gt; [note: &lt;text&gt;]</code> adds a rule for a customer or guest, with a note the customer sees; <code>/bins [customer]</code> lists every rule with a 🗑 (also the BIN button in the Users section of <code>/admin</code>); <code>/bin_test &lt;offer_id&gt;</code> shows who would buy an offer, without ordering. You get a message whenever a customer adds or removes a rule themselves
-• <b>BIN in the Draft</b> - A draft offer shows who BIN would buy it for; leave out one customer, or all of BIN, before publishing. Publishing buys the matches before the announcement and sends you one summary, also naming customers who are not approved (they buy nothing)
+• <b>BIN in the Draft</b> - A draft offer shows who BIN would buy it for; leave out one customer, or all of BIN, before publishing. Customers left out get a message with an order button, and your summary names them. Publishing buys the matches before the announcement and sends you one summary, also naming customers who are not approved (they buy nothing)
 • <b>Your Own Orders Stay Quiet</b> - Orders for the admin's own account are no longer announced in the group
 • <b>Publish Once</b> - Tapping publish twice no longer publishes an offer twice
 • <b>New /offer_overview Command</b> - The active offers as one list to edit and pin in the group, grouped by style, each with its number (a link to the offer), name, price and the stock left; sent to you only, also the 📌 button in the Offers section of <code>/admin</code>

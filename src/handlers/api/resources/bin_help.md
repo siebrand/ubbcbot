@@ -20,7 +20,8 @@ aanbieding in de groep komt. Je hoeft dus niet op te letten en bent altijd op ti
 - **Goedgekeurd zijn.** BIN bestelt alleen voor goedgekeurde leden.
 - **De beheerder kijkt mee.** Voordat een aanbieding wordt gepubliceerd, ziet de
   beheerder wie er via BIN zou kopen. De beheerder kan BIN voor een aanbieding
-  overslaan, voor één persoon of voor iedereen.
+  overslaan, voor één persoon of voor iedereen. Word je overgeslagen, dan krijg je
+  daarover een bericht met een bestelknop, zodat je de aanbieding zelf kunt bestellen.
 - **De groep** ziet alleen je bestelling, zoals bij elke andere bestelling. Je regels
   zelf zijn alleen zichtbaar voor jou en de beheerder.
 
