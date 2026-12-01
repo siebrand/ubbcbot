@@ -191,39 +191,3 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
 ## Beslissingen tijdens de bouw
 
 (De bouwer vult dit aan: elke keuze die dit document niet vastlegt, met de reden.)
-
-## Prompt voor autonome uitvoering
-
-```
-Bouw de functies uit docs/offer-split-design.md, stap OS-1 tot en met OS-13, in die volgorde, zonder tussendoor
-te vragen.
-
-Werkwijze per stap:
-1. Lees CLAUDE.md en docs/offer-split-design.md (opnieuw, na elke samenvatting van de context). Lees de code die
-   de stap raakt voordat je iets wijzigt; volg de bestaande patronen (repositories met transact_write_items en
-   ConditionExpression, handlers op base_handler, COMMAND_ROUTES, CallbackRouter, ANSWER_ROUTES).
-2. Schrijf eerst de tests die de stap beschrijft, daarna de code.
-3. Draai de volledige suite met coverage:
-   AWS_DEFAULT_REGION=eu-north-1 AWS_ACCESS_KEY_ID=testing AWS_SECRET_ACCESS_KEY=testing PYTHONPATH=src pytest --cov
-   en ruff. Alles groen, coverage niet onder fail_under (verhoog fail_under als de coverage stijgt).
-4. Vink de stap in het document af en commit op main, één commit per stap, met de commit-boodschap uit het
-   document. Verwijs in docstrings en testmodules naar "offer-split-design.md, OS-n".
-
-Regels:
-- Commit op main. Push niet, deploy niet, voer setup-commands.sh niet uit, gebruik geen echte AWS-omgeving.
-- Elke tekst voor gebruikers via self._t, met sleutels in nl.json én en.json. Gebruik in Nederlandse tekst nooit
-  "tonen" (of "toon", "toont", "getoond"): schrijf "weergeven".
-- Berichten aan klanten alleen via _notify_customer; namen in HTML-berichten door _escape_html. Log geen
-  persoonsgegevens, contactgegevens of vrije tekst.
-- Nieuwe commando's als admin_command; nieuwe knoppen admin-only. Breid de dispatch-tests uit.
-- Schrijf geld en doosinhoud alleen met voorwaardelijke DynamoDB-writes of transacties.
-- Wijzig de bestaande handlers voor naam, prijs en beschrijving niet; het splitsscherm heeft eigen prompts.
-
-Bij onduidelijkheid: kies de veiligste uitleg die met het document strookt (liever weigeren dan iets half schrijven,
-liever geen bericht dan een verkeerd bericht), schrijf de keuze met reden onder "Beslissingen tijdens de bouw" en
-ga door. Stop alleen en meld het als een stap niet te bouwen is zonder het ontwerp wezenlijk te veranderen, of als
-tests buiten deze functie falen en je de oorzaak niet binnen de stap kunt oplossen.
-
-Sluit af met een overzicht: de commits, wat getest is, de beslissingen die je nam, en wat de eigenaar op de
-test-stack met de hand moet nalopen (A en B van begin tot eind, inclusief annuleren en een klant die gast is).
-```
