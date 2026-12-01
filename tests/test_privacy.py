@@ -108,6 +108,40 @@ class TestPrivacyApi:
         assert "<p>wrapped onto a second line.</p>" not in rendered
 
 
+class TestBinInThePrivacyStatement:
+    def test_bin_is_covered(self):
+        body = " ".join(privacy_api.handler({}, None)["body"].split())
+
+        assert "Laatst bijgewerkt: 2026-12-01" in body
+        assert "BIN-regels: je aankoopvoorkeuren" in body
+        assert "Automatisch bestellen (BIN)" in body
+        assert "Een BIN-bestelling is definitief" in body
+        assert "je BIN-regels zelf zijn alleen zichtbaar voor jou en de beheerder" in body
+        assert "BIN-regels</strong> worden bewaard tot jij of de beheerder ze verwijdert" in body
+        assert "aankoopgeschiedenis en BIN-regels" in body
+        assert "volledig gewist, net als je BIN-regels" in body
+
+    def test_it_links_to_the_help_page(self):
+        assert '<a href="bin-help">uitleg over BIN</a>' in privacy_api.handler({}, None)["body"]
+
+    def test_no_tonen(self):
+        import re
+
+        with open(privacy_api._STATEMENT_PATH, encoding="utf-8") as f:
+            source = f.read()
+
+        assert not re.search(r"\b(toon|toont|tonen|getoond|toonde|toonden)\b", source, re.IGNORECASE)
+        assert "Berichten in de juiste taal weergeven" in source
+
+    def test_the_register_has_bin_as_its_own_processing(self):
+        from pathlib import Path
+
+        register = (Path(privacy_api._BASE_DIR) / "verwerkingsregister.md").read_text(encoding="utf-8")
+
+        assert "### 2.4 Automatisch bestellen (BIN)" in register
+        assert "2026-12-01" in register
+
+
 class TestEnsurePublicUrls:
     def test_derives_url_from_request(self, monkeypatch):
         import handlers.webhook as webhook

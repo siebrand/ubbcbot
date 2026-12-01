@@ -1,7 +1,7 @@
 # Verwerkingsregister UBBC Bot
 
 _Register van verwerkingsactiviteiten conform artikel 30 AVG. Laatst bijgewerkt:
-2026-11-02._
+2026-12-01._
 
 Dit register beschrijft de verwerkingen van persoonsgegevens door de UBBC Bot.
 De bijbehorende informatie voor betrokkenen staat in de
@@ -50,6 +50,17 @@ De bijbehorende informatie voor betrokkenen staat in de
 | **Categorieën gegevens** | Telegram-ID, abonnementsstatus |
 | **Ontvangers** | Telegram |
 | **Bewaartermijn** | Tot intrekking van de toestemming of verwijdering van het account |
+
+### 2.4 Automatisch bestellen (BIN)
+
+| Onderdeel | Beschrijving |
+|---|---|
+| **Doel** | Op opdracht van het lid automatisch bestellen zodra een aanbieding verschijnt die past bij een van de BIN-regels van het lid |
+| **Grondslag** | Uitvoering van de overeenkomst (de regel is de opdracht van het lid; een BIN-bestelling is definitief) |
+| **Betrokkenen** | Leden (klanten) en gastgebruikers (een gast krijgt alleen regels die de beheerder op verzoek aanmaakt) |
+| **Categorieën gegevens** | Klant-ID; de BIN-regels: woorden, stijlen, inhoud, maximumprijs, aantal, de regel zoals getypt, wie hem toevoegde en wanneer, en een notitie van de beheerder over het verzoek; bij een bestelling de regel die bestelde |
+| **Ontvangers** | AWS (opslag); de bestelling die een regel plaatst, wordt gemeld zoals elke andere bestelling (2.1) |
+| **Bewaartermijn** | Tot het lid of de beheerder de regel verwijdert, of tot het account wordt verwijderd |
 
 ## 3. Verwerkers
 

@@ -1,6 +1,6 @@
 # Privacyverklaring UBBC Bot
 
-_Laatst bijgewerkt: 2026-11-15_
+_Laatst bijgewerkt: 2026-12-01_
 
 De UBBC Bot is een Telegram-bot waarmee leden van UBBC gezamenlijk bier
 bestellen. Deze verklaring legt uit welke persoonsgegevens de bot verwerkt,
@@ -28,9 +28,10 @@ Wanneer je de bot gebruikt, verwerken we:
 | Telegram-gebruikers-ID | Telegram | Je herkennen en berichten kunnen sturen |
 | Telegram-gebruikersnaam (@...) | Telegram | Identificatie en contact door de beheerder |
 | Voornaam en achternaam | Telegram / door beheerder ingevoerd | Bestellingen en leveringen koppelen aan een persoon |
-| Taalvoorkeur | Telegram | Berichten in de juiste taal tonen |
+| Taalvoorkeur | Telegram | Berichten in de juiste taal weergeven |
 | Contactgegevens (optioneel) | Door beheerder ingevoerd | Contact bij gastgebruikers zonder Telegram |
 | Bestel- en betaalgeschiedenis | Jouw gebruik van de bot | Bestellingen, levering, facturatie en tegoeden |
+| BIN-regels: je aankoopvoorkeuren (woorden, stijlen, inhoud, maximumprijs, aantal) en een notitie van de beheerder over je verzoek | Jijzelf, of de beheerder op jouw verzoek | Automatisch bestellen zodra een passende aanbieding verschijnt |
 | Tijdstip van je laatste gegevensexport | Jouw gebruik van de bot | Het aantal exports beperken tot één per 30 dagen |
 | Telegram-gebruikers-ID in technische logbestanden | Telegram | Foutopsporing en beveiliging (geen namen, gebruikersnamen of ingevoerde tekst) |
 
@@ -48,12 +49,18 @@ We verwerken **geen** bijzondere categorieën van persoonsgegevens.
   verplichting).
 - **Meldingen over nieuwe aanbiedingen** — alleen als je je hebt aangemeld
   (grondslag: toestemming; je kunt je altijd afmelden met `/unsubscribe`).
+- **Automatisch bestellen (BIN)** op jouw eigen opdracht: zodra een aanbieding
+  verschijnt die past bij een van je BIN-regels, bestelt de bot die voor je
+  (grondslag: uitvoering van de overeenkomst). Een BIN-bestelling is definitief.
+  Hoe BIN werkt, staat in de [uitleg over BIN](bin-help) (ook via `/bin_help`).
 
 ## Zichtbaarheid in de groep
 
 Bij een bestelling kan in de groepschat een melding verschijnen in de vorm
 "Voornaam L. bestelde N× product". Je voornaam en eerste letter van je
-achternaam zijn daarmee zichtbaar voor andere groepsleden.
+achternaam zijn daarmee zichtbaar voor andere groepsleden. Een BIN-bestelling
+wordt gemeld zoals elke andere bestelling; je BIN-regels zelf zijn alleen
+zichtbaar voor jou en de beheerder.
 
 ## Ontvangers en verwerkers
 
@@ -72,6 +79,8 @@ marketingdoeleinden.
   fiscale bewaarplicht voor administratie en betaalgegevens.
 - **Profielgegevens** worden bewaard zolang je account actief is en worden op
   verzoek verwijderd (zie hieronder).
+- **BIN-regels** worden bewaard tot jij of de beheerder ze verwijdert, of tot je
+  account wordt verwijderd.
 - **Technische logbestanden** (met je Telegram-gebruikers-ID) worden maximaal
   7 dagen bewaard.
 
@@ -84,18 +93,21 @@ intrekken.
 - **Afmelden voor meldingen:** stuur `/unsubscribe` naar de bot.
 - **Inzage via de bot:** stuur `/my_data` naar de bot (voor goedgekeurde
   gebruikers). Je ontvangt in je privéchat een zipbestand met JSON-bestanden met
-  alle gegevens die we van je hebben: je profiel, bestellingen, tegoed en
-  aankoopgeschiedenis. Dit kan één keer per 30 dagen. Het bestand wordt na
-  ongeveer een uur uit de chat verwijderd; bewaar het dus direct als je het wilt
-  houden.
+  alle gegevens die we van je hebben: je profiel, bestellingen, tegoed,
+  aankoopgeschiedenis en BIN-regels. Dit kan één keer per 30 dagen. Het
+  bestand wordt na ongeveer een uur uit de chat verwijderd; bewaar het dus
+  direct als je het wilt houden.
+- **BIN-regels:** stuur `/bin` naar de bot om je regels weer te geven en ze met
+  de 🗑-knop te verwijderen.
 - **Inzage, correctie of verwijdering:** neem contact op via het adres
   hierboven. Je verzoek is kosteloos. Om te controleren dat het van jou komt,
   vragen we je je Telegram-gebruikersnaam te noemen en het verzoek vanuit je
   Telegram-account te bevestigen. We reageren binnen een maand. Bij
   verwijdering wordt je klantrecord (naam, gebruikersnaam, contactgegevens en
-  taalvoorkeur) volledig gewist. Staat er nog een bestelling open, of moet je
-  nog een betaling aan ons doen, dan hebben we je gegevens nog nodig om de
-  overeenkomst uit te voeren. We stellen de verwijdering dan uit en laten je
+  taalvoorkeur) volledig gewist, net als je BIN-regels. Staat er nog een
+  bestelling open, of moet je nog een betaling aan ons doen, dan hebben we je
+  gegevens nog nodig om de overeenkomst uit te voeren. We stellen de
+  verwijdering dan uit en laten je
   weten wat er nog openstaat. Zodra alles is afgehandeld, wissen we je
   klantrecord alsnog. Bestel-, betaal- en tegoedgegevens blijven daarna tot 8
   jaar bewaard voor de fiscale bewaarplicht, zonder naam of andere gegevens
