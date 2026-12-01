@@ -283,6 +283,8 @@ Resources:
                 - !GetAtt NotificationsTable.Arn
                 - !Sub '${NotificationsTable.Arn}/index/*'
                 - !GetAtt EditContextsTable.Arn
+                - !GetAtt BinRulesTable.Arn
+                - !Sub '${BinRulesTable.Arn}/index/*'
                 - !GetAtt ProcessedUpdatesTable.Arn
                 - !GetAtt OrderHistoryTable.Arn
                 - !Sub '${OrderHistoryTable.Arn}/index/*'
@@ -714,6 +716,40 @@ Resources:
       KeySchema:
         - AttributeName: context_id
           KeyType: HASH
+      Tags:
+        - Key: Project
+          Value: UBBCBot
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Owner
+          Value: siebrand
+        - Key: CostCenter
+          Value: personal
+        - Key: Application
+          Value: ubbc-telegram-bot
+        - Key: ManagedBy
+          Value: sam
+
+  BinRulesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'ubbc-bot-${Environment}-bin-rules'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: rule_id
+          AttributeType: S
+        - AttributeName: customer_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: rule_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: customer_id-index
+          KeySchema:
+            - AttributeName: customer_id
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
       Tags:
         - Key: Project
           Value: UBBCBot

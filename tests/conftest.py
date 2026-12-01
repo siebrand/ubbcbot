@@ -270,6 +270,25 @@ def dynamodb(aws_credentials):
             ProvisionedThroughput={"ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
         )
 
+        # Create BIN rules table
+        dynamodb.create_table(
+            TableName="ubbc-bot-test-bin-rules",
+            KeySchema=[{"AttributeName": "rule_id", "KeyType": "HASH"}],
+            AttributeDefinitions=[
+                {"AttributeName": "rule_id", "AttributeType": "S"},
+                {"AttributeName": "customer_id", "AttributeType": "S"},
+            ],
+            GlobalSecondaryIndexes=[
+                {
+                    "IndexName": "customer_id-index",
+                    "KeySchema": [{"AttributeName": "customer_id", "KeyType": "HASH"}],
+                    "Projection": {"ProjectionType": "ALL"},
+                    "ProvisionedThroughput": {"ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
+                }
+            ],
+            ProvisionedThroughput={"ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
+        )
+
         # Create processed-updates table (idempotency dedup)
         dynamodb.create_table(
             TableName="ubbc-bot-test-processed-updates",

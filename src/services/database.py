@@ -6,6 +6,7 @@ from typing import Any
 
 from models.entities import (
     AuthorizationStatus,
+    BinRule,
     Box,
     BoxStatus,
     Customer,
@@ -15,6 +16,7 @@ from models.entities import (
     OrderStatus,
     Supplier,
 )
+from repositories.bin_rule_repository import BinRuleRepository
 from repositories.box_repository import BoxRepository
 from repositories.credit_repository import CreditRepository
 from repositories.customer_repository import CustomerRepository
@@ -50,6 +52,7 @@ class DynamoDBService:
         self.credit_repo = CreditRepository()
         self.notification_repo = NotificationRepository()
         self.edit_context_repo = EditContextRepository()
+        self.bin_rule_repo = BinRuleRepository()
         self.processed_update_repo = ProcessedUpdateRepository()
         self.purchase_events = PurchaseEvents(self.order_history_repo, self.offer_repo)
 
@@ -391,6 +394,24 @@ class DynamoDBService:
 
     def cleanup_old_edit_contexts(self) -> int:
         return self.edit_context_repo.cleanup_old_edit_contexts()
+
+    # BIN rule operations
+    def create_bin_rule(self, rule: BinRule) -> bool:
+        return self.bin_rule_repo.create_rule(rule)
+
+    def get_bin_rule(self, rule_id: str) -> BinRule | None:
+        return self.bin_rule_repo.get_rule(rule_id)
+
+    def list_bin_rules_by_customer(self, customer_id: str) -> list[BinRule] | None:
+        """The rules of a customer, oldest first; None when they could not be read"""
+        return self.bin_rule_repo.list_rules_by_customer(customer_id)
+
+    def list_bin_rules(self) -> list[BinRule] | None:
+        """Every rule, oldest first; None when they could not be read"""
+        return self.bin_rule_repo.list_rules()
+
+    def delete_bin_rule(self, rule_id: str) -> bool:
+        return self.bin_rule_repo.delete_rule(rule_id)
 
     # Offer images (S3): see services/image_store.py
     def upload_image_to_s3(self, file_content: bytes, file_name: str, offer_id: int) -> str | None:
