@@ -899,5 +899,7 @@
   "bin_summary_not_approved": "⚠️ Niet goedgekeurd, niets gekocht:",
   "bin_summary_failed": "❌ De bestelling mislukte:",
   "bin_help_info": "🛒 <b>BIN: automatisch bestellen</b>\n\nHoe BIN werkt, met voorbeelden:\n{url}",
-  "bin_help_link": "ℹ️ Hoe BIN werkt: {url}"
+  "bin_help_link": "ℹ️ Hoe BIN werkt: {url}",
+  "bin_admin_notice_added": "🛒 BIN: {name} heeft {quantity}× <code>{rule}</code> toegevoegd.",
+  "bin_admin_notice_removed": "🗑 BIN: {name} heeft {quantity}× <code>{rule}</code> verwijderd."
 }

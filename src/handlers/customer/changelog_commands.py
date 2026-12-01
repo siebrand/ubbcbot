@@ -17,7 +17,7 @@ class ChangelogCommands(BaseHandler):
 • <b>/fomo by Style</b> - <code>/fomo</code> groups the offers you have not ordered yet by style (IPA and the like, smoothie/sour, dark, spontaneous/mixed fermentation, other), lowest offer number first; a long list comes in several messages
 
 <b>Admin-Facing Updates</b>
-• <b>BIN for Customers and Guests</b> - <code>/bin_for &lt;customer&gt; &lt;rule&gt; [note: &lt;text&gt;]</code> adds a rule for a customer or guest, with a note the customer sees; <code>/bins [customer]</code> lists every rule with a 🗑 (also the BIN button in the Users section of <code>/admin</code>); <code>/bin_test &lt;offer_id&gt;</code> shows who would buy an offer, without ordering
+• <b>BIN for Customers and Guests</b> - <code>/bin_for &lt;customer&gt; &lt;rule&gt; [note: &lt;text&gt;]</code> adds a rule for a customer or guest, with a note the customer sees; <code>/bins [customer]</code> lists every rule with a 🗑 (also the BIN button in the Users section of <code>/admin</code>); <code>/bin_test &lt;offer_id&gt;</code> shows who would buy an offer, without ordering. You get a message whenever a customer adds or removes a rule themselves
 • <b>BIN in the Draft</b> - A draft offer shows who BIN would buy it for; leave out one customer, or all of BIN, before publishing. Publishing buys the matches before the announcement and sends you one summary, also naming customers who are not approved (they buy nothing)
 • <b>Your Own Orders Stay Quiet</b> - Orders for the admin's own account are no longer announced in the group
 • <b>Publish Once</b> - Tapping publish twice no longer publishes an offer twice

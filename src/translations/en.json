@@ -899,5 +899,7 @@
   "bin_summary_not_approved": "⚠️ Not approved, nothing bought:",
   "bin_summary_failed": "❌ The order failed:",
   "bin_help_info": "🛒 <b>BIN: automatic ordering</b>\n\nHow BIN works, with examples (in Dutch):\n{url}",
-  "bin_help_link": "ℹ️ How BIN works: {url}"
+  "bin_help_link": "ℹ️ How BIN works: {url}",
+  "bin_admin_notice_added": "🛒 BIN: {name} added {quantity}× <code>{rule}</code>.",
+  "bin_admin_notice_removed": "🗑 BIN: {name} removed {quantity}× <code>{rule}</code>."
 }

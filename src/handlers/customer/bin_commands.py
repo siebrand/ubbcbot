@@ -94,6 +94,7 @@ class CustomerBinCommands(BinMessages):
             return {"status": "error"}
 
         logger.info(f"BIN rule {rule.rule_id} added by its customer")
+        self._tell_admin("bin_admin_notice_added", user_id, customer, rule)
         self._send_message(chat_id, self.rule_added_message(rule, user_id), parse_mode="HTML")
         return {"status": "success", "rule_id": rule.rule_id}
 
@@ -124,11 +125,28 @@ class CustomerBinCommands(BinMessages):
             return {"status": "error"}
 
         logger.info(f"BIN rule {rule.rule_id} removed")
+        self._tell_admin("bin_admin_notice_removed", user_id, customer, rule)
         prefix = (
             self._t("bin_rule_removed", user_id, quantity=rule.quantity, rule=self._escape_html(rule.text)) + "\n\n"
         )
         self._send_rule_list(chat_id, user_id, customer, prefix, page)
         return {"status": "success"}
+
+    def _tell_admin(self, key: str, user_id: int, customer, rule: BinRule) -> None:
+        """A notice to the admin, in the admin's language, when a customer adds or removes a rule themselves. Not for
+        the admin's own changes. Sent before the customer's answer; a failure does not affect the customer."""
+        if self._is_admin(user_id):
+            return
+        text = self._t(
+            key,
+            self.admin_user_id,
+            name=self._html_customer_name(customer),
+            quantity=rule.quantity,
+            rule=self._escape_html(rule.text),
+        )
+        if rule.note:
+            text += f"\n📝 {self._escape_html(rule.note)}"
+        self._send_message(self.admin_user_id, text, parse_mode="HTML")
 
     def _own_customer(self, chat_id: int, user_id: int):
         customer = self.db.get_customer_by_telegram_id(user_id)

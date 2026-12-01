@@ -297,6 +297,58 @@ class TestAdd:
         assert db.list_bin_rules() == []
 
 
+def to_admin(handler) -> list[str]:
+    return [c.args[1] for c in handler.sent.call_args_list if c.args[0] == ADMIN_ID]
+
+
+class TestAdminNotices:
+    """The admin is told when a customer adds or removes a rule themselves, not about the admin's own changes"""
+
+    def test_a_customer_adds_a_rule(self, handler, customers):
+        handler.handle_bin_add(JAN, JAN, ["2x", "<tommie>"])
+
+        assert to_admin(handler) == [
+            handler._t("bin_admin_notice_added", ADMIN_ID, name="Jan", quantity=2, rule="2x &lt;tommie&gt;")
+        ]
+        assert handler.sent.call_args.args[0] == JAN  # the customer's answer comes last
+
+    def test_a_customer_removes_a_rule_with_its_note(self, db, handler, customers):
+        rule = add_rule(db, customers[JAN], "tommie", created_by="admin", note="PM <1>")
+
+        handler.handle_remove_rule(JAN, JAN, rule.rule_id)
+
+        notice = handler._t("bin_admin_notice_removed", ADMIN_ID, name="Jan", quantity=1, rule="tommie")
+        assert to_admin(handler) == [notice + "\n📝 PM &lt;1&gt;"]
+
+    def test_not_for_the_admins_own_changes(self, db, handler, customers):
+        handler.handle_bin_add(ADMIN_ID, ADMIN_ID, ["tommie"])
+        [own] = db.list_bin_rules_by_customer(customers[ADMIN_ID].customer_id)
+        handler.handle_remove_rule(ADMIN_ID, ADMIN_ID, own.rule_id)
+        handler.handle_remove_rule(ADMIN_ID, ADMIN_ID, add_rule(db, customers[JAN], "alvinne").rule_id)
+
+        assert not any(text.startswith(("🛒 BIN: ", "🗑 BIN: ")) for text in to_admin(handler))
+        assert to_admin(handler)  # the admin did get the own answers
+
+    def test_not_when_nothing_changed(self, db, handler, customers):
+        rule = add_rule(db, customers[PIET], "zwanze")
+        handler.handle_bin_add(JAN, JAN, ["4x", "tommie"])  # refused
+        handler.handle_remove_rule(JAN, JAN, rule.rule_id)  # someone else's
+        with patch.object(db, "delete_bin_rule", return_value=False):
+            handler.handle_remove_rule(PIET, PIET, rule.rule_id)  # failed
+        with patch.object(db, "create_bin_rule", return_value=False):
+            handler.handle_bin_add(JAN, JAN, ["tommie"])  # not saved
+
+        assert to_admin(handler) == []
+
+    def test_in_the_admins_language(self, db, handler, customers):
+        db.update_customer(customers[ADMIN_ID].customer_id, {"language": "en"})
+        UserCache.invalidate_cache()
+
+        handler.handle_bin_add(JAN, JAN, ["tommie"])
+
+        assert to_admin(handler) == ["🛒 BIN: Jan added 1× <code>tommie</code>."]
+
+
 class TestRemove:
     def test_the_own_rule_is_removed_and_the_list_sent_again(self, db, handler, customers):
         gone = add_rule(db, customers[JAN], "tommie", age=1, quantity=2)
