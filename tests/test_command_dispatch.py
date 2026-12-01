@@ -217,6 +217,7 @@ ADMIN_COMMANDS = [
     admin_row("/finalize_import 7", "import", "handle_finalize_import", AD, ARGS),
     admin_row("/revert_delivery 7", "wholesale_delivery", "handle_revert_delivery", AD, ARGS),
     admin_row("/split_offer 12", "offer_split", "handle_split_offer", AD, ARGS),
+    admin_row("/move_boxes 12 2", "offer_split", "handle_move_boxes", AD, ARGS),
     admin_row("/publish_offer 7", "offer", "handle_publish_offer", AD, ARGS),
     admin_row("/delete_offer 7", "offer", "handle_delete_offer", AD, ARGS),
     admin_row("/create_order_for jan 7 2", "admin_order", "handle_create_order_for", AD, U, ARGS),

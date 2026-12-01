@@ -78,6 +78,7 @@
     {"command": "list_suppliers", "description": "View suppliers: [active|retired|all]"},
     {"command": "list_user_orders", "description": "View the orders of a customer: <customer>"},
     {"command": "list_users", "description": "View customers: [status] [search]"},
+    {"command": "move_boxes", "description": "Move the last ordered boxes to a copy (not all delivered): <offer_id> <count>"},
     {"command": "my_data", "description": "Download all data we have about you"},
     {"command": "my_orders", "description": "View your orders"},
     {"command": "offer_overview", "description": "Overview of what can be ordered, to pin in the group"},

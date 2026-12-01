@@ -956,5 +956,8 @@
   "split_write_changed": "❌ Niet gesplitst: er is intussen iets veranderd. Er is niets aangepast; probeer het opnieuw.",
   "split_write_failed": "❌ Niet gesplitst: de database weigerde. Er is niets aangepast; probeer het opnieuw.",
   "split_images_failed": "⚠️ De afbeeldingen van [{offer_id}] konden niet naar de kopie [{copy_id}] gekopieerd worden. De kopie heeft geen afbeeldingen; de splitsing gaat door.",
-  "split_offer_done": "✅ Aanbieding [{offer_id}] is gesplitst: de kopie is [{copy_id}]. De splitsing is nog niet afgerond."
+  "split_offer_done": "✅ Aanbieding [{offer_id}] is gesplitst: de kopie is [{copy_id}]. De splitsing is nog niet afgerond.",
+  "usage_move_boxes": "Gebruik: /move_boxes <aanbieding_id> <aantal>\n\nVoor een aanbieding waarvan niet alles geleverd is: de laatste <aantal> bestelde colli's gaan met hun bestellingen naar een kopie. Daarna pas je naam, prijs en beschrijving van beide aan en rond je de splitsing af.\n\nRond de splitsing af vóór je beide aanbiedingen in /process_delivery als volledig geleverd verwerkt. Anders krijgen klanten ook een bericht over dezelfde tekorten.",
+  "move_boxes_refused_count": "❌ Aanbieding {offer_id} heeft {boxes} bestelde colli('s). Verplaats er minstens 1 en minder dan {boxes}, zodat beide aanbiedingen een bestelde colli houden.",
+  "move_boxes_preview": "✂️ Van aanbieding [{offer_id}] <b>{name}</b> de laatste {boxes} bestelde colli('s) naar een kopie verplaatsen (niet alles geleverd)?\n\nMee gaan {orders} bestelling(en), {units} stuks, {customers} klant(en). Hun prijs verandert pas als je de splitsing afrondt. Daarna pas je naam, prijs en beschrijving van beide aanbiedingen aan.\n\n{lines}"
 }

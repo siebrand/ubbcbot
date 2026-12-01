@@ -174,7 +174,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
   van het voorbeeld; callback-routes (admin-only, passende `keyboard=`); voorwaarden D5 met eigen foutmeldingen;
   vertalingen in `nl.json` en `en.json`. Rijen in `tests/test_command_dispatch.py` en
   `tests/test_callback_dispatch.py`. Na bevestigen voorlopig een eenvoudige bevestiging; het splitsscherm komt in OS-10.
-- [ ] **OS-9 `feat: /move_boxes`.** Idem voor B, met `<offer_id> <aantal>` en de controle uit D5.
+- [x] **OS-9 `feat: /move_boxes`.** Idem voor B, met `<offer_id> <aantal>` en de controle uit D5.
 - [ ] **OS-10 `feat: split screen to edit both offers`.** Het splitsscherm met de zes bewerkknoppen en het
   klantvoorbeeld; prompt types `split_name`, `split_price`, `split_description` in `ANSWER_ROUTES` (D14, geen sync);
   terug naar het scherm na elk antwoord; opnieuw openen via het commando op een aanbieding met `split_pending`. Tests:

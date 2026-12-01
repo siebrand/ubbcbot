@@ -271,6 +271,12 @@ class CallbackHandler:
             ),
         )
         self.router.register(
+            r"^move_go_(\d+)_(\d+)$",
+            lambda match, ctx: self.handlers["offer_split"].handle_confirm_move_boxes(
+                ctx["chat_id"], int(match.group(1)), int(match.group(2))
+            ),
+        )
+        self.router.register(
             r"^split_no_(\d+)$",
             lambda match, ctx: self.handlers["offer_split"].handle_cancel_split_preview(
                 ctx["chat_id"], int(match.group(1))

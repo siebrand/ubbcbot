@@ -1,7 +1,8 @@
 """Splitting an offer after it was ordered at the wholesaler (offer-split-design.md).
 
-/split_offer (A, OS-8): the offer is delivered and paid in two parts; a copy gets the same customers. Every command and
-button here is the admin's (admin_command, admin-only routes): nothing a customer can reach.
+/split_offer (A, OS-8): the offer is delivered and paid in two parts; a copy gets the same customers.
+/move_boxes (B, OS-9): not everything was delivered; the last ordered boxes, with their orders, go to a copy.
+Every command and button here is the admin's (admin_command, admin-only routes): nothing a customer can reach.
 """
 
 import logging
@@ -12,8 +13,10 @@ from models.entities import BoxStatus, Offer, OfferStatus, Order, OrderStatus
 from services.offer_split import (
     MAX_TRANSACTION_ITEMS,
     SplitWrite,
+    boxes_to_move,
     copy_transaction_size,
     involved_orders,
+    move_transaction_size,
     ordered_boxes,
 )
 
@@ -175,4 +178,84 @@ class OfferSplitCommands(BaseHandler):
         if error:
             return error
         result, copy_id = self.db.create_split_copy(offer, boxes, orders)
+        return self._after_phase_one(chat_id, offer, result, copy_id)
+
+    # --- /move_boxes (B) ------------------------------------------------------------------------------------
+
+    def _check_move_boxes(self, chat_id: int, offer: Offer, count: int) -> tuple[list, list, dict | None]:
+        """The boxes to move and the orders in them, or the error that was sent (D5, D11)"""
+        boxes = self.db.get_boxes_by_offer(offer.offer_id)
+        orders = self.db.get_orders_by_offer(offer.offer_id)
+        error = self._refusal(chat_id, offer, boxes, orders)
+        if error:
+            return [], [], error
+        split_boxes = ordered_boxes(boxes)
+        if not 1 <= count < len(split_boxes):
+            return (
+                [],
+                [],
+                self._send_error(
+                    chat_id,
+                    "move_boxes_refused_count",
+                    "invalid_count",
+                    offer_id=offer.offer_id,
+                    boxes=len(split_boxes),
+                ),
+            )
+        moved = boxes_to_move(split_boxes, count)
+        moved_ids = {box.box_id for box in moved}
+        moved_orders = [order for order in orders if order.box_id in moved_ids]
+        if move_transaction_size(len(moved), len(moved_orders)) > MAX_TRANSACTION_ITEMS:
+            return (
+                [],
+                [],
+                self._send_error(chat_id, "split_refused_too_large", "too_large", items=MAX_TRANSACTION_ITEMS),
+            )
+        return moved, moved_orders, None
+
+    def _offer_and_count(self, chat_id: int, args: list) -> tuple[Offer | None, int, dict | None]:
+        error = self._validate_args(args, 2, "usage_move_boxes", chat_id)
+        if error:
+            return None, 0, error
+        count, error = self._parse_int_arg(args[1], "usage_move_boxes", chat_id)
+        if error or count is None:
+            return None, 0, error or {"status": "invalid_format"}
+        offer, error = self._offer_from_args(chat_id, args, "usage_move_boxes")
+        return offer, count, error
+
+    def handle_move_boxes(self, chat_id: int, args: list) -> dict[str, Any]:
+        """/move_boxes <offer> <count>: the last ordered boxes and who is in them, with [Confirm] [Cancel] (OS-9)"""
+        offer, count, error = self._offer_and_count(chat_id, args)
+        if error or offer is None:
+            return error or {"status": "error"}
+        moved, moved_orders, error = self._check_move_boxes(chat_id, offer, count)
+        if error:
+            return error
+        customer_orders = involved_orders(moved_orders, None)
+        text = self._t(
+            "move_boxes_preview",
+            chat_id,
+            offer_id=offer.offer_id,
+            name=self._escape_html(offer.name),
+            boxes=len(moved),
+            orders=len(customer_orders),
+            units=sum(int(order.quantity) for order in customer_orders),
+            customers=len({order.customer_id for order in customer_orders}),
+            lines=self._customer_lines(chat_id, customer_orders),
+        )
+        keyboard = self._confirm_keyboard(chat_id, f"move_go_{offer.offer_id}_{count}", offer.offer_id)
+        self._send_message(chat_id, text, parse_mode="HTML", reply_markup=keyboard)
+        return {"status": "confirmation_required"}
+
+    def handle_confirm_move_boxes(self, chat_id: int, offer_id: int, count: int) -> dict[str, Any]:
+        """✅ under the preview: check again, then move the boxes in one transaction (OS-4) and copy the images"""
+        offer = self.db.get_offer(offer_id)
+        if not offer:
+            return self._send_error(chat_id, "offer_not_found", "offer_not_found")
+        _, _, error = self._check_move_boxes(chat_id, offer, count)
+        if error:
+            return error
+        boxes = self.db.get_boxes_by_offer(offer.offer_id)
+        orders = self.db.get_orders_by_offer(offer.offer_id)
+        result, copy_id = self.db.move_boxes_to_copy(offer, boxes, orders, count)
         return self._after_phase_one(chat_id, offer, result, copy_id)

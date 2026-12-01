@@ -956,5 +956,8 @@
   "split_write_changed": "❌ Not split: something changed in the meantime. Nothing was changed; please try again.",
   "split_write_failed": "❌ Not split: the database refused. Nothing was changed; please try again.",
   "split_images_failed": "⚠️ The images of [{offer_id}] could not be copied to the copy [{copy_id}]. The copy has no images; the split goes on.",
-  "split_offer_done": "✅ Offer [{offer_id}] was split: the copy is [{copy_id}]. The split is not finished yet."
+  "split_offer_done": "✅ Offer [{offer_id}] was split: the copy is [{copy_id}]. The split is not finished yet.",
+  "usage_move_boxes": "Usage: /move_boxes <offer_id> <count>\n\nFor an offer that was not delivered in full: the last <count> ordered boxes go, with their orders, to a copy. Then you change the name, price and description of both and finish the split.\n\nFinish the split before you process both offers in /process_delivery as delivered in full. Otherwise customers are also told about the same shortfall.",
+  "move_boxes_refused_count": "❌ Offer {offer_id} has {boxes} ordered box(es). Move at least 1 and fewer than {boxes}, so both offers keep an ordered box.",
+  "move_boxes_preview": "✂️ Move the last {boxes} ordered box(es) of offer [{offer_id}] <b>{name}</b> to a copy (not everything was delivered)?\n\nWith them go {orders} order(s), {units} units, {customers} customer(s). Their price only changes when you finish the split. Then you change the name, price and description of both offers.\n\n{lines}"
 }
