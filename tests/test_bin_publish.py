@@ -281,8 +281,8 @@ class TestLeftOut:
         assert "• Bert — 1×" in summary  # Bert bought
 
     def test_all_left_out_tells_everyone_and_says_so(self, db, offers):
-        for telegram_id, name in ((101, "Anna"), (102, "Bert")):
-            add_rule(db, add_customer(db, telegram_id, name))
+        for age, (telegram_id, name) in enumerate(((101, "Anna"), (102, "Bert"))):
+            add_rule(db, add_customer(db, telegram_id, name), age=age)  # oldest rule first: Anna before Bert
         offer = add_draft(db, bin_skip=["*"])
 
         publish(offers, offer)
