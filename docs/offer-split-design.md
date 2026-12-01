@@ -163,7 +163,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
 - [x] **OS-4 `feat: move the last ordered boxes of an offer to a copy in one transaction`.**
   `OfferRepository.move_boxes_to_copy` (D8, D11): dozen en bestellingen met voorwaarde op `offer_id`, status en
   `box_id`. Tests (moto): laatste `n` op `created_at`, alles of niets, >100 geweigerd.
-- [ ] **OS-5 `feat: undo a pending split`.** `cancel_split` voor beide soorten (D12), één transactie. Tests (moto):
+- [x] **OS-5 `feat: undo a pending split`.** `cancel_split` voor beide soorten (D12), één transactie. Tests (moto):
   A en B terug naar de toestand van vóór fase 1 (op naam, prijs en beschrijving na), geweigerd als er iets geleverd is.
 - [ ] **OS-6 `feat: reprice the orders of a split and close it`.** `finish_split` (D10): prijzen in delen via
   `price_item`, `split_pending` als laatste uit, geweigerd bij `awaiting_payment` of later. Tests (moto): herhalen na
@@ -209,3 +209,17 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
 - **B5 (OS-4). Voorwaarde op de hoeveelheid van een verplaatste doos.** Naast `offer_id` en status moet een
   verplaatste doos nog evenveel bevatten als gelezen. Anders kan een bestelling die intussen (via `/edit_order`) in
   die doos is gezet, achterblijven bij het origineel terwijl haar doos naar de kopie gaat.
+- **B6 (OS-5). Annuleren controleert dozen van het origineel, niet zijn bestellingen.** Bij annuleren worden de
+  dozen en bestellingen van de kopie met voorwaarden geschreven; van het origineel wordt niets geschreven. Voor
+  "nog `ordered`" aan de kant van het origineel volstaat een `ConditionCheck` op de status van zijn betrokken dozen:
+  leveren zet de doos en haar bestellingen samen op een andere status. Zo blijft annuleren binnen de omvang van
+  fase 1. Vooraf weigert `cancel_split_as_read` als een betrokken bestelling (niet geannuleerd) of doos niet meer
+  `ordered` is (`NOT_ORDERED`). Een bestelling die tijdens fase 2 geannuleerd is, gaat bij B gewoon mee terug.
+- **B7 (OS-5). Herkomst van een eerdere splitsing.** Wordt een aanbieding gesplitst die zelf de kopie van een
+  afgeronde splitsing is, dan overschrijft fase 1 haar `split_kind`, `split_partner` en `split_role`; annuleren maakt
+  ze leeg. De oude herkomst is dan weg. Dat is alleen informatie, geen geld of doosinhoud.
+- **B8 (OS-5, bouw in OS-8). Geen nieuwe bestellingen tijdens een splitsing.** `allocate` vult ook bestelde dozen
+  met ruimte, dus een aanbieding met `split_pending` (origineel of, bij status `active`, de kopie) kan tijdens fase 2
+  nog bestellingen krijgen, die dan maar half in de splitsing zitten. Daarom weigert `execute_order` (klant,
+  `/order_for`, BIN) een aanbieding met `split_pending` met de gewone melding "uitverkocht". Een bestelling die net
+  vóór fase 1 binnenkomt, laat fase 1 weigeren (voorwaarde op de doosinhoud).

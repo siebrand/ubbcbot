@@ -9,7 +9,7 @@ from models.entities import Box, BoxStatus, Offer, Order, OrderStatus, SplitKind
 from repositories.base_repository import BaseRepository
 from repositories.system_repository import SystemRepository
 from services.offer_cache import OfferCache
-from services.offer_split import MAX_TRANSACTION_ITEMS, SplitWrite
+from services.offer_split import MAX_TRANSACTION_ITEMS, SplitState, SplitWrite
 
 logger = logging.getLogger(__name__)
 
@@ -254,6 +254,92 @@ class OfferRepository(BaseRepository):
             for order in orders
         ]
         return self._write_split(items, original.offer_id, "Moving boxes for a split")
+
+    def cancel_split(self, state: SplitState) -> SplitWrite:
+        """Undo a pending split (offer-split-design.md, OS-5; D12) in one transaction: with a copy (A) the copy, its
+        boxes and orders are deleted; with moved boxes (B) the boxes and their orders go back to the original and the
+        copy is deleted. The split fields of the original are cleared; its name, price and description stay.
+
+        Only while the split is still pending between these two offers, every box of the copy is still ordered, of
+        the copy and holds what was read, every order of the copy still has the status and box read, and every box of
+        the original that takes part is still ordered (a delivery changes the status of the box and its orders).
+        """
+        original, copy = state.original, state.copy
+        names = {"#status": "status"}
+        original_id = {"N": str(original.offer_id)}
+        copy_id = {"N": str(copy.offer_id)}
+        true = {"BOOL": True}
+        items: list[dict[str, Any]] = [
+            {
+                "Delete": {
+                    "TableName": self.table_name,
+                    "Key": {"offer_id": copy_id},
+                    "ConditionExpression": "split_pending = :true AND split_partner = :original",
+                    "ExpressionAttributeValues": {":true": true, ":original": original_id},
+                }
+            },
+            {
+                "Update": {
+                    "TableName": self.table_name,
+                    "Key": {"offer_id": original_id},
+                    "UpdateExpression": (
+                        "SET split_pending = :false "
+                        "REMOVE split_kind, split_partner, split_role, split_box_ids, split_old_name"
+                    ),
+                    "ConditionExpression": "split_pending = :true AND split_partner = :copy",
+                    "ExpressionAttributeValues": {":true": true, ":false": {"BOOL": False}, ":copy": copy_id},
+                }
+            },
+        ]
+        moving_back = state.kind == SplitKind.MOVE.value
+
+        def back_or_delete(table: str, key: dict[str, Any], condition: str, values: dict[str, Any]) -> dict[str, Any]:
+            """B: give the item the offer_id of the original again; A: delete it. Both only on ``condition``."""
+            item: dict[str, Any] = {
+                "TableName": f"{self.table_prefix}-{table}",
+                "Key": key,
+                "ConditionExpression": condition,
+                "ExpressionAttributeNames": names,
+                "ExpressionAttributeValues": {":copy": copy_id, **values},
+            }
+            if not moving_back:
+                return {"Delete": item}
+            item["UpdateExpression"] = "SET offer_id = :original"
+            item["ExpressionAttributeValues"][":original"] = original_id
+            return {"Update": item}
+
+        items += [
+            back_or_delete(
+                "boxes",
+                {"box_id": {"S": box.box_id}},
+                "offer_id = :copy AND #status = :ordered AND current_quantity = :qty",
+                {":ordered": {"S": BoxStatus.ORDERED.value}, ":qty": {"N": str(box.current_quantity)}},
+            )
+            for box in state.copy_boxes
+        ]
+        items += [
+            back_or_delete(
+                "orders",
+                {"order_id": {"S": order.order_id}},
+                "offer_id = :copy AND #status = :read_status AND box_id = :box",
+                {":read_status": {"S": order.status}, ":box": {"S": order.box_id}},
+            )
+            for order in state.copy_orders
+        ]
+        items += [
+            {
+                "ConditionCheck": {
+                    "TableName": f"{self.table_prefix}-boxes",
+                    "Key": {"box_id": {"S": box.box_id}},
+                    "ConditionExpression": "offer_id = :original AND #status = :ordered",
+                    "ExpressionAttributeNames": names,
+                    "ExpressionAttributeValues": {":original": original_id, ":ordered": {"S": BoxStatus.ORDERED.value}},
+                }
+            }
+            for box in state.original_boxes
+            if box.box_id in state.original_box_ids
+        ]
+        return self._write_split(items, original.offer_id, "Cancelling the split")
 
     @staticmethod
     def _item_to_offer(item: dict[str, Any]) -> Offer:

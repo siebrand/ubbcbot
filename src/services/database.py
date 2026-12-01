@@ -15,6 +15,7 @@ from models.entities import (
     OfferStatus,
     Order,
     OrderStatus,
+    SplitRole,
     Supplier,
 )
 from repositories.bin_rule_repository import BinRuleRepository
@@ -35,6 +36,7 @@ from services.image_store import ImageStore
 from services.offer_cache import OfferCache
 from services.offer_split import (
     MAX_TRANSACTION_ITEMS,
+    SplitState,
     SplitWrite,
     boxes_to_move,
     build_move_copy,
@@ -149,6 +151,47 @@ class DynamoDBService:
         copy = build_move_copy(original, self._get_next_offer_id())
         result = self.offer_repo.move_boxes_to_copy(original, copy, moved, moved_orders, kept)
         return result, copy.offer_id if result is SplitWrite.DONE else None
+
+    def read_split(self, offer_id: int) -> SplitState | None:
+        """Both offers of the split of ``offer_id`` (the original or the copy), with all their boxes and orders; None
+        when the offer was never split or its partner no longer exists (offer-split-design.md, D4)"""
+        offer = self.get_offer(offer_id)
+        if not offer or not offer.split_kind or offer.split_partner is None:
+            return None
+        partner = self.get_offer(offer.split_partner)
+        if not partner:
+            return None
+        original, copy = (offer, partner) if offer.split_role == SplitRole.ORIGINAL.value else (partner, offer)
+        if original.split_partner != copy.offer_id or copy.split_partner != original.offer_id:
+            return None  # an earlier split of this offer: its partner went on to another split
+        return SplitState(
+            original=original,
+            copy=copy,
+            original_boxes=self.get_boxes_by_offer(original.offer_id),
+            copy_boxes=self.get_boxes_by_offer(copy.offer_id),
+            original_orders=self.get_orders_by_offer(original.offer_id),
+            copy_orders=self.get_orders_by_offer(copy.offer_id),
+        )
+
+    def cancel_split(self, offer_id: int) -> SplitWrite:
+        """Undo the pending split of ``offer_id`` (the original or the copy): see cancel_split_as_read"""
+        state = self.read_split(offer_id)
+        if not state:
+            return SplitWrite.NOT_PENDING
+        return self.cancel_split_as_read(state)
+
+    def cancel_split_as_read(self, state: SplitState) -> SplitWrite:
+        """Undo a pending split as read (offer-split-design.md, OS-5; D12): only while every box and every order of
+        the split that is not cancelled is still ordered, in one transaction (see OfferRepository.cancel_split). Then
+        the images of the copy are removed; a failure there is logged and does not undo the cancel."""
+        if not state.pending:
+            return SplitWrite.NOT_PENDING
+        if state.not_ordered() or not state.all_boxes_ordered():
+            return SplitWrite.NOT_ORDERED
+        result = self.offer_repo.cancel_split(state)
+        if result is SplitWrite.DONE and not self.delete_offer_images(state.copy.offer_id):
+            logger.error(f"Split of offer {state.original.offer_id} cancelled, the images of the copy stay")
+        return result
 
     def get_offer(self, offer_id: int) -> Offer | None:
         return self.offer_repo.get_offer(offer_id)

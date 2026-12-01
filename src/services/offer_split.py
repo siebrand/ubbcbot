@@ -27,11 +27,70 @@ class SplitWrite(Enum):
     TOO_LARGE = "too_large"  # more than one transaction holds (D11): nothing written
     CHANGED = "changed"  # something changed since it was read: nothing written
     FAILED = "failed"  # the database refused for another reason: nothing written
+    NOT_PENDING = "not_pending"  # no split is pending on the offer (finished, cancelled or never split)
+    NOT_ORDERED = "not_ordered"  # an order or box of the split is no longer ordered (D12): nothing written
 
 
 def ordered_boxes(boxes: Iterable[Box]) -> list[Box]:
     """The boxes that take part in a split: ordered at the wholesaler, not delivered (D3), oldest first"""
     return sorted((box for box in boxes if box.status == BoxStatus.ORDERED.value), key=lambda box: str(box.created_at))
+
+
+@dataclass
+class SplitState:
+    """Both offers of a split with all their boxes and orders, as read (see DynamoDBService.read_split)"""
+
+    original: Offer
+    copy: Offer
+    original_boxes: list[Box]
+    copy_boxes: list[Box]
+    original_orders: list[Order]
+    copy_orders: list[Order]
+
+    @property
+    def kind(self) -> str:
+        return self.original.split_kind or ""
+
+    @property
+    def pending(self) -> bool:
+        return bool(self.original.split_pending)
+
+    @property
+    def original_box_ids(self) -> set[str]:
+        """The boxes of the original that take part (D4); every box of the copy does"""
+        return set(self.original.split_box_ids or [])
+
+    def involved_original_orders(self) -> list[Order]:
+        return involved_orders(self.original_orders, self.original_box_ids)
+
+    def involved_copy_orders(self) -> list[Order]:
+        return involved_orders(self.copy_orders, None)
+
+    def involved_boxes(self) -> list[Box]:
+        return [box for box in self.original_boxes if box.box_id in self.original_box_ids] + list(self.copy_boxes)
+
+    def not_ordered(self) -> list[Order]:
+        """The orders of the split that are no longer ordered (delivered, labeled, ...): then it cannot be undone"""
+        return [
+            order
+            for order in self.involved_original_orders() + self.involved_copy_orders()
+            if order.status != OrderStatus.ORDERED.value
+        ]
+
+    def all_boxes_ordered(self) -> bool:
+        return all(box.status == BoxStatus.ORDERED.value for box in self.involved_boxes())
+
+    def changes(self) -> list[CustomerChange]:
+        """Per customer: before and after, with the current name and price of both offers (OS-2)"""
+        original = SplitSide(
+            self.original.offer_id,
+            self.original.name,
+            self.original.price_per_unit,
+            self.original_orders,
+            self.original_box_ids,
+        )
+        copy = SplitSide(self.copy.offer_id, self.copy.name, self.copy.price_per_unit, self.copy_orders)
+        return customer_changes(self.kind, self.original.split_old_name or self.original.name, original, copy)
 
 
 def boxes_to_move(boxes: Iterable[Box], count: int) -> list[Box]:
