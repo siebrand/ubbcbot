@@ -88,6 +88,8 @@ class Offer:
     max_quantity: int | None = None
     status: str = OfferStatus.DRAFT.value
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    # BIN: the customer IDs left out for this offer, or ["*"] for all. Only meaningful for a draft.
+    bin_skip: list[str] = field(default_factory=list)
 
 
 @dataclass

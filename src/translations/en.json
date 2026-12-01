@@ -879,5 +879,14 @@
   "bin_test_header": "🛒 <b>BIN for #{offer_id}</b> {name} ({count}):",
   "bin_test_none": "🛒 No BIN rule matches #{offer_id} {name}.",
   "bin_not_approved": "not approved: buys nothing",
-  "bin_rules_btn": "🛒 BIN rules"
+  "bin_rules_btn": "🛒 BIN rules",
+  "bin_draft_header": "🛒 BIN ({count}):",
+  "bin_draft_none": "🛒 BIN: no rule matches this offer.",
+  "bin_draft_read_failed": "🛒 BIN: the rules could not be read.",
+  "bin_draft_all_left_out": "No BIN for this offer: nothing is bought when it is published.",
+  "bin_left_out": "left out",
+  "bin_skip_all_btn": "🚫 No BIN for this offer",
+  "bin_unskip_all_btn": "↩️ BIN for this offer",
+  "bin_skip_not_draft": "Offer #{offer_id} is no longer a draft: BIN can only be left out before it is published.",
+  "bin_skip_failed": "❌ The change could not be saved. Please try again."
 }

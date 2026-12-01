@@ -50,6 +50,7 @@ def env():
     db.get_all_boxes.return_value = BOXES
     db.get_all_orders.return_value = ORDERS
     db.get_customer_by_telegram_id.return_value = None  # Dutch
+    db.list_bin_rules.return_value = []  # no BIN rules: a draft has an empty BIN section
     handler = InfoCommands(db, ADMIN_ID, "prod", "token")
     handler._send_message = Mock(return_value={"success": True})
     handler._send_photo = Mock(return_value={"success": True})

@@ -3,6 +3,7 @@ import os
 from decimal import Decimal
 from typing import Any
 
+from handlers.bin_messages import draft_bin_section
 from models.entities import Box, Offer, OfferStatus
 from services.box_status_manager import BoxStatusManager
 from utils.offer_name import clean_offer_name
@@ -97,6 +98,8 @@ class OfferCreationHandler(OfferBaseHandler):
             description=offer.description or self._t("not_set"),
             image_count=len(offer.images),
         )
+        bin_text, bin_rows = draft_bin_section(self, offer, chat_id, html=False)
+        message += "\n\n" + bin_text
 
         keyboard = {
             "inline_keyboard": [
@@ -107,6 +110,7 @@ class OfferCreationHandler(OfferBaseHandler):
                 [{"text": self._t("clear_images"), "callback_data": f"clear_offer_images_{offer.offer_id}"}]
                 if offer.images
                 else [],
+                *bin_rows,
                 [{"text": self._t("publish_offer_btn"), "callback_data": f"publish_offer_{offer.offer_id}"}],
                 [{"text": self._t("exit_edit_mode"), "callback_data": f"view_offer_{offer.offer_id}"}],
             ]

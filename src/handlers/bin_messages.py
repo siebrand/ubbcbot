@@ -2,13 +2,71 @@
 and offer names are escaped."""
 
 from handlers.base_handler import BaseHandler
-from models.entities import BinRule, OfferStatus
-from services.bin_matching import matches, style_hints
+from models.entities import AuthorizationStatus, BinRule, OfferStatus
+from services.bin_matching import matches, matches_for_offer, style_hints
 from services.bin_rule_parser import BinRuleError
 
 PREVIEW_OFFERS = 20  # a new rule is tried on this many of the last published offers
 REMOVE_BUTTONS_PER_ROW = 5
 UNPUBLISHED_STATUSES = (OfferStatus.DRAFT.value, OfferStatus.IMPORT.value)
+SKIP_ALL = "*"  # in Offer.bin_skip: no BIN at all for the offer
+
+
+def draft_bin_section(handler: BaseHandler, offer, reader: int, html: bool) -> tuple[str, list[list[dict]]]:
+    """The BIN section of a draft offer for the admin: who would buy it when it is published, and buttons to leave
+    out a customer or all of BIN for this offer (or take them back). Matches are computed on every display, so rules
+    and name or price edits since are taken into account; leaving out is stored per customer (Offer.bin_skip).
+
+    ``html``: the text goes into an HTML message (names and rules escaped); otherwise into a plain one."""
+
+    def text(value: str) -> str:
+        return handler._escape_html(value) if html else value
+
+    rules = handler.db.list_bin_rules()
+    if rules is None:
+        return handler._t("bin_draft_read_failed", reader), []
+    found = []
+    for bin_match in matches_for_offer(offer, rules):
+        bin_customer = handler.db.get_customer(bin_match.customer_id)
+        if bin_customer:  # rules of a customer record that no longer exists buy nothing
+            found.append((bin_match, bin_customer))
+    if not found:
+        return handler._t("bin_draft_none", reader), []
+
+    skip = set(offer.bin_skip or [])
+    all_left_out = SKIP_ALL in skip
+    header = handler._t("bin_draft_header", reader, count=len(found))
+    if all_left_out:
+        header += " " + handler._t("bin_draft_all_left_out", reader)
+    lines = [header]
+    rows: list[list[dict]] = []
+    for match, customer in found:
+        name = " ".join(part for part in (customer.first_name, customer.last_name) if part) or handler._t(
+            "unknown", reader
+        )
+        rule = f"<code>{text(match.rule.text)}</code>" if html else match.rule.text
+        line = f"• {text(name)} — {match.quantity}× — {rule}"
+        if customer.authorization_status != AuthorizationStatus.APPROVED.value:
+            line += f" ({handler._t('bin_not_approved', reader)})"
+        left_out = customer.customer_id in skip
+        if left_out:
+            line += f" ({handler._t('bin_left_out', reader)})"
+        lines.append(line)
+        if not all_left_out and left_out:
+            data = f"bin_unskip_{offer.offer_id}_{customer.customer_id}"
+            rows.append([{"text": f"↩️ {name}", "callback_data": data}])
+        elif not all_left_out:
+            data = f"bin_skip_{offer.offer_id}_{customer.customer_id}"
+            rows.append([{"text": f"🚫 {name}", "callback_data": data}])
+    if all_left_out:
+        rows.append(
+            [{"text": handler._t("bin_unskip_all_btn", reader), "callback_data": f"bin_unskip_all_{offer.offer_id}"}]
+        )
+    else:
+        rows.append(
+            [{"text": handler._t("bin_skip_all_btn", reader), "callback_data": f"bin_skip_all_{offer.offer_id}"}]
+        )
+    return "\n".join(lines), rows
 
 
 class BinMessages(BaseHandler):

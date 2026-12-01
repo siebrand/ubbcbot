@@ -242,6 +242,10 @@ CMD = [
     ("cmd:list_guests", C("user", call.handle_list_guests(CHAT))),
     ("cmd:list_credits", C("credit", call.handle_list_credits(CHAT))),
     ("cmd:bins", C("admin_bin", call.handle_bins(CHAT, []))),
+    ("bin_skip_all_7", C("offer", call.handle_bin_skip_all(CHAT, "7"))),
+    ("bin_unskip_all_7", C("offer", call.handle_bin_unskip_all(CHAT, "7"))),
+    (f"bin_skip_7_{CID}", C("offer", call.handle_bin_skip(CHAT, "7", CID))),
+    (f"bin_unskip_7_{CID}", C("offer", call.handle_bin_unskip(CHAT, "7", CID))),
     (
         "bin_admin_remove_0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
         C("admin_bin", call.handle_admin_remove_rule(CHAT, "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")),

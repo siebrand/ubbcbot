@@ -160,6 +160,28 @@ class CallbackHandler:
             lambda match, ctx: self.handlers["admin_bin"].handle_admin_remove_rule(ctx["chat_id"], match.group(1)),
             keyboard=DELETE_MESSAGE,
         )
+        # BIN in a draft offer (admin only): leave out all, or one customer; each tap draws the edit interface again.
+        # The _all_ patterns first: the first match wins.
+        self.router.register(
+            r"^bin_skip_all_(\d+)$",
+            lambda match, ctx: self.handlers["offer"].handle_bin_skip_all(ctx["chat_id"], match.group(1)),
+            keyboard=DELETE_MESSAGE,
+        )
+        self.router.register(
+            r"^bin_unskip_all_(\d+)$",
+            lambda match, ctx: self.handlers["offer"].handle_bin_unskip_all(ctx["chat_id"], match.group(1)),
+            keyboard=DELETE_MESSAGE,
+        )
+        self.router.register(
+            r"^bin_skip_(\d+)_([0-9a-f-]+)$",
+            lambda match, ctx: self.handlers["offer"].handle_bin_skip(ctx["chat_id"], match.group(1), match.group(2)),
+            keyboard=DELETE_MESSAGE,
+        )
+        self.router.register(
+            r"^bin_unskip_(\d+)_([0-9a-f-]+)$",
+            lambda match, ctx: self.handlers["offer"].handle_bin_unskip(ctx["chat_id"], match.group(1), match.group(2)),
+            keyboard=DELETE_MESSAGE,
+        )
 
         # Offer/Supplier patterns - most specific first
         self.router.register(

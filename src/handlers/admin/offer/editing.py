@@ -2,6 +2,7 @@ import logging
 from decimal import Decimal
 from typing import Any
 
+from handlers.bin_messages import SKIP_ALL, draft_bin_section
 from models.entities import OfferStatus
 from utils.offer_name import clean_offer_name
 from utils.telegram_entities import entities_to_html
@@ -156,10 +157,50 @@ class OfferEditingHandler(OfferBaseHandler):
         ]
         if offer.images:
             rows.append([{"text": self._t("clear_images", chat_id), "callback_data": f"clear_offer_images_{offer_id}"}])
+        if offer.status == OfferStatus.DRAFT.value:
+            bin_text, bin_rows = draft_bin_section(self, offer, chat_id, html=False)
+            message += "\n\n" + bin_text
+            rows += bin_rows
         rows.append([{"text": self._t("exit_edit_mode", chat_id), "callback_data": f"view_offer_{offer_id}"}])
 
         self._send_message(chat_id, message, reply_markup={"inline_keyboard": rows})
         return {"status": "success"}
+
+    def handle_bin_skip(self, chat_id: int, offer_id: str, customer_id: str) -> dict[str, Any]:
+        """🚫 <name> in the BIN section of a draft (bin_skip_<offer_id>_<customer_id>): no BIN buy for this customer"""
+        return self._change_bin_skip(chat_id, offer_id, add=customer_id)
+
+    def handle_bin_unskip(self, chat_id: int, offer_id: str, customer_id: str) -> dict[str, Any]:
+        """↩️ <name> (bin_unskip_<offer_id>_<customer_id>): the customer's BIN buy is back"""
+        return self._change_bin_skip(chat_id, offer_id, remove=customer_id)
+
+    def handle_bin_skip_all(self, chat_id: int, offer_id: str) -> dict[str, Any]:
+        """🚫 No BIN for this offer (bin_skip_all_<offer_id>)"""
+        return self._change_bin_skip(chat_id, offer_id, add=SKIP_ALL)
+
+    def handle_bin_unskip_all(self, chat_id: int, offer_id: str) -> dict[str, Any]:
+        """↩️ BIN for this offer (bin_unskip_all_<offer_id>): those left out one by one stay left out"""
+        return self._change_bin_skip(chat_id, offer_id, remove=SKIP_ALL)
+
+    def _change_bin_skip(
+        self, chat_id: int, offer_id: str, add: str | None = None, remove: str | None = None
+    ) -> dict[str, Any]:
+        """Update Offer.bin_skip of a draft and draw the edit interface again"""
+        offer = self.db.get_offer(int(offer_id))
+        if not offer:
+            self._send_message(chat_id, self._t("offer_not_found", chat_id))
+            return {"status": "offer_not_found"}
+        if offer.status != OfferStatus.DRAFT.value:
+            self._send_message(chat_id, self._t("bin_skip_not_draft", chat_id, offer_id=offer.offer_id))
+            return {"status": "not_draft"}
+
+        skip = [entry for entry in (offer.bin_skip or []) if entry != remove]
+        if add and add not in skip:
+            skip.append(add)
+        if not self.db.update_offer(offer.offer_id, {"bin_skip": skip}):
+            self._send_message(chat_id, self._t("bin_skip_failed", chat_id))
+            return {"status": "error"}
+        return self.handle_edit_offer_interface(chat_id, offer.offer_id)
 
     def handle_offer_description_answer(self, chat_id: int, offer_id: str, text: str, entities: list) -> dict[str, Any]:
         """The description the admin typed after the prompt; its formatting (entities) is kept as HTML"""

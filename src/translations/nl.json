@@ -879,5 +879,14 @@
   "bin_test_header": "🛒 <b>BIN voor #{offer_id}</b> {name} ({count}):",
   "bin_test_none": "🛒 Geen BIN-regel past bij #{offer_id} {name}.",
   "bin_not_approved": "niet goedgekeurd: koopt niets",
-  "bin_rules_btn": "🛒 BIN-regels"
+  "bin_rules_btn": "🛒 BIN-regels",
+  "bin_draft_header": "🛒 BIN ({count}):",
+  "bin_draft_none": "🛒 BIN: geen regel past bij deze aanbieding.",
+  "bin_draft_read_failed": "🛒 BIN: de regels konden niet worden gelezen.",
+  "bin_draft_all_left_out": "Geen BIN voor deze aanbieding: er wordt niets gekocht bij het publiceren.",
+  "bin_left_out": "overgeslagen",
+  "bin_skip_all_btn": "🚫 Geen BIN voor deze aanbieding",
+  "bin_unskip_all_btn": "↩️ BIN voor deze aanbieding",
+  "bin_skip_not_draft": "Aanbieding #{offer_id} is geen concept meer: BIN overslaan kan alleen vóór het publiceren.",
+  "bin_skip_failed": "❌ De wijziging kon niet worden opgeslagen. Probeer het opnieuw."
 }
