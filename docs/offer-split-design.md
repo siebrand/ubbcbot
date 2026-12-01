@@ -168,7 +168,7 @@ Elke stap is één commit met groene tests (`pytest`, coverage niet onder `fail_
 - [x] **OS-6 `feat: reprice the orders of a split and close it`.** `finish_split` (D10): prijzen in delen via
   `price_item`, `split_pending` als laatste uit, geweigerd bij `awaiting_payment` of later. Tests (moto): herhalen na
   een halve afronding, weigering, niet-betrokken dozen ongemoeid.
-- [ ] **OS-7 `feat: copy offer images for a split copy`.** S3-objecten kopiëren naar het prefix van de kopie en
+- [x] **OS-7 `feat: copy offer images for a split copy`.** S3-objecten kopiëren naar het prefix van de kopie en
   `images` van de kopie daarnaar laten wijzen (D9). Tests (moto S3): wissen op het origineel laat de kopie intact.
 - [ ] **OS-8 `feat: /split_offer`.** Regel in `COMMAND_ROUTES` (`admin_command`), voorbeeld, bevestigen en annuleren
   van het voorbeeld; callback-routes (admin-only, passende `keyboard=`); voorwaarden D5 met eigen foutmeldingen;

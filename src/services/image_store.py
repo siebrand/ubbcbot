@@ -47,6 +47,27 @@ class ImageStore:
             logger.error(f"Error generating presigned URL: {e}")
             return None
 
+    def copy_offer_images(self, urls: list[str], from_offer_id: int, to_offer_id: int) -> list[str] | None:
+        """Copy the images of an offer to the prefix of another (offer-split-design.md, OS-7; D9) and return their
+        new URLs, in the same order. The copy gets objects of its own: delete_offer_images of either offer leaves the
+        other intact. An image under the prefix of ``from_offer_id`` keeps its path below it, another one its file
+        name. A URL that is not one of our images is left out. None when an image could not be copied."""
+        from_prefix, to_prefix = self._offer_prefix(from_offer_id), self._offer_prefix(to_offer_id)
+        copied = []
+        try:
+            for url in urls:
+                key = extract_s3_key(url)
+                if key is None:
+                    continue
+                name = key[len(from_prefix) :] if key.startswith(from_prefix) else key.rsplit("/", 1)[-1]
+                new_key = to_prefix + name
+                self.s3.copy_object(Bucket=self.bucket, Key=new_key, CopySource={"Bucket": self.bucket, "Key": key})
+                copied.append(f"https://{self.bucket}.s3.amazonaws.com/{new_key}")
+        except Exception as e:
+            logger.error(f"Copying the images of offer {from_offer_id} failed: {type(e).__name__}")
+            return None
+        return copied
+
     def delete_offer_images(self, offer_id: int) -> bool:
         """Remove every image of an offer. A listing returns at most 1000 keys, so this follows every page."""
         try:

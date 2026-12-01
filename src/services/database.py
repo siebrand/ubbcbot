@@ -668,6 +668,17 @@ class DynamoDBService:
     def delete_offer_images(self, offer_id: int) -> bool:
         return self.images.delete_offer_images(offer_id)
 
+    def copy_split_images(self, original: Offer, copy_id: int) -> bool:
+        """Give the copy of a split its own copies of the images of the original (offer-split-design.md, OS-7; D9).
+        False when copying or saving failed: the copy then has no images (the split goes on); objects that were
+        copied before the failure stay under the prefix of the copy and go with it."""
+        if not original.images:
+            return True
+        urls = self.images.copy_offer_images(list(original.images), original.offer_id, copy_id)
+        if urls is None:
+            return False
+        return self.update_offer(copy_id, {"images": urls})
+
     # Order history (purchase analytics) operations
     def create_order_history(self, history) -> bool:
         return self.order_history_repo.create_order_history(history)
