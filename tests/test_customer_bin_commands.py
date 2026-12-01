@@ -207,10 +207,10 @@ class TestAdd:
         assert "Tommie &lt;b&gt;X&lt;/b&gt; (WILD) 75cl" in last_text(handler)
 
     def test_an_invalid_rule_is_refused_with_how_to_write_one(self, db, handler, customers):
-        assert handler.handle_bin_add(JAN, JAN, ["6x", "tommie"]) == {"status": "invalid_rule"}
+        assert handler.handle_bin_add(JAN, JAN, ["4x", "tommie"]) == {"status": "invalid_rule"}
 
         assert last_text(handler) == (
-            handler._t("bin_error_quantity", JAN, max=5) + "\n\n" + handler._t("bin_usage_hint", JAN)
+            handler._t("bin_error_quantity", JAN, max=3) + "\n\n" + handler._t("bin_usage_hint", JAN)
         )
         assert db.list_bin_rules() == []
 

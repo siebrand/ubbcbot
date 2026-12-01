@@ -13,8 +13,6 @@ from services.bin_rule_parser import BinRuleError, parse
 
 logger = logging.getLogger()
 
-CUSTOMER_MAX_QUANTITY = 5  # the order limit of a customer (utils/validation.py)
-
 
 class CustomerBinCommands(BinMessages):
     # --- /bin ---------------------------------------------------------------------------------------------
@@ -57,7 +55,7 @@ class CustomerBinCommands(BinMessages):
         if not customer:
             return {"status": "not_found"}
 
-        rule = parse(" ".join(args), CUSTOMER_MAX_QUANTITY)
+        rule = parse(" ".join(args))
         if isinstance(rule, BinRuleError):
             self._send_message(chat_id, self.rule_error_message(rule, user_id), parse_mode="HTML")
             return {"status": "invalid_rule"}

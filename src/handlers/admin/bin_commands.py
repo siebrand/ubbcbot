@@ -13,7 +13,6 @@ from utils.pagination import PaginationUtils
 
 logger = logging.getLogger()
 
-ADMIN_MAX_QUANTITY = 10  # the /order_for limit
 RULES_PER_PAGE = 10
 _NOTE = re.compile(r"(?:^|\s)note:", re.IGNORECASE)
 
@@ -41,7 +40,7 @@ class AdminBinCommands(BinMessages):
             return error
 
         rule_text, note = split_note(" ".join(args[1:]))
-        rule = parse(rule_text, ADMIN_MAX_QUANTITY)
+        rule = parse(rule_text)
         if isinstance(rule, BinRuleError):
             self._send_message(chat_id, self.rule_error_message(rule, chat_id, "bin_for_usage_hint"), parse_mode="HTML")
             return {"status": "invalid_rule"}

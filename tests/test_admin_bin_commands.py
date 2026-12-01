@@ -94,13 +94,13 @@ class TestBinFor:
         assert db.list_bin_rules() == []
 
     def test_a_rule_with_a_note_for_a_customer(self, db, handler, jan):
-        args = ["jan", "10x", "kromme", "haring", "33cl", "note:", "PM", "<2026-11-30>"]
+        args = ["jan", "3x", "kromme", "haring", "33cl", "note:", "PM", "<2026-11-30>"]
         result = handler.handle_bin_for(ADMIN_ID, args)
 
         assert result["status"] == "success"
         [rule] = db.list_bin_rules_by_customer(jan.customer_id)
-        assert (rule.quantity, rule.words, rule.sizes) == (10, ["kromme", "haring"], ["33cl"])
-        assert (rule.text, rule.note, rule.created_by) == ("10x kromme haring 33cl", "PM <2026-11-30>", "admin")
+        assert (rule.quantity, rule.words, rule.sizes) == (3, ["kromme", "haring"], ["33cl"])
+        assert (rule.text, rule.note, rule.created_by) == ("3x kromme haring 33cl", "PM <2026-11-30>", "admin")
         text = last_text(handler)
         assert text.startswith(handler._t("bin_for_added", ADMIN_ID, name="Jan Jansen"))
         assert "📝 PM &lt;2026-11-30&gt;" in text
@@ -143,10 +143,11 @@ class TestBinFor:
         assert db.list_bin_rules() == []
 
     def test_an_invalid_rule(self, db, handler, jan):
-        assert handler.handle_bin_for(ADMIN_ID, ["jan", "11x", "tommie"]) == {"status": "invalid_rule"}
+        """The admin has the same cap as a customer: a BIN buy is at most 3"""
+        assert handler.handle_bin_for(ADMIN_ID, ["jan", "4x", "tommie"]) == {"status": "invalid_rule"}
 
         assert last_text(handler) == (
-            handler._t("bin_error_quantity", ADMIN_ID, max=10) + "\n\n" + handler._t("bin_for_usage_hint", ADMIN_ID)
+            handler._t("bin_error_quantity", ADMIN_ID, max=3) + "\n\n" + handler._t("bin_for_usage_hint", ADMIN_ID)
         )
         assert db.list_bin_rules() == []
 

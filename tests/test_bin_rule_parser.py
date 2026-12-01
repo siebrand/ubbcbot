@@ -5,20 +5,17 @@ from decimal import Decimal
 import pytest
 
 from models.entities import BinRule
-from services.bin_rule_parser import BinRuleError, parse
-
-CUSTOMER_MAX = 5
-ADMIN_MAX = 10
+from services.bin_rule_parser import BIN_MAX_QUANTITY, BinRuleError, parse
 
 
-def ok(text: str, max_quantity: int = CUSTOMER_MAX) -> BinRule:
-    rule = parse(text, max_quantity)
+def ok(text: str) -> BinRule:
+    rule = parse(text)
     assert isinstance(rule, BinRule), rule
     return rule
 
 
-def refused(text: str, max_quantity: int = CUSTOMER_MAX) -> BinRuleError:
-    error = parse(text, max_quantity)
+def refused(text: str) -> BinRuleError:
+    error = parse(text)
     assert isinstance(error, BinRuleError), error
     return error
 
@@ -95,13 +92,15 @@ class TestQuantity:
 
         assert (rule.quantity, rule.words) == (1, ["tommie", "2x"])
 
-    @pytest.mark.parametrize("text", ["0x tommie", "6x tommie"])
-    def test_out_of_range_for_a_customer(self, text):
-        assert refused(text) == BinRuleError("bin_error_quantity", {"max": CUSTOMER_MAX})
+    def test_a_bin_buy_is_at_most_three(self):
+        assert BIN_MAX_QUANTITY == 3
 
-    def test_the_admin_may_go_to_ten(self):
-        assert ok("10x tommie", ADMIN_MAX).quantity == 10
-        assert refused("11x tommie", ADMIN_MAX) == BinRuleError("bin_error_quantity", {"max": ADMIN_MAX})
+    @pytest.mark.parametrize("text", ["0x tommie", "4x tommie", "10x tommie"])
+    def test_out_of_range(self, text):
+        assert refused(text) == BinRuleError("bin_error_quantity", {"max": 3})
+
+    def test_another_maximum_can_be_given(self):
+        assert parse("4x tommie", 5).quantity == 4
 
 
 ERRORS = [

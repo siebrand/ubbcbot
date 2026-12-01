@@ -20,6 +20,9 @@ _PRICE = re.compile(r"^\d+(?:[.,]\d{1,2})?$")
 _WORD = re.compile(r"\d+(?:[.,]\d+)+|[^\W_]+")
 
 KEYS = ("style", "not", "price")
+# A BIN buy is at most this many units, for every rule, whoever added it. There is no cap on the total that BIN buys
+# of an offer across customers: the offer gets the boxes it needs, oldest rule first.
+BIN_MAX_QUANTITY = 3
 
 
 @dataclass
@@ -123,7 +126,7 @@ def _parse(text: str, max_quantity: int) -> BinRule:
     return rule
 
 
-def parse(text: str, max_quantity: int) -> BinRule | BinRuleError:
+def parse(text: str, max_quantity: int = BIN_MAX_QUANTITY) -> BinRule | BinRuleError:
     """The rule typed as ``text`` (without a customer: the caller sets it), or why it was refused"""
     try:
         return _parse(text, max_quantity)

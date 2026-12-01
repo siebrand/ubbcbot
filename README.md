@@ -202,7 +202,7 @@ has every admin command.
 - `/create_order_for <username> <offer_id> [quantity]` - Place order for another user (10-unit admin limit, alias:
   /order_for)
 - `/bin_for <customer> <rule> [note: <text>]` - Add a BIN rule for an approved customer or a guest (customer as in
-  `/order_for`; more than one match asks for a more specific name). The rule as in `/bin_add`, quantity 1 to 10;
+  `/order_for`; more than one match asks for a more specific name). The rule as in `/bin_add`, quantity 1 to 3;
   everything after `note:` is the note, which the customer sees in `/bin`. The only way a guest gets a rule
 - `/bins [customer]` - All BIN rules grouped by customer, or those of one customer, with the notes and a 🗑 per rule
   (paginated, also the BIN button in the Users section of `/admin`)
@@ -273,7 +273,7 @@ has every admin command.
 - `/bin` - Your BIN rules ("buy it now"): quantity, the rule, "added by the admin" and the admin's note where so, each
   with a 🗑 button that removes it (only your own rule)
 - `/bin_add [<n>x] <word> … [style:<style>,…] [not:<word, style or size>,…] [price:<max>]` - Add a BIN rule: every
-  offer published later whose name matches is bought for you before it is announced (quantity 1 to 5, a size such as
+  offer published later whose name matches is bought for you before it is announced (quantity 1 to 3, a size such as
   `33cl` or `2x33cl` narrows it down, `*` at the start or end of a word, style or `not:` entry). The answer gives the
   rule as understood and which of the last 20 published offers it would have bought. Without a rule: the examples
 
