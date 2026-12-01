@@ -4,9 +4,10 @@ Only the offer name is matched. Names follow ``Brewery Beer Name (STYLE [/ OTHER
 contents are what one unit holds: packages ``[<count>x]<volume>``, separated by spaces (``75cl``, ``2x33cl``,
 ``1x50cl 2x33cl``). Matching ignores case and accents (``Põhjala`` = ``pohjala``).
 
-A rule matches when all its words are whole name words, all its sizes are in the contents, any of its styles is a
-style of the offer, none of its exclusions is a name word, a style or in the contents, and the price is at most its
-maximum. A word, a style and an exclusion may start and/or end with ``*``: any characters, including none.
+A rule matches when all its words are whole name words, all its sizes are in the contents, every style of the offer is
+one of its styles (several styles are several beers: the rule covers them all), none of its exclusions is a name
+word, a style or in the contents, and the price is at most its maximum. A word, a style and an exclusion may start
+and/or end with ``*``: any characters, including none.
 """
 
 import re
@@ -42,7 +43,7 @@ class Package:
 @dataclass
 class ParsedName:
     words: list[str] = field(default_factory=list)
-    styles: list[str] = field(default_factory=list)  # both forms of a style with an optional prefix
+    styles: list[str] = field(default_factory=list)  # a style with an optional prefix is two: "(ba)stout" is both
     packages: list[Package] = field(default_factory=list)  # the count is always set
 
 
@@ -173,6 +174,13 @@ def _excluded(entry: str, parsed: ParsedName) -> bool:
     )
 
 
+def _styles_covered(rule_styles: list[str], offer_styles: list[str]) -> bool:
+    """Every style of the offer is one of the rule's styles; an offer without a style is not. Several styles are
+    several beers: a pack (IPA / DIPA / TIPA) is no TIPA, so ``style:tipa`` does not buy it and ``style:*ipa`` does;
+    ``(BA)STOUT`` is a stout and a barrel-aged stout, which ``style:stout,bastout`` or ``style:*stout`` covers."""
+    return bool(offer_styles) and all(any(matches_pattern(style, own) for style in rule_styles) for own in offer_styles)
+
+
 def matches(rule: BinRule, offer, parsed: ParsedName | None = None) -> bool:
     """Whether ``rule`` buys ``offer``. ``parsed`` is ``parse_name(offer.name)``, when already at hand."""
     if not rule.words and not rule.styles:
@@ -180,7 +188,7 @@ def matches(rule: BinRule, offer, parsed: ParsedName | None = None) -> bool:
     parsed = parsed or parse_name(offer.name or "")
     if not all(any(matches_pattern(word, name_word) for name_word in parsed.words) for word in rule.words):
         return False
-    if rule.styles and not any(matches_pattern(style, own) for style in rule.styles for own in parsed.styles):
+    if rule.styles and not _styles_covered(rule.styles, parsed.styles):
         return False
     for size_text in rule.sizes:
         size = parse_package(size_text)

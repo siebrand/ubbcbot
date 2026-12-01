@@ -35,8 +35,9 @@ Bijvoorbeeld: `Kromme Haring Vlaggenschip (NEIPA) 33cl` of
 `Põhjala Cellar Series Öö ((BA)STOUT / IMPERIAL STOUT) 1x50cl 2x33cl`.
 
 - **Brouwerij en biernaam**: de woorden vóór de haakjes.
-- **Stijlen**: wat tussen de haakjes staat, gescheiden door `/`. Een stijl als
-  `(BA)STOUT` telt zowel als `BASTOUT` als `STOUT`.
+- **Stijlen**: wat tussen de haakjes staat, gescheiden door `/`. Meerdere stijlen
+  betekent minstens twee bieren in de aanbieding. Een stijl als `(BA)STOUT` is er
+  ook twee: een `BASTOUT` en een `STOUT`.
 - **Inhoud**: wat er achter de haakjes staat, zoals `75cl`, `2x33cl` of
   `1x50cl 2x33cl`. Eén eenheid van de aanbieding is die hele inhoud.
 
@@ -53,7 +54,7 @@ Stuur de bot:
 | `2x` | Het aantal eenheden, alleen als eerste woord. Zonder aantal is het 1. Maximaal 3. |
 | woorden | Woorden die allemaal in de naam van brouwerij en bier moeten staan, als heel woord, in willekeurige volgorde. |
 | `33cl`, `2x33cl` | Een inhoud. `33cl` past bij elke aanbieding met een flesje of blik van 33cl; `2x33cl` alleen bij precies twee van 33cl. |
-| `style:ipa` | Een stijl die precies moet kloppen. Meerdere stijlen met komma's: `style:tipa,qipa` betekent TIPA óf QIPA. |
+| `style:ipa` | Een stijl die precies moet kloppen. Meerdere stijlen met komma's: `style:tipa,qipa` betekent TIPA óf QIPA. Heeft een aanbieding meerdere stijlen, dan moeten ze allemaal in je regel staan. |
 | `not:bipa` | Wat er niet in mag zitten: een woord uit de naam, een stijl of een inhoud. Meerdere met komma's. |
 | `price:12.50` | De hoogste prijs per eenheid die je wilt betalen. |
 | `*` | Joker aan het begin of eind: `smoothie*` (begint met), `*ipa` (eindigt op), `*stout*` (bevat). |
@@ -65,6 +66,11 @@ hij dat.
 
 Een stijl moet precies kloppen: `style:ipa` past bij IPA, maar niet bij DIPA, NEIPA
 of BIPA. Wil je alle soorten IPA, gebruik dan de joker: `style:*ipa`.
+
+Heeft een aanbieding meerdere stijlen, dan moet elke stijl in je regel staan. Een
+pakket `(IPA / DIPA / TIPA)` is dus geen TIPA: `style:tipa,qipa` bestelt het niet,
+`style:ipa,dipa,tipa` en `style:*ipa` wel. Zo ook `(BA)STOUT`: dat bestel je met
+`style:stout,bastout` of `style:*stout`, niet met alleen `style:stout`.
 
 Na `style:` en `not:` scheiden komma's de onderdelen. Schrijf een inhoud daar dus met
 een punt: `not:0.75l`, niet `not:0,75l`. Een stijl met een spatie erin, zoals
@@ -79,7 +85,7 @@ IMPERIAL STOUT, schrijf je met de joker: `style:*stout*`.
 | `/bin_add 2x folkingebrew style:*ipa not:bipa` | Elke soort IPA van Folkingebrew behalve BIPA, 2 per aanbieding. |
 | `/bin_add kromme haring 33cl` | Kromme Haring in 33cl. |
 | `/bin_add kromme haring not:75cl` | Kromme Haring, maar geen 75cl. |
-| `/bin_add style:tipa,qipa` | Elke TIPA of QIPA, van welke brouwerij ook. |
+| `/bin_add style:tipa,qipa` | Elke TIPA of QIPA, van welke brouwerij ook, maar geen pakket met ook andere stijlen. |
 | `/bin_add alvinne price:12.50` | Alvinne tot € 12,50 per eenheid. |
 | `/bin_add pulfer smoothie*` | Pulfer smoothie of smoothies. |
 | `/bin_add style:*stout* not:*pastry*` | Elke stout, maar geen pastry stout. |

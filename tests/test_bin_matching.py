@@ -141,7 +141,7 @@ MATCH_TABLE = [
     ("Trackside Beer (IPA) 44cl", rule("track"), False),
     # a plain word never matches a style
     ("Folkingebrew Hop (IPA) 33cl", rule("folkingebrew", "ipa"), False),
-    # styles: any, exact
+    # styles: every style of the offer is one of the rule's, exact
     ("Folkingebrew Hop (IPA) 33cl", rule("folkingebrew", styles=["ipa"]), True),
     ("Folkingebrew Hop (DIPA) 33cl", rule("folkingebrew", styles=["ipa"]), False),
     ("Folkingebrew Hop (BIPA) 33cl", rule("folkingebrew", styles=["ipa"]), False),
@@ -149,10 +149,20 @@ MATCH_TABLE = [
     ("X Y (TIPA) 33cl", rule(styles=["tipa", "qipa"]), True),
     ("X Y (QIPA) 33cl", rule(styles=["tipa", "qipa"]), True),
     ("X Y (DIPA) 33cl", rule(styles=["tipa", "qipa"]), False),
-    (KRIEK, rule(styles=["lambic"]), True),  # a style after "/"
-    (OO, rule(styles=["stout"]), True),  # (BA)STOUT counts as stout
-    (OO, rule(styles=["bastout"]), True),  # and as bastout
-    (OO, rule(styles=["imperial stout"]), True),
+    # several styles are several beers: the rule covers them all
+    (KRIEK, rule(styles=["lambic"]), False),  # WILD is not covered
+    (KRIEK, rule(styles=["wild", "lambic"]), True),
+    ("Sparkle Kerstdiner (IPA / DIPA / TIPA) 5x44cl", rule(styles=["tipa", "qipa"]), False),  # a pack is no TIPA
+    ("Sparkle Kerstdiner (IPA / DIPA / TIPA) 5x44cl", rule(styles=["ipa", "dipa", "tipa"]), True),
+    ("Sparkle Kerstdiner (IPA / DIPA / TIPA) 5x44cl", rule(styles=["*ipa"]), True),
+    # (BA)STOUT is a stout and a barrel-aged stout
+    ("X Y ((BA)STOUT) 2x33cl", rule(styles=["stout"]), False),
+    ("X Y ((BA)STOUT) 2x33cl", rule(styles=["bastout"]), False),
+    ("X Y ((BA)STOUT) 2x33cl", rule(styles=["stout", "bastout"]), True),
+    ("X Y ((BA)STOUT) 2x33cl", rule(styles=["*stout"]), True),
+    (OO, rule(styles=["stout", "imperial stout"]), False),  # BASTOUT is not covered
+    (OO, rule(styles=["bastout", "stout", "imperial stout"]), True),
+    (OO, rule(styles=["*stout"]), True),
     ("Brewery Beer 33cl", rule("brewery", styles=["ipa"]), False),  # no styles
     # wildcards in words
     ("Pulfer Smoothie (SOUR) 33cl", rule("pulfer", "smoothie*"), True),
@@ -171,7 +181,8 @@ MATCH_TABLE = [
     ("X Y (IPA LAGER) 33cl", rule(styles=["ipa*"]), True),
     ("X Y (STOUT PORTER) 33cl", rule(styles=["*stout*"]), True),
     ("X Y (PORTER) 33cl", rule(styles=["*stout*"]), False),
-    ("X Y ((BA)IMPERIAL STOUT) 33cl", rule(styles=["ba*"]), True),
+    ("X Y ((BA)IMPERIAL STOUT) 2x33cl", rule(styles=["ba*"]), False),  # IMPERIAL STOUT is not covered
+    ("X Y ((BA)IMPERIAL STOUT) 2x33cl", rule(styles=["ba*", "imperial stout"]), True),
     # exclusions
     ("Track Hop (IPA) 44cl", rule("track", exclude=["bipa"]), True),
     ("Track Hop (BIPA) 44cl", rule("track", exclude=["bipa"]), False),
