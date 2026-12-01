@@ -236,6 +236,9 @@ class CustomerOrderCommands(PaymentMessageMixin, BaseHandler):
             message += "\n\n" + self._t("order_shortfall", user_id, requested=requested, placed=summary["quantity"])
         self._send_message(chat_id, message, parse_mode="HTML")
 
+        # The admin's own orders are not announced
+        if self._is_admin(customer.telegram_user_id):
+            return
         announcement = self._build_order_notification_message(customer, offer, summary["quantity"])
         if announcement:
             self._send_order_notification_to_group(announcement)
@@ -280,8 +283,9 @@ class CustomerOrderCommands(PaymentMessageMixin, BaseHandler):
             return None
 
     def announce_order_for(self, customer, offer, quantity: int) -> None:
-        """Announce in the group an order that the admin placed for a customer (guests' orders are not announced)"""
-        if customer.is_guest:
+        """Announce in the group an order that the admin placed for a customer (orders of guests and the admin's own
+        orders are not announced)"""
+        if customer.is_guest or self._is_admin(customer.telegram_user_id):
             return
         message = self._build_order_notification_message(customer, offer, quantity)
         if message:
