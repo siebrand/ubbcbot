@@ -32,6 +32,7 @@ Wanneer je de bot gebruikt, verwerken we:
 | Contactgegevens (optioneel) | Door beheerder ingevoerd | Contact bij gastgebruikers zonder Telegram |
 | Bestel- en betaalgeschiedenis | Jouw gebruik van de bot | Bestellingen, levering, facturatie en tegoeden |
 | BIN-regels: je aankoopvoorkeuren (woorden, stijlen, inhoud, maximumprijs, aantal) en een notitie van de beheerder over je verzoek | Jijzelf, of de beheerder op jouw verzoek | Automatisch bestellen zodra een passende aanbieding verschijnt |
+| Foutmeldingen en ideeën die je stuurt (`/bug`, `/idea`): de tekst, het soort en het tijdstip | Jijzelf | Fouten in de bot herstellen en de bot verbeteren |
 | Tijdstip van je laatste gegevensexport | Jouw gebruik van de bot | Het aantal exports beperken tot één per 30 dagen |
 | Telegram-gebruikers-ID in technische logbestanden | Telegram | Foutopsporing en beveiliging (geen namen, gebruikersnamen of ingevoerde tekst) |
 
@@ -53,6 +54,9 @@ We verwerken **geen** bijzondere categorieën van persoonsgegevens.
   verschijnt die past bij een van je BIN-regels, bestelt de bot die voor je
   (grondslag: uitvoering van de overeenkomst). Een BIN-bestelling is definitief.
   Hoe BIN werkt, staat in de [uitleg over BIN](bin-help) (ook via `/bin_help`).
+- **Foutmeldingen en ideeën** die je zelf stuurt met `/bug` of `/idea`: alleen
+  de beheerder leest ze, om de bot te herstellen en te verbeteren (grondslag:
+  gerechtvaardigd belang). Zet er geen gegevens van anderen in.
 
 ## Zichtbaarheid in de groep
 
@@ -81,6 +85,8 @@ marketingdoeleinden.
   verzoek verwijderd (zie hieronder).
 - **BIN-regels** worden bewaard tot jij of de beheerder ze verwijdert, of tot je
   account wordt verwijderd.
+- **Foutmeldingen en ideeën** worden bewaard tot de beheerder ze heeft
+  afgehandeld en verwijdert, of tot je account wordt verwijderd.
 - **Technische logbestanden** (met je Telegram-gebruikers-ID) worden maximaal
   7 dagen bewaard.
 
@@ -94,8 +100,8 @@ intrekken.
 - **Inzage via de bot:** stuur `/my_data` naar de bot (voor goedgekeurde
   gebruikers). Je ontvangt in je privéchat een zipbestand met JSON-bestanden met
   alle gegevens die we van je hebben: je profiel, bestellingen, tegoed,
-  aankoopgeschiedenis en BIN-regels. Dit kan één keer per 30 dagen. Het
-  bestand wordt na ongeveer een uur uit de chat verwijderd; bewaar het dus
+  aankoopgeschiedenis, BIN-regels en je foutmeldingen en ideeën. Dit kan één
+  keer per 30 dagen. Het bestand wordt na ongeveer een uur uit de chat verwijderd; bewaar het dus
   direct als je het wilt houden.
 - **BIN-regels:** stuur `/bin` naar de bot om je regels weer te geven en ze met
   de 🗑-knop te verwijderen.
@@ -104,7 +110,8 @@ intrekken.
   vragen we je je Telegram-gebruikersnaam te noemen en het verzoek vanuit je
   Telegram-account te bevestigen. We reageren binnen een maand. Bij
   verwijdering wordt je klantrecord (naam, gebruikersnaam, contactgegevens en
-  taalvoorkeur) volledig gewist, net als je BIN-regels. Staat er nog een
+  taalvoorkeur) volledig gewist, net als je BIN-regels en je foutmeldingen en
+  ideeën. Staat er nog een
   bestelling open, of moet je nog een betaling aan ons doen, dan hebben we je
   gegevens nog nodig om de overeenkomst uit te voeren. We stellen de
   verwijdering dan uit en laten je

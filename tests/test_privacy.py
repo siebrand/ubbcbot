@@ -118,7 +118,7 @@ class TestBinInThePrivacyStatement:
         assert "Een BIN-bestelling is definitief" in body
         assert "je BIN-regels zelf zijn alleen zichtbaar voor jou en de beheerder" in body
         assert "BIN-regels</strong> worden bewaard tot jij of de beheerder ze verwijdert" in body
-        assert "aankoopgeschiedenis en BIN-regels" in body
+        assert "aankoopgeschiedenis, BIN-regels en je foutmeldingen en ideeën" in body
         assert "volledig gewist, net als je BIN-regels" in body
 
     def test_it_links_to_the_help_page(self):
@@ -196,3 +196,20 @@ class TestPrivacyCommand:
 
         assert result == {"status": "success"}
         h._send_message.assert_called_once()
+
+
+class TestFeedbackInThePrivacyStatement:
+    def test_feedback_is_covered(self):
+        body = " ".join(privacy_api.handler({}, None)["body"].split())
+
+        assert "Foutmeldingen en ideeën die je stuurt" in body
+        assert "alleen de beheerder leest ze" in body
+        assert "Foutmeldingen en ideeën</strong> worden bewaard tot de beheerder ze heeft afgehandeld" in body
+        assert "net als je BIN-regels en je foutmeldingen en ideeën" in body
+
+    def test_the_register_has_feedback_as_its_own_processing(self):
+        from pathlib import Path
+
+        register = (Path(privacy_api._BASE_DIR) / "verwerkingsregister.md").read_text(encoding="utf-8")
+
+        assert "### 2.5 Foutmeldingen en ideeën" in register

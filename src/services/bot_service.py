@@ -7,6 +7,7 @@ from handlers.admin.admin_commands import AdminCommandsHandler
 from handlers.admin.bin_commands import AdminBinCommands
 from handlers.admin.credit_commands import CreditCommands
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
+from handlers.admin.feedback_commands import AdminFeedbackCommands
 from handlers.admin.import_handler import ImportHandler
 from handlers.admin.labeling_commands import LabelingCommands
 from handlers.admin.offer_commands import OfferCommands
@@ -24,6 +25,7 @@ from handlers.customer.bin_commands import CustomerBinCommands
 from handlers.customer.changelog_commands import ChangelogCommands
 from handlers.customer.credit_commands import CustomerCreditCommands
 from handlers.customer.data_export_commands import DataExportCommands
+from handlers.customer.feedback_commands import CustomerFeedbackCommands
 from handlers.customer.info_commands import InfoCommands
 from handlers.customer.order_commands import CustomerOrderCommands
 from models.entities import Customer
@@ -127,6 +129,9 @@ class BotService:
         self.credit_commands = CreditCommands(self.db, self.admin_user_id, self.environment, self.telegram_token)
         self.report_commands = ReportCommands(self.db, self.admin_user_id, self.environment, self.telegram_token)
         self.admin_bin_commands = AdminBinCommands(self.db, self.admin_user_id, self.environment, self.telegram_token)
+        self.admin_feedback_commands = AdminFeedbackCommands(
+            self.db, self.admin_user_id, self.environment, self.telegram_token
+        )
 
         # Customer handlers
         self.customer_order_commands = CustomerOrderCommands(
@@ -142,6 +147,9 @@ class BotService:
             self.db, self.admin_user_id, self.environment, self.telegram_token
         )
         self.customer_bin_commands = CustomerBinCommands(
+            self.db, self.admin_user_id, self.environment, self.telegram_token
+        )
+        self.customer_feedback_commands = CustomerFeedbackCommands(
             self.db, self.admin_user_id, self.environment, self.telegram_token
         )
 
@@ -168,6 +176,8 @@ class BotService:
             "data_export": self.data_export_commands,
             "customer_bin": self.customer_bin_commands,
             "admin_bin": self.admin_bin_commands,
+            "feedback": self.customer_feedback_commands,
+            "admin_feedback": self.admin_feedback_commands,
             "report": self.report_commands,
         }
 

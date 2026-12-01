@@ -138,6 +138,8 @@ COMMAND_ROUTES: dict[str, Route] = {
     "/bin": customer_command("customer_bin", "handle_bin", target_user_rest),
     "/bin_add": customer_command("customer_bin", "handle_bin_add", target_user_rest),
     "/bin_help": customer_command("customer_bin", "handle_bin_help", target_user_rest),
+    "/bug": customer_command("feedback", "handle_bug", target_user_rest),
+    "/idea": customer_command("feedback", "handle_idea", target_user_rest),
     # The admin only
     "/setup_test_data": admin_command("test", "handle_setup_test_data", private),
     "/test_user_message": admin_command("test", "handle_test_user_message", private_rest),
@@ -171,6 +173,7 @@ COMMAND_ROUTES: dict[str, Route] = {
     "/bin_for": admin_command("admin_bin", "handle_bin_for", private_rest),
     "/bins": admin_command("admin_bin", "handle_bins", private_rest),
     "/bin_test": admin_command("admin_bin", "handle_bin_test", private_rest),
+    "/feedback": admin_command("admin_feedback", "handle_feedback", private_rest),
     "/cancel_order": admin_command("admin_order", "handle_cancel_order", private_rest),
     "/edit_order": admin_command("admin_order", "handle_edit_order", private_rest),
     "/list_user_orders": admin_command("admin_order", "handle_list_user_orders", private_rest),

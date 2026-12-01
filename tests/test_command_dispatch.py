@@ -22,6 +22,7 @@ from handlers.admin.admin_commands import AdminCommandsHandler
 from handlers.admin.bin_commands import AdminBinCommands
 from handlers.admin.credit_commands import CreditCommands
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
+from handlers.admin.feedback_commands import AdminFeedbackCommands
 from handlers.admin.import_handler import ImportHandler
 from handlers.admin.labeling_commands import LabelingCommands
 from handlers.admin.offer_commands import OfferCommands
@@ -36,6 +37,7 @@ from handlers.customer.bin_commands import CustomerBinCommands
 from handlers.customer.changelog_commands import ChangelogCommands
 from handlers.customer.credit_commands import CustomerCreditCommands
 from handlers.customer.data_export_commands import DataExportCommands
+from handlers.customer.feedback_commands import CustomerFeedbackCommands
 from handlers.customer.info_commands import InfoCommands
 from handlers.customer.order_commands import CustomerOrderCommands
 from models.entities import AuthorizationStatus, Customer
@@ -56,6 +58,7 @@ MESSAGE_ID = 77
 HANDLER_CLASSES = {
     "admin_bin": AdminBinCommands,
     "admin_commands": AdminCommandsHandler,
+    "admin_feedback": AdminFeedbackCommands,
     "admin_order": AdminOrderCommands,
     "auth": AuthCommands,
     "changelog": ChangelogCommands,
@@ -64,6 +67,7 @@ HANDLER_CLASSES = {
     "customer_credit": CustomerCreditCommands,
     "customer_order": CustomerOrderCommands,
     "data_export": DataExportCommands,
+    "feedback": CustomerFeedbackCommands,
     "import": ImportHandler,
     "info": InfoCommands,
     "labeling": LabelingCommands,
@@ -175,6 +179,8 @@ CUSTOMER_COMMANDS = [
     customer_row("/bin", "customer_bin", "handle_bin", T, U, ARGS),
     customer_row("/bin_add 2x folkingebrew style:ipa", "customer_bin", "handle_bin_add", T, U, ARGS),
     customer_row("/bin_help", "customer_bin", "handle_bin_help", T, U, ARGS),
+    customer_row("/bug the button does nothing", "feedback", "handle_bug", T, U, ARGS),
+    customer_row("/idea show the delivery date", "feedback", "handle_idea", T, U, ARGS),
 ]
 
 ADMIN_COMMANDS = [
@@ -216,6 +222,7 @@ ADMIN_COMMANDS = [
     admin_row("/bins", "admin_bin", "handle_bins", AD, ARGS),
     admin_row("/bins jan", "admin_bin", "handle_bins", AD, ARGS),
     admin_row("/bin_test 7", "admin_bin", "handle_bin_test", AD, ARGS),
+    admin_row("/feedback", "admin_feedback", "handle_feedback", AD, ARGS),
     admin_row("/cancel_order abc12345", "admin_order", "handle_cancel_order", AD, ARGS),
     admin_row("/edit_order abc12345", "admin_order", "handle_edit_order", AD, ARGS),
     admin_row("/list_user_orders jan", "admin_order", "handle_list_user_orders", AD, ARGS),

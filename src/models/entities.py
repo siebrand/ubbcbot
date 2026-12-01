@@ -182,6 +182,23 @@ class BinRule:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))  # also the priority: older first
 
 
+class FeedbackKind(Enum):
+    BUG = "bug"
+    IDEA = "idea"
+
+
+@dataclass
+class Feedback:
+    """A bug report or an idea sent by a customer (/bug, /idea). Only the admin reads them; the text is free text:
+    escaped in every message and never logged."""
+
+    feedback_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str = ""
+    kind: str = FeedbackKind.BUG.value
+    text: str = ""
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
 @dataclass
 class NotificationMessage:
     notification_id: str = field(default_factory=lambda: str(uuid.uuid4()))

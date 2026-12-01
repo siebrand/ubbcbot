@@ -36,7 +36,15 @@ ADMIN_ID = 15005473
 USER_ID = 4242
 GROUP_ID = -1003399818858
 MONTH = DATA_EXPORT_MIN_INTERVAL_SECONDS
-FILES = {"README.txt", "profile.json", "orders.json", "credit.json", "purchase_history.json", "bin_rules.json"}
+FILES = {
+    "README.txt",
+    "profile.json",
+    "orders.json",
+    "credit.json",
+    "purchase_history.json",
+    "bin_rules.json",
+    "feedback.json",
+}
 
 
 @pytest.fixture(autouse=True)

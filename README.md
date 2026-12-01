@@ -212,6 +212,9 @@ has every admin command.
 - `/bins [customer]` - All BIN rules grouped by customer, or those of one customer, with the notes and a 🗑 per rule
   (paginated, also the BIN button in the Users section of `/admin`; more than one matching customer: a button per
   customer). The customer is told when the admin removes one of their rules
+- `/feedback` - The bug reports (`/bug`) and ideas (`/idea`) of customers, newest first, 4 per page, each with the
+  customer, the time and the text (escaped) and a 🗑 that removes it once dealt with (also the 💬 button in the Users
+  section of `/admin`). The admin gets a message with every new report or idea; the admin's own are not announced
 - `/bin_test <offer_id>` - Which BIN rules match an offer and how many each customer would buy, without ordering (any
   offer status; a customer who is not approved is marked: nothing is bought for them)
 - `/cancel_order <order_id>` - Cancel customer order (button confirmation)
@@ -230,7 +233,7 @@ has every admin command.
 - `/update_user <username|customer_id> <new_first_name> [new_last_name]` - Update customer name (customer_id may be a partial UUID of 8+ characters, like order IDs). The edit screen also changes the status (approved, pending, rejected), so a rejected customer can be approved again. Taking the approval from a customer with orders that are not paid or cancelled (also with `/reject_user`) first shows a warning and needs a confirmation: without approval those orders get no delivery overview, payment or reminder. Without open orders no confirmation is asked
 - `/update_user_first_name <customer_id> <new_first_name>` - Update customer first name
 - `/update_user_last_name <customer_id> <new_last_name>` - Update customer last name
-- `/delete_user <username|customer_id>` - Delete a customer record (right to be forgotten), and the customer's BIN rules. Refused while the customer has orders that are not completed or cancelled (not yet delivered and/or unpaid) or a non-zero credit balance. Orders, credit transactions and purchase history are kept
+- `/delete_user <username|customer_id>` - Delete a customer record (right to be forgotten), and the customer's BIN rules, bug reports and ideas. Refused while the customer has orders that are not completed or cancelled (not yet delivered and/or unpaid) or a non-zero credit balance. Orders, credit transactions and purchase history are kept
 - `/export_user_data <username|customer_id>` - Build the personal data export (zip with JSON, see "Personal Data Export") of a customer for an access request. Sent to the admin's private chat, not limited to once a month, and removed after an hour
 - `/clear_data_export <username|customer_id>` - Clear a customer's last data export time so they can use `/my_data` again before the 30 days are over (the customer's own data and past exports are untouched)
 - `/process_delivery` - Process wholesale deliveries and manage delivery status
@@ -285,6 +288,11 @@ has every admin command.
   covers every one of them). The answer gives the rule as understood and which of the last 20 published offers it
   would have bought. Without a rule: the examples.
   The admin gets a notice of every rule a customer adds (`/bin_add`) or removes (🗑) themselves
+- `/bug <text>` - Report something that does not work; `/idea <text>` - Suggest something new. Saved for the admin
+  (table `feedback`) and sent to the admin; customers cannot read them back. Control and invisible formatting
+  characters are removed, at most 800 characters and 5 per customer per 24 hours (the admin has no limit); the text is
+  escaped wherever it is displayed and never logged. In the `/my_data` export (`feedback.json`) and deleted with the
+  customer
 - `/bin_help` - A link to the BIN help page (`GET /bin-help`, in Dutch, served like the privacy statement; source
   `src/handlers/api/resources/bin_help.md`). `/bin`, the `/bin_add` examples and its errors end with the link too
 
@@ -315,7 +323,8 @@ See [docs/static-analysis.md](docs/static-analysis.md) for details.
 - **Why**: customers have the right to a copy of their data (right of access and data portability).
 - **How**: an approved customer sends `/my_data` to the bot. The webhook claims the monthly slot and starts the
   `DataExporter` Lambda asynchronously. The Lambda builds a zip with `profile.json`, `orders.json`, `credit.json`,
-  `purchase_history.json`, `bin_rules.json` (the BIN rules, with the admin's notes) and a `README.txt` (Dutch or
+  `purchase_history.json`, `bin_rules.json` (the BIN rules, with the admin's notes), `feedback.json` (the bug reports
+  and ideas the customer sent) and a `README.txt` (Dutch or
   English, following the customer's language) and sends it to the
   customer's private chat, whatever chat the command came from.
 - **Once per 30 days**: the time of the last export is stored on the customer record (`last_data_export_at`). The slot is

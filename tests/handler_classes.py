@@ -4,6 +4,7 @@ from handlers.admin.admin_commands import AdminCommandsHandler
 from handlers.admin.bin_commands import AdminBinCommands
 from handlers.admin.credit_commands import CreditCommands
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
+from handlers.admin.feedback_commands import AdminFeedbackCommands
 from handlers.admin.import_handler import ImportHandler
 from handlers.admin.labeling_commands import LabelingCommands
 from handlers.admin.offer_commands import OfferCommands
@@ -18,12 +19,14 @@ from handlers.customer.bin_commands import CustomerBinCommands
 from handlers.customer.changelog_commands import ChangelogCommands
 from handlers.customer.credit_commands import CustomerCreditCommands
 from handlers.customer.data_export_commands import DataExportCommands
+from handlers.customer.feedback_commands import CustomerFeedbackCommands
 from handlers.customer.info_commands import InfoCommands
 from handlers.customer.order_commands import CustomerOrderCommands
 
 HANDLER_CLASSES = {
     "admin_bin": AdminBinCommands,
     "admin_commands": AdminCommandsHandler,
+    "admin_feedback": AdminFeedbackCommands,
     "admin_order": AdminOrderCommands,
     "auth": AuthCommands,
     "changelog": ChangelogCommands,
@@ -33,6 +36,7 @@ HANDLER_CLASSES = {
     "customer_order": CustomerOrderCommands,
     "data_export": DataExportCommands,
     "delivery_overview": DeliveryOverviewHandler,
+    "feedback": CustomerFeedbackCommands,
     "import": ImportHandler,
     "info": InfoCommands,
     "labeling": LabelingCommands,

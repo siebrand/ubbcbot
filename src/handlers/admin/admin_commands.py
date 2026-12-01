@@ -139,7 +139,10 @@ class AdminCommandsHandler(BaseHandler):
                     {"text": self._t("list_guests_btn", user_id), "callback_data": "cmd:list_guests"},
                 ],
                 [{"text": self._t("list_credits_btn", user_id), "callback_data": "cmd:list_credits"}],
-                [{"text": self._t("bin_rules_btn", user_id), "callback_data": "cmd:bins"}],
+                [
+                    {"text": self._t("bin_rules_btn", user_id), "callback_data": "cmd:bins"},
+                    {"text": self._t("feedback_btn", user_id), "callback_data": "cmd:feedback"},
+                ],
                 [
                     {"text": self._t("approve_user_btn", user_id), "callback_data": "cmd:approve_user"},
                     {"text": self._t("user_status_btn", user_id), "callback_data": "cmd:user_status"},

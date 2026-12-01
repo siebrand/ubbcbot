@@ -291,6 +291,8 @@ Resources:
                 - !GetAtt EditContextsTable.Arn
                 - !GetAtt BinRulesTable.Arn
                 - !Sub '${BinRulesTable.Arn}/index/*'
+                - !GetAtt FeedbackTable.Arn
+                - !Sub '${FeedbackTable.Arn}/index/*'
                 - !GetAtt ProcessedUpdatesTable.Arn
                 - !GetAtt OrderHistoryTable.Arn
                 - !Sub '${OrderHistoryTable.Arn}/index/*'
@@ -441,6 +443,8 @@ Resources:
                 - !Sub '${OrderHistoryTable.Arn}/index/*'
                 - !GetAtt BinRulesTable.Arn
                 - !Sub '${BinRulesTable.Arn}/index/*'
+                - !GetAtt FeedbackTable.Arn
+                - !Sub '${FeedbackTable.Arn}/index/*'
             # Release the monthly claim when the export fails
             - Effect: Allow
               Action:
@@ -750,6 +754,41 @@ Resources:
           AttributeType: S
       KeySchema:
         - AttributeName: rule_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: customer_id-index
+          KeySchema:
+            - AttributeName: customer_id
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+      Tags:
+        - Key: Project
+          Value: UBBCBot
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Owner
+          Value: siebrand
+        - Key: CostCenter
+          Value: personal
+        - Key: Application
+          Value: ubbc-telegram-bot
+        - Key: ManagedBy
+          Value: sam
+
+  # Bug reports and ideas of customers (/bug, /idea), read by the admin (/feedback)
+  FeedbackTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'ubbc-bot-${Environment}-feedback'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: feedback_id
+          AttributeType: S
+        - AttributeName: customer_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: feedback_id
           KeyType: HASH
       GlobalSecondaryIndexes:
         - IndexName: customer_id-index

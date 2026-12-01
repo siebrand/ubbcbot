@@ -1,7 +1,7 @@
 """Customer deletion (right to be forgotten).
 
-Deleting a customer removes the row from the customers table, and the customer's BIN
-rules. Orders, credit transactions and the pseudonymous order history stay: they
+Deleting a customer removes the row from the customers table, the customer's BIN
+rules, and their bug reports and ideas. Orders, credit transactions and the pseudonymous order history stay: they
 reference only the customer_id and are kept for the fiscal retention obligation.
 
 A customer can only be deleted when nothing is outstanding: every order must be
@@ -53,4 +53,6 @@ class CustomerDeletionService:
         if deleted and not self.db.delete_bin_rules_by_customer(customer.customer_id):
             # The customer is gone; a rule left behind buys nothing (a match without a customer record is skipped)
             logger.error("BIN rules of a deleted customer could not all be deleted")
+        if deleted and not self.db.delete_feedback_by_customer(customer.customer_id):
+            logger.error("Feedback of a deleted customer could not all be deleted")
         return deleted, blockers

@@ -98,16 +98,23 @@ class DataExportService:
             raise RuntimeError("BIN rules could not be read")
         bin_rules = [asdict(rule) for rule in rules]
 
+        sent = self.db.list_feedback_by_customer(customer_id)
+        if sent is None:
+            raise RuntimeError("Feedback could not be read")
+        feedback = [asdict(item) for item in sent]
+
         return {
             "profile": profile,
             "orders": orders,
             "credit": {"balance": asdict(credit) if credit else None, "transactions": transactions},
             "purchase_history": history,
             "bin_rules": bin_rules,
+            "feedback": feedback,
         }
 
     def build_zip(self, customer: Customer, now: datetime | None = None) -> bytes:
-        """Return the zip file (profile, orders, credit, purchase history, BIN rules and a README) as bytes"""
+        """Return the zip file (profile, orders, credit, purchase history, BIN rules, bug reports and ideas, and a
+        README) as bytes"""
         now = now or datetime.now(UTC)
         data = self.collect(customer)
         readme = self._translate("data_export_readme", exported_at=now.isoformat(), customer_id=customer.customer_id)
@@ -119,6 +126,7 @@ class DataExportService:
             "credit.json": self._dump(data["credit"]),
             "purchase_history.json": self._dump(data["purchase_history"]),
             "bin_rules.json": self._dump(data["bin_rules"]),
+            "feedback.json": self._dump(data["feedback"]),
         }
 
         buffer = io.BytesIO()

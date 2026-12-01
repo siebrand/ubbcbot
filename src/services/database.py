@@ -10,6 +10,7 @@ from models.entities import (
     Box,
     BoxStatus,
     Customer,
+    Feedback,
     Offer,
     OfferStatus,
     Order,
@@ -21,6 +22,7 @@ from repositories.box_repository import BoxRepository
 from repositories.credit_repository import CreditRepository
 from repositories.customer_repository import CustomerRepository
 from repositories.edit_context_repository import EditContextRepository
+from repositories.feedback_repository import FeedbackRepository
 from repositories.notification_repository import NotificationRepository
 from repositories.offer_repository import OfferRepository
 from repositories.order_history_repository import OrderHistoryRepository
@@ -53,6 +55,7 @@ class DynamoDBService:
         self.notification_repo = NotificationRepository()
         self.edit_context_repo = EditContextRepository()
         self.bin_rule_repo = BinRuleRepository()
+        self.feedback_repo = FeedbackRepository()
         self.processed_update_repo = ProcessedUpdateRepository()
         self.purchase_events = PurchaseEvents(self.order_history_repo, self.offer_repo)
 
@@ -416,6 +419,28 @@ class DynamoDBService:
     def delete_bin_rules_by_customer(self, customer_id: str) -> bool:
         """Delete every rule of a customer; False when they could not all be read or deleted"""
         return self.bin_rule_repo.delete_rules_by_customer(customer_id)
+
+    # Feedback (bug reports and ideas) operations
+    def create_feedback(self, feedback: Feedback) -> bool:
+        return self.feedback_repo.create(feedback)
+
+    def get_feedback(self, feedback_id: str) -> Feedback | None:
+        return self.feedback_repo.get(feedback_id)
+
+    def list_feedback(self) -> list[Feedback] | None:
+        """All feedback, newest first; None when it could not be read"""
+        return self.feedback_repo.list_all()
+
+    def list_feedback_by_customer(self, customer_id: str) -> list[Feedback] | None:
+        """The feedback of a customer, oldest first; None when it could not be read"""
+        return self.feedback_repo.list_by_customer(customer_id)
+
+    def delete_feedback(self, feedback_id: str) -> bool:
+        return self.feedback_repo.delete(feedback_id)
+
+    def delete_feedback_by_customer(self, customer_id: str) -> bool:
+        """Delete all feedback of a customer; False when it could not all be read or deleted"""
+        return self.feedback_repo.delete_by_customer(customer_id)
 
     # Offer images (S3): see services/image_store.py
     def upload_image_to_s3(self, file_content: bytes, file_name: str, offer_id: int) -> str | None:

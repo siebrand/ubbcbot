@@ -289,6 +289,25 @@ def dynamodb(aws_credentials):
             ProvisionedThroughput={"ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
         )
 
+        # Create feedback table (bug reports and ideas)
+        dynamodb.create_table(
+            TableName="ubbc-bot-test-feedback",
+            KeySchema=[{"AttributeName": "feedback_id", "KeyType": "HASH"}],
+            AttributeDefinitions=[
+                {"AttributeName": "feedback_id", "AttributeType": "S"},
+                {"AttributeName": "customer_id", "AttributeType": "S"},
+            ],
+            GlobalSecondaryIndexes=[
+                {
+                    "IndexName": "customer_id-index",
+                    "KeySchema": [{"AttributeName": "customer_id", "KeyType": "HASH"}],
+                    "Projection": {"ProjectionType": "ALL"},
+                    "ProvisionedThroughput": {"ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
+                }
+            ],
+            ProvisionedThroughput={"ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
+        )
+
         # Create processed-updates table (idempotency dedup)
         dynamodb.create_table(
             TableName="ubbc-bot-test-processed-updates",
