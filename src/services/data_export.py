@@ -30,6 +30,7 @@ MONEY_FIELDS = frozenset(
         "current_balance",
         "total_credits_issued",
         "total_credits_used",
+        "max_price",  # of a BIN rule
     }
 )
 
@@ -92,15 +93,21 @@ class DataExportService:
             entry["delete_after"] = _epoch_to_iso(entry.pop("ttl", None))
             history.append(entry)
 
+        rules = self.db.list_bin_rules_by_customer(customer_id)
+        if rules is None:
+            raise RuntimeError("BIN rules could not be read")
+        bin_rules = [asdict(rule) for rule in rules]
+
         return {
             "profile": profile,
             "orders": orders,
             "credit": {"balance": asdict(credit) if credit else None, "transactions": transactions},
             "purchase_history": history,
+            "bin_rules": bin_rules,
         }
 
     def build_zip(self, customer: Customer, now: datetime | None = None) -> bytes:
-        """Return the zip file (profile, orders, credit, purchase history and a README) as bytes"""
+        """Return the zip file (profile, orders, credit, purchase history, BIN rules and a README) as bytes"""
         now = now or datetime.now(UTC)
         data = self.collect(customer)
         readme = self._translate("data_export_readme", exported_at=now.isoformat(), customer_id=customer.customer_id)
@@ -111,6 +118,7 @@ class DataExportService:
             "orders.json": self._dump(data["orders"]),
             "credit.json": self._dump(data["credit"]),
             "purchase_history.json": self._dump(data["purchase_history"]),
+            "bin_rules.json": self._dump(data["bin_rules"]),
         }
 
         buffer = io.BytesIO()

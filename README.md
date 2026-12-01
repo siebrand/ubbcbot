@@ -227,7 +227,7 @@ has every admin command.
 - `/update_user <username|customer_id> <new_first_name> [new_last_name]` - Update customer name (customer_id may be a partial UUID of 8+ characters, like order IDs). The edit screen also changes the status (approved, pending, rejected), so a rejected customer can be approved again. Taking the approval from a customer with orders that are not paid or cancelled (also with `/reject_user`) first shows a warning and needs a confirmation: without approval those orders get no delivery overview, payment or reminder. Without open orders no confirmation is asked
 - `/update_user_first_name <customer_id> <new_first_name>` - Update customer first name
 - `/update_user_last_name <customer_id> <new_last_name>` - Update customer last name
-- `/delete_user <username|customer_id>` - Delete a customer record (right to be forgotten). Refused while the customer has orders that are not completed or cancelled (not yet delivered and/or unpaid) or a non-zero credit balance. Orders, credit transactions and purchase history are kept
+- `/delete_user <username|customer_id>` - Delete a customer record (right to be forgotten), and the customer's BIN rules. Refused while the customer has orders that are not completed or cancelled (not yet delivered and/or unpaid) or a non-zero credit balance. Orders, credit transactions and purchase history are kept
 - `/export_user_data <username|customer_id>` - Build the personal data export (zip with JSON, see "Personal Data Export") of a customer for an access request. Sent to the admin's private chat, not limited to once a month, and removed after an hour
 - `/clear_data_export <username|customer_id>` - Clear a customer's last data export time so they can use `/my_data` again before the 30 days are over (the customer's own data and past exports are untouched)
 - `/process_delivery` - Process wholesale deliveries and manage delivery status
@@ -309,7 +309,8 @@ See [docs/static-analysis.md](docs/static-analysis.md) for details.
 - **Why**: customers have the right to a copy of their data (right of access and data portability).
 - **How**: an approved customer sends `/my_data` to the bot. The webhook claims the monthly slot and starts the
   `DataExporter` Lambda asynchronously. The Lambda builds a zip with `profile.json`, `orders.json`, `credit.json`,
-  `purchase_history.json` and a `README.txt` (Dutch or English, following the customer's language) and sends it to the
+  `purchase_history.json`, `bin_rules.json` (the BIN rules, with the admin's notes) and a `README.txt` (Dutch or
+  English, following the customer's language) and sends it to the
   customer's private chat, whatever chat the command came from.
 - **Once per 30 days**: the time of the last export is stored on the customer record (`last_data_export_at`). The slot is
   claimed with one conditional DynamoDB update, so two quick requests cannot both succeed. If the export fails, the claim
@@ -323,7 +324,7 @@ See [docs/static-analysis.md](docs/static-analysis.md) for details.
   finished the index cannot be read ("Cannot read from backfilling global secondary index"): an export then fails with
   an error message and does not count towards the monthly limit. Wait for the index to become ACTIVE before announcing
   `/my_data`.
-- **Never incomplete**: every source (orders, credit balance, credit transactions, purchase history) must be read
+- **Never incomplete**: every source (orders, credit balance, credit transactions, purchase history, BIN rules) must be read
   successfully. A failed read fails the whole export instead of leaving that part out.
 - **Not included**: data Telegram keeps itself, technical logs (7 days) and short-lived message tracking records.
 

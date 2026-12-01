@@ -413,6 +413,10 @@ class DynamoDBService:
     def delete_bin_rule(self, rule_id: str) -> bool:
         return self.bin_rule_repo.delete_rule(rule_id)
 
+    def delete_bin_rules_by_customer(self, customer_id: str) -> bool:
+        """Delete every rule of a customer; False when they could not all be read or deleted"""
+        return self.bin_rule_repo.delete_rules_by_customer(customer_id)
+
     # Offer images (S3): see services/image_store.py
     def upload_image_to_s3(self, file_content: bytes, file_name: str, offer_id: int) -> str | None:
         return self.images.upload(file_content, file_name, offer_id)

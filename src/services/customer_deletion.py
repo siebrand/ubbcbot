@@ -1,17 +1,20 @@
 """Customer deletion (right to be forgotten).
 
-Deleting a customer removes the row from the customers table. Orders, credit
-transactions and the pseudonymous order history stay: they reference only the
-customer_id and are kept for the fiscal retention obligation.
+Deleting a customer removes the row from the customers table, and the customer's BIN
+rules. Orders, credit transactions and the pseudonymous order history stay: they
+reference only the customer_id and are kept for the fiscal retention obligation.
 
 A customer can only be deleted when nothing is outstanding: every order must be
 completed (delivered and paid) or cancelled, and the credit balance must be zero.
 """
 
+import logging
 from dataclasses import dataclass, field
 from decimal import Decimal
 
 from models.entities import Customer, Order, OrderStatus
+
+logger = logging.getLogger(__name__)
 
 # Orders in these statuses are settled. Everything else is not yet delivered and/or not yet paid.
 SETTLED_ORDER_STATUSES = frozenset({OrderStatus.COMPLETED.value, OrderStatus.CANCELLED.value})
@@ -46,4 +49,8 @@ class CustomerDeletionService:
         blockers = self.get_blockers(customer)
         if blockers.blocked:
             return False, blockers
-        return self.db.delete_customer(customer.customer_id), blockers
+        deleted = self.db.delete_customer(customer.customer_id)
+        if deleted and not self.db.delete_bin_rules_by_customer(customer.customer_id):
+            # The customer is gone; a rule left behind buys nothing (a match without a customer record is skipped)
+            logger.error("BIN rules of a deleted customer could not all be deleted")
+        return deleted, blockers

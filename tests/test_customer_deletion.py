@@ -164,6 +164,38 @@ class TestDeleteCustomer:
         assert blockers.blocked
         assert db.get_customer(customer.customer_id) is not None
 
+    def test_the_bin_rules_are_deleted_with_the_customer(self, db, customer):
+        from models.entities import BinRule
+
+        other = db.create_customer(Customer(telegram_user_id=1, first_name="Other"))
+        for owner in (customer, customer, other):
+            db.create_bin_rule(BinRule(customer_id=owner.customer_id, words=["tommie"], text="tommie", note="PM"))
+
+        deleted, _ = CustomerDeletionService(db).delete(customer)
+
+        assert deleted is True
+        assert db.list_bin_rules_by_customer(customer.customer_id) == []
+        assert len(db.list_bin_rules_by_customer(other.customer_id)) == 1
+
+    def test_a_blocked_customer_keeps_the_bin_rules(self, db, customer, offer):
+        from models.entities import BinRule
+
+        _order(db, customer, offer, OrderStatus.AWAITING_PAYMENT)
+        db.create_bin_rule(BinRule(customer_id=customer.customer_id, words=["tommie"], text="tommie"))
+
+        CustomerDeletionService(db).delete(customer)
+
+        assert len(db.list_bin_rules_by_customer(customer.customer_id)) == 1
+
+    def test_rules_that_cannot_be_deleted_do_not_undo_the_deletion(self, db, customer):
+        from unittest.mock import patch
+
+        with patch.object(db, "delete_bin_rules_by_customer", return_value=False):
+            deleted, _ = CustomerDeletionService(db).delete(customer)
+
+        assert deleted is True
+        assert db.get_customer(customer.customer_id) is None
+
     def test_deleting_a_missing_customer_returns_false(self, db):
         assert db.delete_customer("does-not-exist") is False
 

@@ -62,6 +62,16 @@ class BinRuleRepository(BaseRepository):
             logger.error(f"Error listing BIN rules: {type(e).__name__}")
             return None
 
+    def delete_rules_by_customer(self, customer_id: str) -> bool:
+        """Delete every rule of a customer; False when they could not all be read or deleted"""
+        rules = self.list_rules_by_customer(customer_id)
+        if rules is None:
+            return False
+        all_deleted = True
+        for rule in rules:  # every rule is tried, also after one failed
+            all_deleted = self.delete_rule(rule.rule_id) and all_deleted
+        return all_deleted
+
     def delete_rule(self, rule_id: str) -> bool:
         try:
             self.table.delete_item(Key={"rule_id": rule_id})

@@ -14,6 +14,7 @@ import data_exporter
 from handlers.customer.data_export_commands import DataExportCommands
 from models.entities import (
     AuthorizationStatus,
+    BinRule,
     CreditTransaction,
     Customer,
     CustomerCredit,
@@ -35,7 +36,7 @@ ADMIN_ID = 15005473
 USER_ID = 4242
 GROUP_ID = -1003399818858
 MONTH = DATA_EXPORT_MIN_INTERVAL_SECONDS
-FILES = {"README.txt", "profile.json", "orders.json", "credit.json", "purchase_history.json"}
+FILES = {"README.txt", "profile.json", "orders.json", "credit.json", "purchase_history.json", "bin_rules.json"}
 
 
 @pytest.fixture(autouse=True)
@@ -109,6 +110,18 @@ def populated(db, customer):
     db.order_repo.create_order(other_order)
     db.create_customer_credit(CustomerCredit(customer_id=other.customer_id, current_balance=Decimal("99")))
     db.create_order_history(OrderHistory(customer_id=other.customer_id, offer_name="Pils", event_type="ORDER_CREATED"))
+    db.create_bin_rule(
+        BinRule(
+            customer_id=customer.customer_id,
+            words=["tommie"],
+            text="2x tommie price:9",
+            quantity=2,
+            max_price=Decimal("9"),
+            note="PM 2026-11-30",
+            created_by="admin",
+        )
+    )
+    db.create_bin_rule(BinRule(customer_id=other.customer_id, words=["secret"], text="secretbeer"))
     return {"customer": customer, "other": other, "other_order": other_order}
 
 
@@ -171,6 +184,14 @@ class TestZipContents:
         assert "ttl" not in event
         assert datetime.fromisoformat(event["delete_after"]) > datetime.now(UTC)
 
+    def test_bin_rules_with_the_note(self, db, populated):
+        (rule,) = _json(_build(db, populated["customer"]), "bin_rules.json")
+
+        assert rule["text"] == "2x tommie price:9"
+        assert (rule["words"], rule["quantity"], rule["max_price"]) == (["tommie"], 2, "9.00")
+        assert (rule["note"], rule["created_by"]) == ("PM 2026-11-30", "admin")
+        assert datetime.fromisoformat(rule["created_at"])
+
     def test_nothing_of_other_customers_is_included(self, db, populated):
         files = _build(db, populated["customer"])
         everything = b"".join(files.values()).decode("utf-8")
@@ -179,6 +200,7 @@ class TestZipContents:
         assert populated["other_order"].order_id not in everything
         assert "Other" not in everything
         assert "99.00" not in everything
+        assert "secretbeer" not in everything
 
     def test_a_customer_without_any_data_still_gets_a_valid_zip(self, db, customer):
         files = _build(db, customer)
@@ -186,6 +208,7 @@ class TestZipContents:
         assert _json(files, "orders.json") == []
         assert _json(files, "credit.json") == {"balance": None, "transactions": []}
         assert _json(files, "purchase_history.json") == []
+        assert _json(files, "bin_rules.json") == []
 
     def test_non_ascii_text_is_kept_readable(self, db):
         customer = _customer(db, first_name="Jöran")
@@ -241,6 +264,12 @@ class TestStrictReads:
         with pytest.raises(RuntimeError):
             db.get_customer_credit(customer.customer_id, strict=True)
         assert db.get_customer_credit(customer.customer_id) is None
+
+    def test_bin_rules_that_cannot_be_read_fail_the_export(self, db, customer):
+        db.bin_rule_repo.table = Mock(query=self._boom)
+
+        with pytest.raises(RuntimeError, match="BIN rules"):
+            DataExportService(db, lambda key, **p: key).build_zip(customer)
 
     def test_the_export_service_does_not_swallow_a_failed_read(self, db, customer):
         db.order_history_repo.table = Mock(query=self._boom)

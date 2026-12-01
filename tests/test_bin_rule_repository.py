@@ -85,6 +85,19 @@ def test_delete(db):
     assert [r.rule_id for r in db.list_bin_rules()] == [keep.rule_id]
 
 
+def test_delete_all_of_a_customer(db):
+    mine = [make_rule("c1", age=1), make_rule("c1", age=2)]
+    theirs = make_rule("c2")
+    for rule in (*mine, theirs):
+        db.create_bin_rule(rule)
+
+    assert db.delete_bin_rules_by_customer("c1") is True
+
+    assert db.list_bin_rules_by_customer("c1") == []
+    assert [r.rule_id for r in db.list_bin_rules()] == [theirs.rule_id]
+    assert db.delete_bin_rules_by_customer("nobody") is True
+
+
 class TestFailures:
     """A failed read is None, not an empty list: publishing must not mistake it for no rules"""
 
@@ -110,3 +123,10 @@ class TestFailures:
     def test_delete(self, db):
         with self.fail(db, "delete_item"):
             assert db.delete_bin_rule("r") is False
+
+    def test_delete_all_of_a_customer(self, db):
+        db.create_bin_rule(make_rule("c1"))
+        with self.fail(db, "delete_item"):
+            assert db.delete_bin_rules_by_customer("c1") is False
+        with self.fail(db, "query"):
+            assert db.delete_bin_rules_by_customer("c1") is False

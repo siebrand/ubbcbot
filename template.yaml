@@ -439,6 +439,8 @@ Resources:
                 - !Sub '${CreditTransactionsTable.Arn}/index/*'
                 - !GetAtt OrderHistoryTable.Arn
                 - !Sub '${OrderHistoryTable.Arn}/index/*'
+                - !GetAtt BinRulesTable.Arn
+                - !Sub '${BinRulesTable.Arn}/index/*'
             # Release the monthly claim when the export fails
             - Effect: Allow
               Action:
