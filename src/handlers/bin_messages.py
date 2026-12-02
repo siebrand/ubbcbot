@@ -18,7 +18,8 @@ def draft_bin_section(handler: BaseHandler, offer, reader: int, html: bool) -> t
     out a customer or all of BIN for this offer (or take them back). Matches are computed on every display, so rules
     and name or price edits since are taken into account; leaving out is stored per customer (Offer.bin_skip).
 
-    ``html``: the text goes into an HTML message (names and rules escaped); otherwise into a plain one."""
+    ``html``: the text goes into an HTML message (names and rules escaped); otherwise into a plain one. Without a
+    matching rule the text is empty: the caller adds no section."""
 
     def text(value: str) -> str:
         return handler._escape_html(value) if html else value
@@ -32,7 +33,7 @@ def draft_bin_section(handler: BaseHandler, offer, reader: int, html: bool) -> t
         if bin_customer:  # rules of a customer record that no longer exists buy nothing
             found.append((bin_match, bin_customer))
     if not found:
-        return handler._t("bin_draft_none", reader), []
+        return "", []  # no rule matches: nothing to say
 
     skip = set(offer.bin_skip or [])
     all_left_out = SKIP_ALL in skip

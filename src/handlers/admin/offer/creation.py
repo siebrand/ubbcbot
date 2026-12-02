@@ -100,7 +100,8 @@ class OfferCreationHandler(OfferBaseHandler):
             image_count=len(offer.images),
         )
         bin_text, bin_rows = draft_bin_section(self, offer, chat_id, html=False)
-        message += "\n\n" + bin_text
+        if bin_text:
+            message += "\n\n" + bin_text
 
         keyboard = {
             "inline_keyboard": [

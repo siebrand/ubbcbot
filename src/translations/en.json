@@ -884,7 +884,6 @@
   "bin_not_approved": "not approved: buys nothing",
   "bin_rules_btn": "🛒 BIN rules",
   "bin_draft_header": "🛒 BIN ({count}):",
-  "bin_draft_none": "🛒 BIN: no rule matches this offer.",
   "bin_draft_read_failed": "🛒 BIN: the rules could not be read.",
   "bin_draft_all_left_out": "No BIN for this offer: nothing is bought when it is published.",
   "bin_left_out": "left out",

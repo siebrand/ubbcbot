@@ -87,6 +87,13 @@ def buttons(handler) -> list[tuple[str, str]]:
     return [(b["text"], b["callback_data"]) for row in rows for b in row]
 
 
+def assert_no_bin_section(handler) -> None:
+    """Without a matching rule a draft has no BIN section at all: no line about it, no empty lines left behind"""
+    text = last_text(handler)
+    assert "BIN" not in text
+    assert text == text.rstrip()
+
+
 def bin_buttons(handler) -> list[tuple[str, str]]:
     return [b for b in buttons(handler) if b[1].startswith("bin_")]
 
@@ -119,8 +126,23 @@ class TestSection:
 
         offers.handle_edit_offer_interface(ADMIN_ID, draft.offer_id)
 
-        assert last_text(offers).endswith(offers._t("bin_draft_none", ADMIN_ID))
+        assert_no_bin_section(offers)
         assert bin_buttons(offers) == []
+
+    def test_no_match_in_the_offer_view_either(self, db, draft):
+        add_rule(db, add_customer(db, 104, "Dirk"), "alvinne")
+        info = InfoCommands(db, ADMIN_ID, "test", "token")
+        with patch.object(info, "_send_message", return_value={"success": True, "message_id": 1}) as send:
+            info.sent = send
+            info.handle_view_offer(ADMIN_ID, ADMIN_ID, [str(draft.offer_id)])
+
+        assert "BIN" not in last_text(info)
+
+    def test_no_match_right_after_create_offer(self, offers, db):
+        with patch.object(offers, "_validate_supplier", return_value=(True, None)):
+            offers.handle_create_offer(ADMIN_ID, ["Wholesaler", "Alvinne", "33cl", "4.00", "24"])
+
+        assert_no_bin_section(offers)
 
     def test_not_for_a_published_offer(self, db, offers, draft, people):
         db.update_offer(draft.offer_id, {"status": OfferStatus.ACTIVE.value})
@@ -142,7 +164,7 @@ class TestSection:
 
         offers.handle_edit_offer_interface(ADMIN_ID, draft.offer_id)
 
-        assert last_text(offers).endswith(offers._t("bin_draft_none", ADMIN_ID))
+        assert_no_bin_section(offers)
 
     def test_a_read_failure_is_said(self, db, offers, draft):
         with patch.object(db, "list_bin_rules", return_value=None):
@@ -223,7 +245,7 @@ class TestRedrawAfterAnEdit:
 
         text = last_text(offers)
         assert "Anna" not in text and "Bert" not in text
-        assert text.endswith(offers._t("bin_draft_none", ADMIN_ID))
+        assert_no_bin_section(offers)
 
     def test_after_a_price_edit_a_maximum_price_counts(self, db, offers, draft):
         add_rule(db, add_customer(db, 106, "Fien"), "hop", max_price=Decimal("5.00"))

@@ -159,7 +159,8 @@ class OfferEditingHandler(OfferBaseHandler):
             rows.append([{"text": self._t("clear_images", chat_id), "callback_data": f"clear_offer_images_{offer_id}"}])
         if offer.status == OfferStatus.DRAFT.value:
             bin_text, bin_rows = draft_bin_section(self, offer, chat_id, html=False)
-            message += "\n\n" + bin_text
+            if bin_text:
+                message += "\n\n" + bin_text
             rows += bin_rows
         rows.append([{"text": self._t("exit_edit_mode", chat_id), "callback_data": f"view_offer_{offer_id}"}])
 

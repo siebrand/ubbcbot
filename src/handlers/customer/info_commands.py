@@ -360,7 +360,8 @@ class InfoCommands(OrderListMixin):
         if is_admin and offer.status == OfferStatus.DRAFT.value and reply_markup:
             # Who BIN would buy the draft for, with the buttons to leave them out (before the publish button)
             bin_text, bin_rows = draft_bin_section(self, offer, user_id, html=True)
-            message += "\n" + bin_text
+            if bin_text:
+                message += "\n" + bin_text
             rows = reply_markup["inline_keyboard"]
             reply_markup = {"inline_keyboard": rows[:-1] + bin_rows + rows[-1:]}
         self._send_message(chat_id, message, reply_markup=reply_markup, parse_mode="HTML")

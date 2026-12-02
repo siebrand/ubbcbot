@@ -884,7 +884,6 @@
   "bin_not_approved": "niet goedgekeurd: koopt niets",
   "bin_rules_btn": "🛒 BIN-regels",
   "bin_draft_header": "🛒 BIN ({count}):",
-  "bin_draft_none": "🛒 BIN: geen regel past bij deze aanbieding.",
   "bin_draft_read_failed": "🛒 BIN: de regels konden niet worden gelezen.",
   "bin_draft_all_left_out": "Geen BIN voor deze aanbieding: er wordt niets gekocht bij het publiceren.",
   "bin_left_out": "overgeslagen",
