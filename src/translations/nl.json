@@ -486,6 +486,7 @@
   "placeholder_payment_amount": "Bedrag, bijv. 40,50",
   "payment_amount_btn": "💶",
   "list_open_payments_title": "💶 Openstaande betalingen, oudste eerst ({page})",
+  "list_open_payments_total": "Totaal openstaand: €{amount:.2f} ({count} bestellingen van {customers} klanten)",
   "list_open_payments_line": "• {name}: €{amount:.2f} ({count} bestellingen), oudste staat {days} dagen open",
   "no_open_payments": "✅ Geen enkele klant heeft onbetaalde bestellingen.",
   "list_open_payments_btn": "💶 Openstaande betalingen",

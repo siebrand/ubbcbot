@@ -486,6 +486,7 @@
   "placeholder_payment_amount": "Amount, e.g. 40.50",
   "payment_amount_btn": "💶",
   "list_open_payments_title": "💶 Open payments, oldest first ({page})",
+  "list_open_payments_total": "Total open: €{amount:.2f} ({count} orders from {customers} customers)",
   "list_open_payments_line": "• {name}: €{amount:.2f} ({count} orders), oldest open for {days} days",
   "no_open_payments": "✅ No customer has unpaid orders.",
   "list_open_payments_btn": "💶 Open Payments",

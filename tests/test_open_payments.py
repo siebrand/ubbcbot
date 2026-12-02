@@ -71,6 +71,22 @@ def test_customers_are_listed_oldest_first_with_their_totals_counts_and_ages(db,
         handler._t("list_open_payments_line", ADMIN_ID, name="Jan", amount=Decimal("13.00"), count=2, days=2),
     ]
     assert "cmd:process_payment" in buttons and "admin:main" in buttons
+    assert handler._t("list_open_payments_total", ADMIN_ID, amount=Decimal("20.50"), count=3, customers=2) in text
+
+
+def test_the_total_of_all_pages_is_only_on_the_first_page(db, handler):
+    for n in range(12):
+        order(db, customer(db, 200 + n, f"Klant{n:02d}"), "1.00", days_open=n)
+    total = handler._t("list_open_payments_total", ADMIN_ID, amount=Decimal("12.00"), count=12, customers=12)
+
+    handler.handle_list_open_payments(ADMIN_ID, [])
+    assert total in handler.sent[-1][0]
+
+    handler.handle_list_open_payments(ADMIN_ID, [], page=2)
+    assert (
+        handler._t("list_open_payments_total", ADMIN_ID, amount=0, count=0, customers=0).split(":")[0]
+        not in (handler.sent[-1][0])
+    )
 
 
 def test_customers_without_open_orders_are_not_listed(db, handler):

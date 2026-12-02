@@ -300,7 +300,18 @@ class OrderStatusManagement(PaymentMessageMixin, BaseOrderHandler):
                 )
             )
         page_label = self._t("page_indicator", chat_id, page=page, total_pages=total_pages)
-        message = self._t("list_open_payments_title", chat_id, page=page_label) + "\n\n" + "\n".join(lines)
+        message = self._t("list_open_payments_title", chat_id, page=page_label) + "\n\n"
+        if page == 1:
+            all_orders = [o for _, orders in customers for o in orders]
+            total = self._t(
+                "list_open_payments_total",
+                chat_id,
+                amount=sum((o.amount_due for o in all_orders), Decimal("0")),
+                count=len(all_orders),
+                customers=len(customers),
+            )
+            message += total + "\n\n"
+        message += "\n".join(lines)
 
         rows = []
         if total_pages > 1:
