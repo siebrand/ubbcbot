@@ -5,10 +5,15 @@
 version: 2
 
 updates:
-  # ----- Python: application dependencies (src/requirements.txt) -----
-  # Also used by the maintenance scripts (scripts/) and the user client setup (setup_user_client.py).
+  # ----- Python: src/requirements.txt and tests/requirements.txt -----
+  # src is also used by the maintenance scripts (scripts/) and the user client setup (setup_user_client.py).
+  # One entry with both directories and one group, so a package pinned in both files (boto3, botocore) is
+  # bumped in both in the same PR: tests/test_requirements_files.py requires identical pins, and CI installs
+  # both files together, which fails when they disagree.
   - package-ecosystem: "pip"
-    directory: "/src"
+    directories:
+      - "/src"
+      - "/tests"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -22,8 +27,7 @@ updates:
       prefix: "chore(deps)"
       prefix-development: "chore(deps-dev)"
     groups:
-      # Single grouped PR covering all dependency updates for this ecosystem.
-      src-dependencies:
+      python-dependencies:
         applies-to: version-updates
         patterns:
           - "*"
@@ -31,32 +35,10 @@ updates:
           - "major"
           - "minor"
           - "patch"
-
-  # ----- Python: test dependencies (tests/requirements.txt) -----
-  - package-ecosystem: "pip"
-    directory: "/tests"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "06:00"
-      timezone: "Europe/Amsterdam"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-      - "python"
-      - "tests"
-    commit-message:
-      prefix: "chore(deps)"
-      prefix-development: "chore(deps-dev)"
-    groups:
-      test-dependencies:
-        applies-to: version-updates
+      python-security:
+        applies-to: security-updates
         patterns:
           - "*"
-        update-types:
-          - "major"
-          - "minor"
-          - "patch"
 
   # ----- pre-commit hooks (.pre-commit-config.yaml) -----
   - package-ecosystem: "pre-commit"
