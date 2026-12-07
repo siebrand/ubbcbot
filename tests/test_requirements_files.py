@@ -95,17 +95,35 @@ class TestReferences:
         assert (ROOT / reference).is_file(), f"{reference} is mentioned in {sorted(REFERENCES[reference])}"
 
 
+def _pip_entries(dependabot: str) -> list[dict[str, list[str]]]:
+    """The pip entries of dependabot.yml: per entry its directories (`directory:` or the `directories:` list) and
+    the groups that apply to version updates."""
+    entries = []
+    for block in re.split(r"\n  - (?=package-ecosystem:)", dependabot):
+        if not re.match(r'package-ecosystem:\s*"pip"', block):
+            continue
+        single = re.findall(r'^    directory:\s*"([^"]+)"', block, re.MULTILINE)
+        listed = re.search(r"^    directories:\n((?:      - .+\n)+)", block, re.MULTILINE)
+        directories = single + (re.findall(r'"([^"]+)"', listed.group(1)) if listed else [])
+        groups = re.findall(r"^      ([\w-]+):\n        applies-to: version-updates", block, re.MULTILINE)
+        entries.append({"directories": directories, "version_groups": groups})
+    return entries
+
+
 class TestDependabot:
-    DEPENDABOT = (ROOT / ".github" / "dependabot.yml").read_text()
+    PIP = _pip_entries((ROOT / ".github" / "dependabot.yml").read_text())
+    DIRECTORIES = [directory for entry in PIP for directory in entry["directories"]]
 
     def test_every_pip_directory_has_a_requirements_file(self):
-        directories = re.findall(r'package-ecosystem:\s*"pip"\s+directory:\s*"([^"]+)"', self.DEPENDABOT)
-
-        assert sorted(directories) == ["/src", "/tests"]
-        for directory in directories:
+        assert sorted(self.DIRECTORIES) == ["/src", "/tests"]
+        for directory in self.DIRECTORIES:
             assert (ROOT / directory.lstrip("/") / "requirements.txt").is_file(), directory
 
     def test_every_requirements_file_is_watched(self):
-        directories = set(re.findall(r'package-ecosystem:\s*"pip"\s+directory:\s*"([^"]+)"', self.DEPENDABOT))
+        assert {"/" + path.rsplit("/", 1)[0] for path in REQUIREMENTS} == set(self.DIRECTORIES)
 
-        assert {"/" + path.rsplit("/", 1)[0] for path in REQUIREMENTS} == directories
+    def test_both_files_are_bumped_in_one_pull_request(self):
+        """boto3 and botocore are pinned in both files: separate entries or groups bump them in one file per PR,
+        and every such PR fails (identical pins above, and CI installs both files together)."""
+        assert len(self.PIP) == 1
+        assert len(self.PIP[0]["version_groups"]) == 1
