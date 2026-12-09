@@ -411,7 +411,7 @@ See [docs/static-analysis.md](docs/static-analysis.md) for details.
   tap, changes nothing. Each order is set to paid only while it still awaits payment, with its `PAYMENT_RECEIVED`
   event (amount: the order's price, as for "pay everything").
 - **The customer** is told from the admin account what was received and what is still to pay (guests get nothing).
-- **Limits**: more than 60 open orders, or more than €100 000 open, cannot be searched; pay those with ✓ or
+- **Limits**: more than 150 open orders, or more than €100 000 open, cannot be searched; pay those with ✓ or
   `/edit_order`.
 
 ### Splitting an Offer
