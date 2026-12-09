@@ -15,7 +15,7 @@ from models.entities import Order
 from utils.timezone import to_utc_datetime
 
 MAX_PAYMENT_AMOUNT = Decimal("10000")
-MAX_MATCH_ORDERS = 60
+MAX_MATCH_ORDERS = 150
 MAX_MATCH_CENTS = 10_000_000
 
 _AMOUNT = re.compile(r"^\d+(\.\d{1,2})?$")

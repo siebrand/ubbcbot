@@ -12,6 +12,9 @@ from utils.pagination import PaginationUtils
 
 from .base_order_handler import BaseOrderHandler
 
+# Telegram allows 4096 characters per message; leave room for the rest of the payment proposal
+PROPOSAL_LINES_LIMIT = 3200
+
 
 class OrderStatusManagement(PaymentMessageMixin, BaseOrderHandler):
     """Handles order status management functionality"""
@@ -171,7 +174,7 @@ class OrderStatusManagement(PaymentMessageMixin, BaseOrderHandler):
             chat_id,
             customer_name=name,
             amount=amount,
-            orders="\n".join(self._payment_line(o, chat_id) for o in match.selected + match.settle_with),
+            orders=self._payment_lines(match.selected + match.settle_with, chat_id),
             open_total=sum((o.amount_due for o in staying), Decimal("0")),
             open_count=len(staying),
         )
@@ -185,6 +188,21 @@ class OrderStatusManagement(PaymentMessageMixin, BaseOrderHandler):
             ]
         }
         self._send_message(chat_id, message, reply_markup=keyboard)
+
+    def _payment_lines(self, orders: list, chat_id: int) -> str:
+        """A line per order, as many as fit in one Telegram message; the rest as one line with count and total"""
+        lines: list[str] = []
+        length = 0
+        for n, order in enumerate(orders):
+            line = self._payment_line(order, chat_id)
+            length += len(line) + 1
+            if length > PROPOSAL_LINES_LIMIT:
+                rest = orders[n:]
+                total = sum((max(o.amount_due, Decimal("0")) for o in rest), Decimal("0"))
+                lines.append(self._t("payment_match_more", chat_id, count=len(rest), total=total))
+                break
+            lines.append(line)
+        return "\n".join(lines)
 
     def _payment_line(self, order, chat_id: int) -> str:
         from utils.timezone import to_cet_string

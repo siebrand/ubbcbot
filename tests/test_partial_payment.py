@@ -10,7 +10,7 @@ import pytest
 from handlers.admin.order.order_status import OrderStatusManagement
 from models.entities import AuthorizationStatus, Customer, Offer, Order
 from services.database import DynamoDBService
-from services.payment_matching import selection_token
+from services.payment_matching import MAX_MATCH_ORDERS, selection_token
 from services.user_cache import UserCache
 
 ADMIN_ID = 15005473
@@ -130,10 +130,26 @@ class TestTheProposal:
         assert (context.edit_type, context.entity_id) == ("payment_amount_input", f"{jan.customer_id}_1")
 
     def test_too_many_orders(self, db, handler, jan):
-        for n in range(61):
+        for n in range(MAX_MATCH_ORDERS + 1):
             open_order(db, jan, n, "1.00")
 
         assert propose(handler, jan, "1")["status"] == "too_many"
+
+    def test_many_orders_are_proposed_in_one_message_and_paid(self, db, handler, jan):
+        db.update_offer(7, {"name": "Een bier met een heel erg lange naam " * 3})
+        orders = [open_order(db, jan, n, "18.54") for n in range(81)]
+
+        assert propose(handler, jan, "964.08") == {"status": "proposal_shown"}  # 52 of them
+        text = handler.sent[-1][1]
+        listed = sum(line.startswith("•") for line in text.splitlines())
+        assert len(text) <= 4096 and 0 < listed < 52
+        assert (
+            handler._t("payment_match_more", ADMIN_ID, count=52 - listed, total=(52 - listed) * Decimal("18.54"))
+            in text
+        )
+
+        assert confirm(handler, confirm_button(handler)) == {"status": "paid", "paid": 52}
+        assert statuses(db, orders) == ["completed"] * 52 + ["awaiting_payment"] * 29
 
     def test_an_unknown_customer(self, db, handler):
         assert handler.handle_payment_amount_answer(ADMIN_ID, "nobody_1", "5")["status"] == "customer_not_found"
