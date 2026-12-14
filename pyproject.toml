@@ -1,5 +1,5 @@
 [tool.ruff]
-target-version = "py314"
+target-version = "py315"
 line-length = 120
 # Retired code kept only for reference; not maintained to current lint spec.
 extend-exclude = ["archive"]
@@ -13,7 +13,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4"]
 "src/handlers/customer/changelog_commands.py" = ["E501"]
 
 [tool.mypy]
-python_version = "3.14"
+python_version = "3.15"
 ignore_missing_imports = true
 warn_unused_ignores = true
 warn_redundant_casts = true

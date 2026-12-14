@@ -45,7 +45,7 @@ must pass before merge.
 
 ## Coding standards
 
-- Python 3.14; follow the existing structure (handlers, services, repositories).
+- Python 3.15; follow the existing structure (handlers, services, repositories).
 - Line length 120; formatting and import order are handled by `ruff format` and
   `ruff` (rules `E,F,W,I,UP,B,SIM,C4`).
 - Use `logger`, never `print`.

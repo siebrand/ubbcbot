@@ -22,7 +22,7 @@ Telegram API → API Gateway → Lambda Functions → DynamoDB
 ### 2.1 Compute Layer
 **AWS Lambda**
 - **Purpose**: Bot logic, webhook processing, scheduled tasks
-- **Runtime**: Python 3.14
+- **Runtime**: Python 3.15
 - **Memory**: 512MB (adjustable based on performance)
 - **Timeout**: 30 seconds for webhook handlers, 15 minutes for batch operations
 - **Concurrency**: Reserved concurrency of 50 for webhook handlers

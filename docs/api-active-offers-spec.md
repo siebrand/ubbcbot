@@ -108,7 +108,7 @@ Access-Control-Allow-Origin: *
 1. **New Lambda function**: `ubbc-bot-{environment}-offers-api`
    - Handler: `handlers.api.offers.handler`
    - CodeUri: `src/`
-   - Runtime: Python 3.14
+   - Runtime: Python 3.15
    - Architecture: arm64
    - Memory: 256 MB
    - Timeout: 10s

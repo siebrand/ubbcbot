@@ -1,6 +1,6 @@
 # UBBC Bot
 
-Telegram bot for group beer purchasing (UBBC). Python 3.14 on AWS Lambda via SAM (eu-north-1),
+Telegram bot for group beer purchasing (UBBC). Python 3.15 on AWS Lambda via SAM (eu-north-1),
 DynamoDB, S3, SSM Parameter Store. No bot framework: raw Bot API via `requests`; Telethon user
 client for messages sent from the admin's own Telegram account.
 

@@ -16,7 +16,7 @@ Conditions:
 
 Globals:
   Function:
-    Runtime: python3.14
+    Runtime: python3.15
     Architectures:
       - arm64
     MemorySize: 256

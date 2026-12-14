@@ -23,7 +23,7 @@ This setup allows the bot to send messages FROM your admin Telegram account TO c
 ### 1. Create Virtual Environment
 
 ```bash
-python3.14 -m venv setup_venv
+python3.15 -m venv setup_venv
 source setup_venv/bin/activate  # On Windows: setup_venv\Scripts\activate
 ```
 
