@@ -1,6 +1,8 @@
 """New members of the group: welcomed with a button, removed when they do not tap it within two minutes."""
 
 import json
+import re
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
@@ -20,7 +22,8 @@ OTHER_GROUP = -1009999999999
 BOT_ID = 1234567890  # the id in the fake token of conftest
 TOKEN = "1234567890:XXX-abcdefghijklmnopqrstuvwxyz_0123"
 NEWCOMER = 777001
-QUEUE_URL = "https://sqs.eu-north-1.amazonaws.com/123/ubbc-bot-test-member-check"
+FUNCTION_ARN = "arn:aws:lambda:eu-north-1:123456789012:function:ubbc-bot-test-member-check"
+ROLE_ARN = "arn:aws:iam::123456789012:role/member-check-scheduler"
 WELCOME_ID = 1  # the message_id the telegram_api fixture answers with
 
 
@@ -32,15 +35,16 @@ def db(dynamodb):
 
 
 @pytest.fixture
-def sqs():
+def scheduler(monkeypatch):
+    monkeypatch.setenv("MEMBER_CHECK_FUNCTION_ARN", FUNCTION_ARN)
+    monkeypatch.setenv("MEMBER_CHECK_ROLE_ARN", ROLE_ARN)
     with patch("services.member_gate.boto3.client") as client:
         yield client.return_value
 
 
 @pytest.fixture
-def gate(db, sqs, telegram_api, monkeypatch):
+def gate(db, scheduler, telegram_api, monkeypatch):
     monkeypatch.setenv("DEFAULT_GROUP_ID", str(GROUP))
-    monkeypatch.setenv("MEMBER_CHECK_QUEUE_URL", QUEUE_URL)
     return MemberGate(db, ADMIN_ID, "test", TOKEN)
 
 
@@ -98,16 +102,46 @@ class TestJoining:
         [[button]] = welcome["reply_markup"]["inline_keyboard"]
         assert button["callback_data"] == f"member_ok_{NEWCOMER}"
 
-    def test_the_newcomer_is_remembered_and_checked_two_minutes_later(self, gate, db, sqs):
+    def test_the_newcomer_is_remembered_and_checked_two_minutes_later(self, gate, db, scheduler):
+        before = datetime.now(UTC).replace(microsecond=0)
         gate.handle_new_members(join())
+        after = datetime.now(UTC)
 
         assert db.get_pending_member(GROUP, NEWCOMER)["welcome_message_id"] == WELCOME_ID
-        sqs.send_message.assert_called_once_with(
-            QueueUrl=QUEUE_URL,
-            MessageBody=json.dumps({"chat_id": GROUP, "user_id": NEWCOMER}),
-            DelaySeconds=CHECK_DELAY_SECONDS,
-        )
+        [call] = scheduler.create_schedule.call_args_list
+        schedule = call.kwargs
+        at = datetime.strptime(schedule["ScheduleExpression"], "at(%Y-%m-%dT%H:%M:%S)").replace(tzinfo=UTC)
+        assert before + timedelta(seconds=120) <= at <= after + timedelta(seconds=120)
+        assert schedule["ScheduleExpressionTimezone"] == "UTC"
+        assert schedule["FlexibleTimeWindow"] == {"Mode": "OFF"}
         assert CHECK_DELAY_SECONDS == 120
+
+    def test_the_schedule_calls_the_check_with_the_member_and_deletes_itself(self, gate, scheduler):
+        gate.handle_new_members(join())
+
+        schedule = scheduler.create_schedule.call_args.kwargs
+        assert schedule["ActionAfterCompletion"] == "DELETE"
+        assert schedule["Target"]["Arn"] == FUNCTION_ARN
+        assert schedule["Target"]["RoleArn"] == ROLE_ARN
+        assert json.loads(schedule["Target"]["Input"]) == {"chat_id": GROUP, "user_id": NEWCOMER}
+
+    def test_the_schedule_name_is_allowed_by_the_webhooks_policy_and_by_scheduler(self, gate, scheduler):
+        """template.yaml lets the webhook create ubbc-bot-<env>-member-* only; Scheduler allows 64 characters"""
+        gate.handle_new_members(join(member_id=9_999_999_999))
+
+        name = scheduler.create_schedule.call_args.kwargs["Name"]
+        assert name.startswith("ubbc-bot-test-member-")
+        assert re.fullmatch(r"[0-9a-zA-Z_.-]{1,64}", name)
+        assert len(name.replace("-test-", "-prod-")) <= 64
+
+    def test_without_the_scheduler_settings_nobody_is_checked(self, db, scheduler, telegram_api, monkeypatch):
+        monkeypatch.setenv("DEFAULT_GROUP_ID", str(GROUP))
+        monkeypatch.delenv("MEMBER_CHECK_ROLE_ARN", raising=False)
+        gate = MemberGate(db, ADMIN_ID, "test", TOKEN)
+
+        assert gate.handle_new_members(join())["challenged"] == 0
+        assert db.get_pending_member(GROUP, NEWCOMER) is None
+        scheduler.create_schedule.assert_not_called()
 
     @pytest.mark.parametrize(
         "update",
@@ -118,10 +152,10 @@ class TestJoining:
         ],
         ids=["the admin", "the bot itself", "added by the admin"],
     )
-    def test_not_checked(self, gate, telegram_api, sqs, db, update):
+    def test_not_checked(self, gate, telegram_api, scheduler, db, update):
         assert gate.handle_new_members(update)["challenged"] == 0
         assert calls(telegram_api, "sendMessage") == []
-        sqs.send_message.assert_not_called()
+        scheduler.create_schedule.assert_not_called()
 
     def test_an_approved_customer_who_rejoins_is_not_checked(self, gate, db, telegram_api):
         customer(db, status=AuthorizationStatus.APPROVED.value)
@@ -147,15 +181,15 @@ class TestJoining:
 
         assert not MemberGate(db, ADMIN_ID, "test", TOKEN).guards(GROUP)
 
-    def test_no_welcome_sent_means_no_check(self, gate, db, sqs, telegram_api):
+    def test_no_welcome_sent_means_no_check(self, gate, db, scheduler, telegram_api):
         telegram_api.return_value = TelegramResponse(ok=False, status_code=403)
 
         assert gate.handle_new_members(join())["challenged"] == 0
         assert db.get_pending_member(GROUP, NEWCOMER) is None
-        sqs.send_message.assert_not_called()
+        scheduler.create_schedule.assert_not_called()
 
-    def test_when_the_check_cannot_be_scheduled_the_welcome_is_withdrawn(self, gate, db, sqs, telegram_api):
-        sqs.send_message.side_effect = RuntimeError("queue down")
+    def test_when_the_check_cannot_be_scheduled_the_welcome_is_withdrawn(self, gate, db, scheduler, telegram_api):
+        scheduler.create_schedule.side_effect = RuntimeError("AccessDenied")
 
         assert gate.handle_new_members(join())["challenged"] == 0
         assert db.get_pending_member(GROUP, NEWCOMER) is None
@@ -277,21 +311,31 @@ class TestTwoMinutesLater:
 
 
 class TestTheCheckLambda:
-    def test_every_record_is_checked_and_one_failure_does_not_stop_the_rest(self):
-        gate = Mock()
-        gate.expire.side_effect = [RuntimeError("boom"), {"status": "member_removed"}]
-        event = {
-            "Records": [
-                {"body": json.dumps({"chat_id": GROUP, "user_id": 1})},
-                {"body": json.dumps({"chat_id": GROUP, "user_id": 2})},
-            ]
-        }
-
+    def _run(self, event, gate):
         with patch.object(BotService, "get_instance", return_value=Mock(member_gate=gate)):
-            result = member_check.lambda_handler(event, None)
+            return member_check.lambda_handler(event, None)
 
-        assert [call.args for call in gate.expire.call_args_list] == [(GROUP, 1), (GROUP, 2)]
-        assert result["results"] == [{"status": "error", "error": "RuntimeError"}, {"status": "member_removed"}]
+    def test_the_member_in_the_event_is_checked(self):
+        """The event is the schedule's Input, as the gate wrote it"""
+        gate = Mock(**{"expire.return_value": {"status": "member_removed"}})
+
+        result = self._run({"chat_id": GROUP, "user_id": NEWCOMER}, gate)
+
+        gate.expire.assert_called_once_with(GROUP, NEWCOMER)
+        assert result == {"status": "member_removed"}
+
+    @pytest.mark.parametrize("event", [{}, {"chat_id": GROUP}, {"chat_id": "x", "user_id": 1}, None])
+    def test_an_event_without_a_member_does_nothing(self, event):
+        gate = Mock()
+
+        assert self._run(event, gate) == {"status": "invalid_event"}
+        gate.expire.assert_not_called()
+
+    def test_an_error_is_raised_so_lambda_retries_the_call(self):
+        gate = Mock(**{"expire.side_effect": RuntimeError("boom")})
+
+        with pytest.raises(RuntimeError):
+            self._run({"chat_id": GROUP, "user_id": NEWCOMER}, gate)
 
 
 class TestProcessUpdate:

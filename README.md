@@ -342,9 +342,11 @@ See [docs/static-analysis.md](docs/static-analysis.md) for details.
   themselves (or the admin) can tap the button. A member is registered as a customer (and the admin asked to
   approve them) once they have tapped it; until then, their messages to the bot in the group are ignored.
 - **Needs**: the bot is an admin of the group with the rights to ban users and delete messages.
-- **How it works**: the webhook stores the member in `pending-members` and puts a message on the `member-check`
-  SQS queue with a 2-minute delay; the `member-check` Lambda removes whoever is still pending
-  (`services/member_gate.py`).
+- **How it works**: the webhook stores the member in `pending-members` and creates a one-time EventBridge Scheduler
+  schedule (`ubbc-bot-{env}-member-…`) that calls the `member-check` Lambda 2 minutes later and then deletes itself
+  (`ActionAfterCompletion: DELETE`). The Lambda removes whoever is still pending (`services/member_gate.py`). A member
+  who tapped in time is not affected: the check finds nothing to do. Nothing polls, so nothing runs or costs anything
+  while nobody joins (the first 14 million Scheduler invocations a month are free).
 
 ### Personal Data Export
 

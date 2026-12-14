@@ -255,7 +255,8 @@ Resources:
           NOTIFICATION_LAMBDA_NAME: !Ref NotificationSender
           MESSAGE_SENDER_LAMBDA_NAME: !Ref MessageSender
           DATA_EXPORT_LAMBDA_NAME: !Ref DataExporter
-          MEMBER_CHECK_QUEUE_URL: !Ref MemberCheckQueue
+          MEMBER_CHECK_FUNCTION_ARN: !GetAtt MemberCheck.Arn
+          MEMBER_CHECK_ROLE_ARN: !GetAtt MemberCheckSchedulerRole.Arn
       Events:
         WebhookApi:
           Type: Api
@@ -305,10 +306,18 @@ Resources:
             BucketName: !Ref ImageBucket
         - Version: '2012-10-17'
           Statement:
+            # The one-time schedule per new member (services/member_gate.py), which runs as the scheduler role
             - Effect: Allow
               Action:
-                - sqs:SendMessage
-              Resource: !GetAtt MemberCheckQueue.Arn
+                - scheduler:CreateSchedule
+              Resource: !Sub 'arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/ubbc-bot-${Environment}-member-*'
+            - Effect: Allow
+              Action:
+                - iam:PassRole
+              Resource: !GetAtt MemberCheckSchedulerRole.Arn
+              Condition:
+                StringEquals:
+                  iam:PassedToService: scheduler.amazonaws.com
             - Effect: Allow
               Action:
                 - ssm:GetParameter
@@ -416,15 +425,32 @@ Resources:
         Application: ubbc-telegram-bot
         ManagedBy: sam
 
-  # New group members: the webhook welcomes them and puts a check on this queue, delayed by two minutes
-  # (services/member_gate.py). Whoever has not tapped the welcome button by then is removed from the group.
-  MemberCheckQueue:
-    Type: AWS::SQS::Queue
+  # New group members: the webhook welcomes them and creates a one-time EventBridge Scheduler schedule that calls
+  # MemberCheck two minutes later and then deletes itself (services/member_gate.py). Whoever has not tapped the
+  # welcome button by then is removed from the group. Nothing polls: no cost while nobody joins.
+  MemberCheckSchedulerRole:
+    Type: AWS::IAM::Role
     Properties:
-      QueueName: !Sub 'ubbc-bot-${Environment}-member-check'
-      VisibilityTimeout: 60
-      MessageRetentionPeriod: 3600
-      SqsManagedSseEnabled: true
+      # No RoleName: a named role would need CAPABILITY_NAMED_IAM, deploy.sh grants CAPABILITY_IAM
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: invoke-member-check
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:InvokeFunction
+                Resource: !GetAtt MemberCheck.Arn
       Tags:
         - Key: Project
           Value: UBBCBot
@@ -466,15 +492,10 @@ Resources:
       CodeUri: src/
       Handler: member_check.lambda_handler
       Timeout: 30
-      Events:
-        MemberCheckQueue:
-          Type: SQS
-          Properties:
-            Queue: !GetAtt MemberCheckQueue.Arn
-            BatchSize: 10
+      # Called asynchronously by the schedule: one retry is enough (a second run finds nothing left to do)
+      EventInvokeConfig:
+        MaximumRetryAttempts: 1
       Policies:
-        - SQSPollerPolicy:
-            QueueName: !GetAtt MemberCheckQueue.QueueName
         - Version: '2012-10-17'
           Statement:
             # Claim the pending member; read and delete the customer as /delete_user does (with BIN rules and

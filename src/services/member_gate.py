@@ -1,7 +1,8 @@
 """New members of the UBBC group must show within two minutes that they are a person.
 
 When someone joins the group (DEFAULT_GROUP_ID), the bot welcomes them there in Dutch with a button. The member
-taps it within CHECK_DELAY_SECONDS, or a delayed message on the member-check queue makes the bot:
+taps it within CHECK_DELAY_SECONDS, or a one-time EventBridge Scheduler schedule calls the member-check Lambda, which
+makes the bot:
 
 - ban them from the group (removed and blocked; ``revoke_messages`` also deletes all their messages there),
 - delete the welcome message,
@@ -18,6 +19,7 @@ import json
 import logging
 import os
 import re
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import boto3
@@ -42,9 +44,11 @@ class MemberGate:
     def __init__(self, db, admin_user_id: int, environment: str, telegram_token: str):
         self.db = db
         self.admin_user_id = admin_user_id
+        self.environment = environment
         self.base = BaseHandler(db, admin_user_id, environment, telegram_token)
         self.group_id = int(os.environ.get("DEFAULT_GROUP_ID") or 0)
-        self.queue_url = os.environ.get("MEMBER_CHECK_QUEUE_URL")
+        self.check_function_arn = os.environ.get("MEMBER_CHECK_FUNCTION_ARN")
+        self.scheduler_role_arn = os.environ.get("MEMBER_CHECK_ROLE_ARN")
         # A bot token starts with the bot's own id ("123456:ABC...")
         prefix = (telegram_token or "").split(":", 1)[0]
         self.bot_id = int(prefix) if prefix.isdigit() else None
@@ -118,14 +122,27 @@ class MemberGate:
         return True
 
     def _schedule_check(self, chat_id: int, user_id: int) -> bool:
-        if not self.queue_url:
-            logger.error("MEMBER_CHECK_QUEUE_URL is not set; new members cannot be checked")
+        """A one-time EventBridge Scheduler schedule that calls the member-check Lambda in two minutes and then
+        deletes itself. Nothing runs (or costs anything) while nobody joins."""
+        if not (self.check_function_arn and self.scheduler_role_arn):
+            logger.error("MEMBER_CHECK_FUNCTION_ARN or MEMBER_CHECK_ROLE_ARN is not set; new members cannot be checked")
             return False
+        now = datetime.now(UTC)
+        at = (now + timedelta(seconds=CHECK_DELAY_SECONDS)).strftime("%Y-%m-%dT%H:%M:%S")
         try:
-            boto3.client("sqs").send_message(
-                QueueUrl=self.queue_url,
-                MessageBody=json.dumps({"chat_id": chat_id, "user_id": user_id}),
-                DelaySeconds=CHECK_DELAY_SECONDS,
+            boto3.client("scheduler").create_schedule(
+                # Unique per join (a member may join again before the previous schedule ran); at most 64 characters
+                Name=f"ubbc-bot-{self.environment}-member-{abs(chat_id)}-{user_id}-{int(now.timestamp())}",
+                ScheduleExpression=f"at({at})",
+                ScheduleExpressionTimezone="UTC",
+                FlexibleTimeWindow={"Mode": "OFF"},
+                ActionAfterCompletion="DELETE",
+                Target={
+                    "Arn": self.check_function_arn,
+                    "RoleArn": self.scheduler_role_arn,
+                    "Input": json.dumps({"chat_id": chat_id, "user_id": user_id}),
+                    "RetryPolicy": {"MaximumRetryAttempts": 3, "MaximumEventAgeInSeconds": 3600},
+                },
             )
             return True
         except Exception as e:
