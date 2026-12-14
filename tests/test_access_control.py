@@ -98,6 +98,7 @@ class TestEditReplyAccess:
         service.media_handler = Mock()
         service._register_customer_if_needed = Mock()
         service._handle_edit_reply = Mock(return_value={"status": "handled"})
+        service.member_gate = Mock(**{"owns_callback.return_value": False, "guards.return_value": False})
         return service
 
     def _message(self, user_id, chat_id=-100123, text="reply text"):
@@ -149,6 +150,7 @@ class TestUpdateDeduplication:
         service.command_router = Mock()
         service.callback_handler = Mock()
         service._register_customer_if_needed = Mock()
+        service.member_gate = Mock(**{"owns_callback.return_value": False, "guards.return_value": False})
         return service
 
     def test_first_delivery_processed(self):

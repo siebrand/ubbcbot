@@ -27,7 +27,8 @@ client for messages sent from the admin's own Telegram account.
     stored prompt type that nothing answers.
 - Handlers: `src/handlers/admin/**`, `src/handlers/customer/**`, all subclass `handlers/base_handler.py`
 - Data: `services/database.py` facade → `repositories/*` (one per DynamoDB table); models and status enums in `models/entities.py`
-- Async Lambdas: `notification_sender.py` (offer broadcasts), `message_sender.py` (bot or admin account)
+- Async Lambdas: `notification_sender.py` (offer broadcasts), `message_sender.py` (bot or admin account),
+  `member_check.py` (removes new group members who did not tap the welcome button; fed by a delayed SQS queue)
 - Public read-only API: `handlers/api/offers.py` (`GET /offers`, same API Gateway as the webhook)
 - Status flows: Box open→full→ordered→delivered; Order pending→ordered→ready_for_labeling→labeling_completed→awaiting_payment→completed (or cancelled)
 
@@ -40,6 +41,9 @@ client for messages sent from the admin's own Telegram account.
 - A new typed command is a line in `COMMAND_ROUTES`; `admin_only=True` (`admin_command`) is the safe choice. Never add
   a command as a branch in `CommandRouter`: the single flag is what keeps the admin check in one place.
 - Handlers that take only `chat_id` cannot check the caller: never expose them without a gate in front.
+- One button skips the router: the welcome button for new group members (`member_ok_<id>`, `services/member_gate.py`).
+  Those members are not approved, so `BotService` sends it to the `MemberGate`, which only lets that member (or the
+  admin) use it. Whoever does not tap it within 2 minutes is banned (SQS delay → `member_check.py` Lambda).
 - Customers must be `approved` to order; `handle_create_order` enforces this for every entry point.
 - Edit contexts (admin text prompts) are only created for, and consumed in, the admin's private chat. Admin
   commands and admin button taps in a group are answered in the private chat, in every environment.

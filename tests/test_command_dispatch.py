@@ -704,6 +704,9 @@ def make_bot(approved_customer_ids=(APPROVED_ID,)):
     bot._expire_exports_on_admin_update = Mock()
     bot._register_customer_if_needed = Mock()
     bot._handle_edit_reply = Mock(return_value={"status": "edit_reply"})
+    bot.member_gate = Mock()
+    bot.member_gate.owns_callback.return_value = False
+    bot.member_gate.guards.return_value = False
     return bot
 
 

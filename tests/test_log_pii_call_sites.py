@@ -30,6 +30,7 @@ def bot():
     service.user_commands = Mock()
     service.media_handler = Mock()
     service.handlers = {"supplier": Mock(), "offer": Mock(), "user": Mock()}
+    service.member_gate = Mock(**{"owns_callback.return_value": False, "guards.return_value": False})
     return service
 
 

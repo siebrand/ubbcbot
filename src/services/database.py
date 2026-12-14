@@ -28,6 +28,7 @@ from repositories.notification_repository import NotificationRepository
 from repositories.offer_repository import OfferRepository
 from repositories.order_history_repository import OrderHistoryRepository
 from repositories.order_repository import OrderRepository
+from repositories.pending_member_repository import PendingMemberRepository
 from repositories.processed_update_repository import ProcessedUpdateRepository
 from repositories.supplier_repository import SupplierRepository
 from repositories.system_repository import SystemRepository
@@ -71,6 +72,7 @@ class DynamoDBService:
         self.bin_rule_repo = BinRuleRepository()
         self.feedback_repo = FeedbackRepository()
         self.processed_update_repo = ProcessedUpdateRepository()
+        self.pending_member_repo = PendingMemberRepository()
         self.purchase_events = PurchaseEvents(self.order_history_repo, self.offer_repo)
 
     def _get_next_offer_id(self) -> int:
@@ -515,6 +517,17 @@ class DynamoDBService:
     def mark_update_processed(self, update_id: int) -> bool:
         """Return True if this update_id is seen for the first time (see repository)."""
         return self.processed_update_repo.mark_processed(update_id)
+
+    # New group members who still have to tap the button of their welcome message
+    def add_pending_member(self, chat_id: int, user_id: int, welcome_message_id: int, name: str) -> bool:
+        return self.pending_member_repo.add(chat_id, user_id, welcome_message_id, name)
+
+    def get_pending_member(self, chat_id: int, user_id: int) -> dict[str, Any] | None:
+        return self.pending_member_repo.get(chat_id, user_id)
+
+    def claim_pending_member(self, chat_id: int, user_id: int) -> dict[str, Any] | None:
+        """Remove the pending member and return the record; None when someone else claimed it first"""
+        return self.pending_member_repo.claim(chat_id, user_id)
 
     def get_edit_context_by_chat_id(self, chat_id: int):
         return self.edit_context_repo.get_edit_context_by_chat_id(chat_id)

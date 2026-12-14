@@ -36,6 +36,7 @@ Telegram beer ordering bot with AWS serverless architecture.
     - Make the bot an admin with permissions:
         - Delete messages
         - Restrict members
+        - Ban users (new members who do not tap the welcome button are removed)
         - Pin messages
         - Manage video chats
 
@@ -62,6 +63,7 @@ Telegram beer ordering bot with AWS serverless architecture.
     - Make the bot an admin with permissions:
         - Delete messages
         - Restrict members
+        - Ban users (new members who do not tap the welcome button are removed)
         - Pin messages
         - Manage video chats
     - Consider adding to additional relevant groups (regional, special events)
@@ -327,6 +329,22 @@ See [docs/static-analysis.md](docs/static-analysis.md) for details.
 - **Parameter Store**: Secure token storage
 
 ## Features
+
+### New Group Members
+
+- **Why**: keep spam accounts out of the UBBC group.
+- **How**: when someone joins the group (`DEFAULT_GROUP_ID`), the bot welcomes them there in Dutch with a button ("✋ Ik
+  ben een mens"). Whoever does not tap it within 2 minutes is banned from the group (removed and blocked),
+  with all their messages in the group; the welcome message is deleted, and so is their customer record (with
+  their BIN rules and feedback, as `/delete_user` does) unless they have open orders or credit. The admin gets a
+  message either way.
+- **Not checked**: the admin, members the admin added, and approved customers who rejoin. Only the member
+  themselves (or the admin) can tap the button. A member is registered as a customer (and the admin asked to
+  approve them) once they have tapped it; until then, their messages to the bot in the group are ignored.
+- **Needs**: the bot is an admin of the group with the rights to ban users and delete messages.
+- **How it works**: the webhook stores the member in `pending-members` and puts a message on the `member-check`
+  SQS queue with a 2-minute delay; the `member-check` Lambda removes whoever is still pending
+  (`services/member_gate.py`).
 
 ### Personal Data Export
 

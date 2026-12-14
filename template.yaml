@@ -255,6 +255,7 @@ Resources:
           NOTIFICATION_LAMBDA_NAME: !Ref NotificationSender
           MESSAGE_SENDER_LAMBDA_NAME: !Ref MessageSender
           DATA_EXPORT_LAMBDA_NAME: !Ref DataExporter
+          MEMBER_CHECK_QUEUE_URL: !Ref MemberCheckQueue
       Events:
         WebhookApi:
           Type: Api
@@ -299,10 +300,15 @@ Resources:
                 - !GetAtt CustomerCreditsTable.Arn
                 - !GetAtt CreditTransactionsTable.Arn
                 - !Sub '${CreditTransactionsTable.Arn}/index/*'
+                - !GetAtt PendingMembersTable.Arn
         - S3CrudPolicy:
             BucketName: !Ref ImageBucket
         - Version: '2012-10-17'
           Statement:
+            - Effect: Allow
+              Action:
+                - sqs:SendMessage
+              Resource: !GetAtt MemberCheckQueue.Arn
             - Effect: Allow
               Action:
                 - ssm:GetParameter
@@ -402,6 +408,107 @@ Resources:
                 - logs:CreateLogStream
                 - logs:PutLogEvents
               Resource: !GetAtt MessageSenderLogGroup.Arn
+      Tags:
+        Project: UBBCBot
+        Environment: !Ref Environment
+        Owner: siebrand
+        CostCenter: personal
+        Application: ubbc-telegram-bot
+        ManagedBy: sam
+
+  # New group members: the webhook welcomes them and puts a check on this queue, delayed by two minutes
+  # (services/member_gate.py). Whoever has not tapped the welcome button by then is removed from the group.
+  MemberCheckQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub 'ubbc-bot-${Environment}-member-check'
+      VisibilityTimeout: 60
+      MessageRetentionPeriod: 3600
+      SqsManagedSseEnabled: true
+      Tags:
+        - Key: Project
+          Value: UBBCBot
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Owner
+          Value: siebrand
+        - Key: CostCenter
+          Value: personal
+        - Key: Application
+          Value: ubbc-telegram-bot
+        - Key: ManagedBy
+          Value: sam
+
+  MemberCheckLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/ubbc-bot-${Environment}-member-check'
+      RetentionInDays: 7
+      LogGroupClass: STANDARD
+      Tags:
+        - Key: Project
+          Value: UBBCBot
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Owner
+          Value: siebrand
+        - Key: CostCenter
+          Value: personal
+        - Key: Application
+          Value: ubbc-telegram-bot
+        - Key: ManagedBy
+          Value: sam
+
+  MemberCheck:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'ubbc-bot-${Environment}-member-check'
+      CodeUri: src/
+      Handler: member_check.lambda_handler
+      Timeout: 30
+      Events:
+        MemberCheckQueue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt MemberCheckQueue.Arn
+            BatchSize: 10
+      Policies:
+        - SQSPollerPolicy:
+            QueueName: !GetAtt MemberCheckQueue.QueueName
+        - Version: '2012-10-17'
+          Statement:
+            # Claim the pending member; read and delete the customer as /delete_user does (with BIN rules and
+            # feedback; orders and credit are only read, to see whether the customer may be deleted)
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:DeleteItem
+                - dynamodb:BatchWriteItem
+              Resource:
+                - !GetAtt PendingMembersTable.Arn
+                - !GetAtt CustomersTable.Arn
+                - !Sub '${CustomersTable.Arn}/index/*'
+                - !GetAtt BinRulesTable.Arn
+                - !Sub '${BinRulesTable.Arn}/index/*'
+                - !GetAtt FeedbackTable.Arn
+                - !Sub '${FeedbackTable.Arn}/index/*'
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+              Resource:
+                - !Sub '${OrdersTable.Arn}/index/*'
+                - !GetAtt CustomerCreditsTable.Arn
+            - Effect: Allow
+              Action:
+                - ssm:GetParameter
+              Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/ubbc-bot/${Environment}/telegram-bot-token'
+            - Effect: Allow
+              Action:
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource: !GetAtt MemberCheckLogGroup.Arn
       Tags:
         Project: UBBCBot
         Environment: !Ref Environment
@@ -821,6 +928,34 @@ Resources:
           AttributeType: S
       KeySchema:
         - AttributeName: update_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      Tags:
+        - Key: Project
+          Value: UBBCBot
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Owner
+          Value: siebrand
+        - Key: CostCenter
+          Value: personal
+        - Key: Application
+          Value: ubbc-telegram-bot
+        - Key: ManagedBy
+          Value: sam
+
+  PendingMembersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'ubbc-bot-${Environment}-pending-members'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: member_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: member_key
           KeyType: HASH
       TimeToLiveSpecification:
         AttributeName: ttl

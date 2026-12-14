@@ -316,4 +316,12 @@ def dynamodb(aws_credentials):
             ProvisionedThroughput={"ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
         )
 
+        # Create pending-members table (new group members who have not tapped the welcome button yet)
+        dynamodb.create_table(
+            TableName="ubbc-bot-test-pending-members",
+            KeySchema=[{"AttributeName": "member_key", "KeyType": "HASH"}],
+            AttributeDefinitions=[{"AttributeName": "member_key", "AttributeType": "S"}],
+            ProvisionedThroughput={"ReadCapacityUnits": 5, "WriteCapacityUnits": 5},
+        )
+
         yield dynamodb

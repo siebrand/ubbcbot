@@ -34,6 +34,7 @@ from services.callback_handler import CallbackHandler
 from services.command_router import CommandRouter
 from services.database import DynamoDBService
 from services.media_handler import MediaHandler
+from services.member_gate import MemberGate
 from services.routing.edit_reply_table import ANSWER_ROUTES, PromptAnswer
 from services.user_cache import UserCache
 
@@ -199,6 +200,7 @@ class BotService:
 
         # Shared BaseHandler for ad-hoc messaging/translation helpers in this service
         self.base_handler = BaseHandler(self.db, self.admin_user_id, self.environment, self.telegram_token)
+        self.member_gate = MemberGate(self.db, self.admin_user_id, self.environment, self.telegram_token)
 
     def process_update(self, update: dict[str, Any]) -> dict[str, Any]:
         """Process incoming Telegram update"""
@@ -220,7 +222,15 @@ class BotService:
 
             # Handle callback queries (inline button presses)
             if "callback_query" in update:
-                return self.callback_handler.handle_callback_query(update["callback_query"])
+                query = update["callback_query"]
+                # The welcome button for new group members: they are not approved yet, so it cannot go through
+                # the callback router. The gate checks that the tapper is the member it is for.
+                if self.member_gate.owns_callback(query.get("data")):
+                    result = self.member_gate.handle_callback(query)
+                    if result.get("status") == "member_verified" and query["from"]["id"] == result.get("user_id"):
+                        self._register_customer_if_needed(query["from"])
+                    return result
+                return self.callback_handler.handle_callback_query(query)
 
             if "message" not in update:
                 return {"status": "ignored"}
@@ -230,6 +240,15 @@ class BotService:
             user_id = message["from"]["id"]
             message_id = message.get("message_id")
             text = message.get("text", "")
+
+            # New members of the group are welcomed and checked; they are registered once they tapped the button
+            if self.member_gate.guards(chat_id):
+                if "new_chat_members" in message:
+                    return self.member_gate.handle_new_members(message)
+                if "left_chat_member" in message:
+                    return self.member_gate.handle_member_left(message)
+                if self.member_gate.is_pending(chat_id, user_id):
+                    return {"status": "pending_member"}
 
             # Log incoming command
             if text.startswith("/"):
