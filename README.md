@@ -309,7 +309,7 @@ has every admin command.
   customer
 - `/bin_help` - A link to the BIN help page (`GET /bin-help`, in Dutch, served like the privacy statement; source
   `src/handlers/api/resources/bin_help.md`). `/bin`, the `/bin_add` examples and its errors end with the link too
-- `/pause <days>` - Stop yourself from ordering for 1 to 365 days, after a confirmation (answered in the private chat;
+- `/pause <days>` - Stop yourself from ordering for 1 to 30 days, after a confirmation (answered in the private chat;
   the button only works for the customer who asked). Until then every order is refused (command, button, deep link)
   and your BIN rules buy nothing (the admin's publish summary lists you as paused). A new `/pause` can only make a
   running pause longer; only the admin ends it early (`/remove_pause`). The admin is told of every pause. Orders the

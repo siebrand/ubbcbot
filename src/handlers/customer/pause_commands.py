@@ -18,7 +18,7 @@ from utils.timezone import to_cet_string
 logger = logging.getLogger()
 
 DAY_SECONDS = 24 * 60 * 60
-MAX_PAUSE_DAYS = 365
+MAX_PAUSE_DAYS = 30
 
 
 def running_pause(customer, now: float) -> int | None:

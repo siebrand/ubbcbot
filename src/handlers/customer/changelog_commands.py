@@ -11,7 +11,7 @@ class ChangelogCommands(BaseHandler):
                 "title": "From 2026-12-01",
                 "content": """<b>User-Facing Updates</b>
 • <b>Offers Delivered in Parts</b> - When an offer you ordered is delivered in two parts, or not all of it arrived, the admin can split it in two offers. You get one message with what you had, what you have now and the new total
-• <b>New: /pause</b> - Take a break from ordering: <code>/pause &lt;days&gt;</code> (1 to 365) stops every order of yours, also your BIN rules, after you confirm. A new pause can only make it longer; only the admin can end it early
+• <b>New: /pause</b> - Take a break from ordering: <code>/pause &lt;days&gt;</code> (1 to 30) stops every order of yours, also your BIN rules, after you confirm. A new pause can only make it longer; only the admin can end it early
 
 <b>Admin-Facing Updates</b>
 • <b>New /remove_pause Command</b> - End a customer's pause early: <code>/remove_pause &lt;customer&gt;</code> matches only paused customers (a button each when there are several) and asks for a confirmation; the customer is told. You get a message for every pause, and the publish summary names paused customers whose BIN rules bought nothing
