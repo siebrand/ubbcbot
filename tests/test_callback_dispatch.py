@@ -258,9 +258,17 @@ CMD = [
     (f"feedback_remove_{CID}_2_a", C("admin_feedback", call.handle_remove_feedback(CHAT, CID, 2, True))),
     (f"feedback_done_{CID}_1", C("admin_feedback", call.handle_close_feedback(CHAT, CID, "done", 1, False))),
     (f"feedback_reject_{CID}_3_a", C("admin_feedback", call.handle_close_feedback(CHAT, CID, "rejected", 3, True))),
-    (
+    (  # an older button: all rules, the first page
         "bin_admin_remove_0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
-        C("admin_bin", call.handle_admin_remove_rule(CHAT, "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")),
+        C("admin_bin", call.handle_admin_remove_rule(CHAT, "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", "a", 1)),
+    ),
+    (
+        "bin_admin_remove_0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0_c_3",
+        C("admin_bin", call.handle_admin_remove_rule(CHAT, "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", "c", 3)),
+    ),
+    (
+        "bin_admin_remove_0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0_a_2",
+        C("admin_bin", call.handle_admin_remove_rule(CHAT, "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", "a", 2)),
     ),
     ("cmd:approve_user", Prompt("approve_user_input")),
     ("cmd:user_status", Prompt("user_status_input")),
@@ -491,6 +499,14 @@ class TestCustomerBin:
         env = make_env()
 
         tap(env, f"bin_remove_{RULE_ID}", user_id=CUSTOMER_ID)
+
+        env.handler._delete_message.assert_called_once()
+
+    @pytest.mark.parametrize("data", ["page_bins_2", f"page_bins_{CID}_2", f"bin_admin_remove_{RULE_ID}_c_2"])
+    def test_a_page_or_a_removal_under_bins_replaces_the_list(self, data):
+        env = make_env()
+
+        tap(env, data)
 
         env.handler._delete_message.assert_called_once()
 

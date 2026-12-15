@@ -182,10 +182,13 @@ class CallbackHandler:
             ),
             keyboard=DELETE_MESSAGE,
         )
-        # 🗑 under /bins (admin only): any rule, then the list again
+        # 🗑 under /bins (admin only): any rule, then the same list (c: that customer's, a: all) at the same page.
+        # Older buttons carry neither: all rules, the first page.
         self.router.register(
-            r"^bin_admin_remove_([0-9a-f-]+)$",
-            lambda match, ctx: self.handlers["admin_bin"].handle_admin_remove_rule(ctx["chat_id"], match.group(1)),
+            r"^bin_admin_remove_([0-9a-f-]+?)(?:_([ca])_(\d+))?$",
+            lambda match, ctx: self.handlers["admin_bin"].handle_admin_remove_rule(
+                ctx["chat_id"], match.group(1), match.group(2) or "a", int(match.group(3) or 1)
+            ),
             keyboard=DELETE_MESSAGE,
         )
         # BIN in a draft offer (admin only): leave out all, or one customer; each tap draws the edit interface again.
@@ -610,13 +613,16 @@ class CallbackHandler:
             ),
         )
         register(r"^page_(?:list_)?user_orders_(.+)_(\d+)$", self._user_orders_page)
-        register(
+        # /bins: another page replaces the list, so the chat does not fill up with pages
+        self.router.register(
             r"^page_bins_(\d+)$",
             lambda m, ctx: self.handlers["admin_bin"].handle_bins_page(ctx["chat_id"], int(m.group(1))),
+            keyboard=DELETE_MESSAGE,
         )
-        register(
+        self.router.register(
             r"^page_bins_([0-9a-f-]+)_(\d+)$",
             lambda m, ctx: self.handlers["admin_bin"].handle_bins_page(ctx["chat_id"], int(m.group(2)), m.group(1)),
+            keyboard=DELETE_MESSAGE,
         )
 
         register(

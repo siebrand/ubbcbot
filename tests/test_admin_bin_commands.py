@@ -251,14 +251,15 @@ class TestBins:
         r2 = add_rule(db, jan.customer_id, "kromme", age=3, created_by="admin", note="PM & co")
         r3 = add_rule(db, jan.customer_id, "tommie", age=2)
 
-        assert handler.handle_bins(ADMIN_ID, []) == {"status": "success", "rules": 3}
+        assert handler.handle_bins(ADMIN_ID, []) == {"status": "success", "rules": 3, "page": 1}
 
         text = last_text(handler)
         assert text.index("<b>Jan Jansen</b>") < text.index("1. 1× <code>tommie</code>")
         assert text.index("2. 1× <code>kromme</code>") < text.index("<b>Piet</b>") < text.index("3. 1× <code>alvinne")
         assert "📝 PM &amp; co" in text
         assert f"({handler._t('bin_added_by_admin', ADMIN_ID)})" in text
-        assert callbacks(handler) == [f"bin_admin_remove_{r.rule_id}" for r in (r3, r2, r1)]
+        # Each 🗑 carries the list it is in (a: all rules) and the page
+        assert callbacks(handler) == [f"bin_admin_remove_{r.rule_id}_a_1" for r in (r3, r2, r1)]
 
     def test_paginated(self, db, handler, jan):
         for age in range(12):
@@ -273,11 +274,28 @@ class TestBins:
         assert handler.handle_bins_page(ADMIN_ID, 1)["rules"] == 12
         assert "page_bins_2" in callbacks(handler)
 
+    def test_first_and_last_page_buttons(self, db, handler, jan):
+        for age in range(31):
+            add_rule(db, jan.customer_id, f"word{age}", age=age)
+
+        handler.handle_bins_page(ADMIN_ID, 2)
+
+        pages = [data for data in callbacks(handler) if data.startswith("page_")]
+        # ⏮️ ◀️ 2/4 ▶️ ⏭️
+        assert pages[:5] == ["page_bins_1", "page_bins_1", "page_info", "page_bins_3", "page_bins_4"]
+
+    def test_a_page_past_the_end_is_the_last_page(self, db, handler, jan):
+        for age in range(12):
+            add_rule(db, jan.customer_id, f"word{age}", age=age)
+
+        assert handler.handle_bins_page(ADMIN_ID, 9)["page"] == 2
+        assert "12. 1× <code>word11</code>" in last_text(handler)
+
     def test_one_customer(self, db, handler, jan):
         add_rule(db, jan.customer_id, "tommie")
         add_rule(db, add_customer(db, 102, "Piet").customer_id, "alvinne")
 
-        assert handler.handle_bins(ADMIN_ID, ["jansen"]) == {"status": "success", "rules": 1}
+        assert handler.handle_bins(ADMIN_ID, ["jansen"]) == {"status": "success", "rules": 1, "page": 1}
 
         text = last_text(handler)
         assert text.startswith(handler._t("bins_header_customer", ADMIN_ID, name="Jan Jansen", count=1))
@@ -334,7 +352,37 @@ class TestAdminRemove:
         assert db.get_bin_rule(gone.rule_id) is None
         removed = handler._t("bin_admin_removed", ADMIN_ID, name="Jan Jansen", quantity=2, rule="tommie")
         assert last_text(handler).startswith(removed)
-        assert callbacks(handler) == [f"bin_admin_remove_{kept.rule_id}"]
+        assert callbacks(handler) == [f"bin_admin_remove_{kept.rule_id}_a_1"]
+
+    def test_removed_from_one_customers_list_that_list_comes_back(self, db, handler, jan):
+        gone = add_rule(db, jan.customer_id, "tommie")
+        kept = add_rule(db, jan.customer_id, "alvinne", age=1)
+        add_rule(db, add_customer(db, 102, "Piet").customer_id, "kriek")
+
+        handler.handle_admin_remove_rule(ADMIN_ID, gone.rule_id, "c", 1)
+
+        text = last_text(handler)
+        assert handler._t("bins_header_customer", ADMIN_ID, name="Jan Jansen", count=1) in text
+        assert "kriek" not in text  # not every customer's rules
+        assert callbacks(handler) == [f"bin_admin_remove_{kept.rule_id}_c_1"]
+
+    def test_the_last_rule_of_a_customer_removed(self, db, handler, jan):
+        gone = add_rule(db, jan.customer_id, "tommie")
+        add_rule(db, add_customer(db, 102, "Piet").customer_id, "kriek")
+
+        handler.handle_admin_remove_rule(ADMIN_ID, gone.rule_id, "c", 1)
+
+        assert last_text(handler).endswith(handler._t("bins_empty_customer", ADMIN_ID, name="Jan Jansen"))
+
+    def test_the_same_page_comes_back_or_the_last_one(self, db, handler, jan):
+        rules = [add_rule(db, jan.customer_id, f"word{age}", age=age) for age in range(21)]
+
+        assert handler.handle_admin_remove_rule(ADMIN_ID, rules[12].rule_id, "a", 2) == {"status": "success"}
+        assert "11. 1× <code>word10</code>" in last_text(handler)  # page 2
+
+        handler.handle_admin_remove_rule(ADMIN_ID, rules[20].rule_id, "a", 3)  # page 3 is gone now
+        assert "page_info" in callbacks(handler)
+        assert "19. 1× <code>word19</code>" in last_text(handler)  # the last page: 2
 
     def test_the_customer_is_told(self, db, handler, jan):
         rule = add_rule(db, jan.customer_id, "tommie", quantity=2)

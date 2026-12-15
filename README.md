@@ -213,7 +213,9 @@ has every admin command.
   a rule. The customer is told (not a guest)
 - `/bins [customer]` - All BIN rules grouped by customer, or those of one customer, with the notes and a 🗑 per rule
   (paginated, also the BIN button in the Users section of `/admin`; more than one matching customer: a button per
-  customer). The customer is told when the admin removes one of their rules
+  customer). The customer is told when the admin removes one of their rules. After a 🗑 the same list comes back
+  (that customer's rules, or all) at the same page, or the last one; ⏮️ ◀️ ▶️ ⏭️ and page numbers replace the list
+  instead of adding a message
 - `/feedback [all]` - The open bug reports (`/bug`) and ideas (`/idea`) of customers, newest first, 4 per page, each
   with the customer, the time and the text (escaped) (also the 💬 button in the Users section of `/admin`). Each open
   one has three buttons: ✅ done (closed, the customer is thanked), 🚫 rejected (closed, the customer is told it will

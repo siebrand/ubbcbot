@@ -17,6 +17,9 @@ logger = logging.getLogger()
 
 BIN_FOR_SELECT = "bin_for_customer_select"  # edit context: the rule of a /bin_for that waits for the customer choice
 MAX_CHOICES = 10  # customers offered as a button when a name matches more than one
+# The list a 🗑 under /bins was tapped in (in its button data): one customer's rules, or all rules
+SCOPE_CUSTOMER = "c"
+SCOPE_ALL = "a"
 
 _NOTE = re.compile(r"(?:^|\s)note:", re.IGNORECASE)
 
@@ -157,6 +160,8 @@ class AdminBinCommands(BinMessages):
         return self._send_bins(chat_id, page, customer_id)
 
     def _send_bins(self, chat_id: int, page: int, customer_id: str | None, prefix: str = "") -> dict[str, Any]:
+        """All rules, or those of one customer (``customer_id``), RULES_PER_PAGE to a page; a page past the end is the
+        last one (after a removal). Each 🗑 carries the list and the page, so the same list comes back after it."""
         rules = self.db.list_bin_rules_by_customer(customer_id) if customer_id else self.db.list_bin_rules()
         if rules is None:
             self._send_message(chat_id, prefix + self._t("bin_read_failed", chat_id), parse_mode="HTML")
@@ -176,7 +181,10 @@ class AdminBinCommands(BinMessages):
             return names[rule.customer_id].casefold(), rule.customer_id, rule.created_at
 
         numbered = list(enumerate(sorted(rules, key=by_customer), 1))
-        page_items, total_pages = PaginationUtils.paginate_list(numbered, page, RULES_PER_PAGE)
+        total_pages = (len(numbered) + RULES_PER_PAGE - 1) // RULES_PER_PAGE
+        page = min(max(page, 1), total_pages)
+        page_items, _ = PaginationUtils.paginate_list(numbered, page, RULES_PER_PAGE)
+        scope = SCOPE_CUSTOMER if customer_id else SCOPE_ALL
 
         if customer_id:
             header = self._t("bins_header_customer", chat_id, name=names[customer_id], count=len(rules))
@@ -190,13 +198,14 @@ class AdminBinCommands(BinMessages):
                 current = rule.customer_id
                 lines.append(f"<b>{names[current]}</b>")
             lines.append(self.rule_line(number, rule, chat_id))
-            buttons.append({"text": f"🗑 {number}", "callback_data": f"bin_admin_remove_{rule.rule_id}"})
+            data = f"bin_admin_remove_{rule.rule_id}_{scope}_{page}"
+            buttons.append({"text": f"🗑 {number}", "callback_data": data})
         lines.append(self._t("bins_footer", chat_id))
 
-        pages = PaginationUtils.build_pagination_keyboard(page, total_pages, "bins", customer_id or "")
+        pages = PaginationUtils.build_pagination_keyboard(page, total_pages, "bins", customer_id or "", enhanced=True)
         keyboard = {"inline_keyboard": self.remove_keyboard(buttons) + pages["inline_keyboard"]}
         self._send_message(chat_id, prefix + "\n\n".join(lines), parse_mode="HTML", reply_markup=keyboard)
-        return {"status": "success", "rules": len(rules)}
+        return {"status": "success", "rules": len(rules), "page": page}
 
     def _customer_names(self, customer_ids: set[str]) -> dict[str, str]:
         """Customer ID → full name (escaped), or "unknown customer" for a record that no longer exists"""
@@ -209,13 +218,18 @@ class AdminBinCommands(BinMessages):
                 names[customer_id] = self._t("bin_unknown_customer", self.admin_user_id, customer_id=customer_id[:8])
         return names
 
-    def handle_admin_remove_rule(self, chat_id: int, rule_id: str) -> dict[str, Any]:
-        """🗑 under /bins (bin_admin_remove_<rule_id>): remove any rule, then the list again"""
+    def handle_admin_remove_rule(
+        self, chat_id: int, rule_id: str, scope: str = SCOPE_ALL, page: int = 1
+    ) -> dict[str, Any]:
+        """🗑 under /bins (bin_admin_remove_<rule_id>_<scope>_<page>): remove any rule, then the list it was tapped
+        in again at the same page: that customer's rules (scope c) or all rules (scope a). Older buttons carry no
+        scope: all rules, the first page."""
         rule = self.db.get_bin_rule(rule_id)
-        if not rule:
-            return self._send_bins(chat_id, 1, None, self._t("bin_rule_not_found", chat_id) + "\n\n")
+        if not rule:  # whose list it was is unknown now: all rules
+            return self._send_bins(chat_id, page, None, self._t("bin_rule_not_found", chat_id) + "\n\n")
+        list_customer = rule.customer_id if scope == SCOPE_CUSTOMER else None
         if not self.db.delete_bin_rule(rule.rule_id):
-            return self._send_bins(chat_id, 1, None, self._t("bin_remove_failed", chat_id) + "\n\n")
+            return self._send_bins(chat_id, page, list_customer, self._t("bin_remove_failed", chat_id) + "\n\n")
 
         logger.info(f"BIN rule {rule.rule_id} removed by the admin")
         self._tell_customer(self.db.get_customer(rule.customer_id), "bin_customer_notice_removed", rule)
@@ -223,7 +237,7 @@ class AdminBinCommands(BinMessages):
         removed = self._t(
             "bin_admin_removed", chat_id, name=name, quantity=rule.quantity, rule=self._escape_html(rule.condition)
         )
-        self._send_bins(chat_id, 1, None, removed + "\n\n")
+        self._send_bins(chat_id, page, list_customer, removed + "\n\n")
         return {"status": "success"}
 
     # --- /bin_test ----------------------------------------------------------------------------------------
