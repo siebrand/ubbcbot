@@ -400,11 +400,17 @@ class BaseHandler:
         return candidates + ", …" if len(matches) > limit else candidates
 
     def _find_customer_with_disambiguation(
-        self, identifier: str, chat_id: int, callback_prefix: str, status_filter: str | None = None
+        self,
+        identifier: str,
+        chat_id: int,
+        callback_prefix: str,
+        status_filter: str | None = None,
+        only=None,
+        not_found_key: str = "user_not_found",
     ):
-        """Find customer with disambiguation UI if multiple matches"""
+        """Find customer with disambiguation UI if multiple matches (see ValidationUtils for ``only``)"""
         customer, error = self.validator.find_customer_with_disambiguation(
-            identifier, chat_id, callback_prefix, status_filter
+            identifier, chat_id, callback_prefix, status_filter, only=only, not_found_key=not_found_key
         )
 
         if error:

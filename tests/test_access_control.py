@@ -209,7 +209,7 @@ class TestOrderAuthorization:
 
     def test_approved_customer_can_order(self, handler):
         handler.db.get_customer_by_telegram_id.return_value = Mock(
-            customer_id="c1", authorization_status="approved", language="nl"
+            customer_id="c1", authorization_status="approved", language="nl", paused_until=None
         )
 
         result = handler.handle_create_order(-100123, 12345, ["1", "2"])

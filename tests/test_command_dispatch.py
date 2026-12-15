@@ -41,6 +41,7 @@ from handlers.customer.data_export_commands import DataExportCommands
 from handlers.customer.feedback_commands import CustomerFeedbackCommands
 from handlers.customer.info_commands import InfoCommands
 from handlers.customer.order_commands import CustomerOrderCommands
+from handlers.customer.pause_commands import PauseCommands
 from models.entities import AuthorizationStatus, Customer
 from services.bot_service import BotService
 from services.command_router import CommandRouter
@@ -74,6 +75,7 @@ HANDLER_CLASSES = {
     "labeling": LabelingCommands,
     "offer": OfferCommands,
     "offer_split": OfferSplitCommands,
+    "pause": PauseCommands,
     "report": ReportCommands,
     "supplier": SupplierCommands,
     "test": SetupDataCommands,
@@ -183,6 +185,7 @@ CUSTOMER_COMMANDS = [
     customer_row("/bin_help", "customer_bin", "handle_bin_help", T, U, ARGS),
     customer_row("/bug the button does nothing", "feedback", "handle_bug", T, U, ARGS),
     customer_row("/idea show the delivery date", "feedback", "handle_idea", T, U, ARGS),
+    customer_row("/pause 14", "pause", "handle_pause", P, U, ARGS),
 ]
 
 ADMIN_COMMANDS = [
@@ -240,6 +243,7 @@ ADMIN_COMMANDS = [
     admin_row("/delete_user jan", "user", "handle_delete_user", AD, ARGS),
     admin_row("/export_user_data jan", "data_export", "handle_export_user_data", AD, ARGS),
     admin_row("/clear_data_export jan", "data_export", "handle_clear_data_export", AD, ARGS),
+    admin_row("/remove_pause jan", "pause", "handle_remove_pause", AD, ARGS),
     admin_row("/update_user_first_name c1 Jan", "user", "handle_update_user_first_name", AD, ARGS),
     admin_row("/update_user_last_name c1 Jansen", "user", "handle_update_user_last_name", AD, ARGS),
     admin_row("/list_users", "user", "handle_list_users", AD, 1, "all", None),

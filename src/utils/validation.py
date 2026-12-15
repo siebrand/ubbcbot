@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from typing import Any
 
 from models.entities import AuthorizationStatus
@@ -91,10 +92,19 @@ class ValidationUtils:
         return customers
 
     def find_customer_with_disambiguation(
-        self, identifier: str, chat_id: int, callback_prefix: str, status_filter: str | None = None
+        self,
+        identifier: str,
+        chat_id: int,
+        callback_prefix: str,
+        status_filter: str | None = None,
+        only: Callable[[Any], bool] | None = None,
+        not_found_key: str = "user_not_found",
     ) -> tuple[Any | None, dict[str, Any] | None]:
-        """Find customer with disambiguation UI if multiple matches"""
+        """Find customer with disambiguation UI if multiple matches. ``only``: of the customers with the status, the
+        ones that may match (the paused ones for /remove_pause); ``not_found_key``: the text when none matches."""
         all_customers = self.load_customers(status_filter)
+        if only is not None:
+            all_customers = [customer for customer in all_customers if only(customer)]
 
         matches = self.match_customers(identifier, all_customers)
 
@@ -104,7 +114,7 @@ class ValidationUtils:
             }
             return None, {
                 "status": "user_not_found",
-                "message": self._t("user_not_found", chat_id, identifier=identifier),
+                "message": self._t(not_found_key, chat_id, identifier=identifier),
                 "keyboard": keyboard,
             }
 

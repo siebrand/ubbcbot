@@ -131,6 +131,11 @@ class Customer:
     contact_info: str | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     last_data_export_at: int | None = None  # Epoch seconds of the last /my_data export (monthly limit)
+    paused_until: int | None = None  # Epoch seconds: until then the customer cannot order (/pause, /remove_pause)
+
+    def is_paused(self, now: float) -> bool:
+        """Whether the customer's own /pause is still running at ``now`` (epoch seconds)"""
+        return self.paused_until is not None and int(self.paused_until) > now
 
 
 @dataclass

@@ -242,6 +242,8 @@ has every admin command.
 - `/delete_user <username|customer_id>` - Delete a customer record (right to be forgotten), and the customer's BIN rules, bug reports and ideas. Refused while the customer has orders that are not completed or cancelled (not yet delivered and/or unpaid) or a non-zero credit balance. Orders, credit transactions and purchase history are kept
 - `/export_user_data <username|customer_id>` - Build the personal data export (zip with JSON, see "Personal Data Export") of a customer for an access request. Sent to the admin's private chat, not limited to once a month, and removed after an hour
 - `/clear_data_export <username|customer_id>` - Clear a customer's last data export time so they can use `/my_data` again before the 30 days are over (the customer's own data and past exports are untouched)
+- `/remove_pause <username|customer_id>` - End a customer's pause (`/pause`) early. Only paused customers match the
+  name; with more than one, pick from the list. After a confirmation the customer can order again and is told
 - `/process_delivery` - Process wholesale deliveries and manage delivery status
 - `/revert_delivery <offer_id>` - Set a delivery that did not really arrive (wrong product) back to waiting for the
   wholesaler: the delivered boxes and their ready-for-labeling or labeled orders become ordered again (nothing
@@ -307,6 +309,11 @@ has every admin command.
   customer
 - `/bin_help` - A link to the BIN help page (`GET /bin-help`, in Dutch, served like the privacy statement; source
   `src/handlers/api/resources/bin_help.md`). `/bin`, the `/bin_add` examples and its errors end with the link too
+- `/pause <days>` - Stop yourself from ordering for 1 to 365 days, after a confirmation (answered in the private chat;
+  the button only works for the customer who asked). Until then every order is refused (command, button, deep link)
+  and your BIN rules buy nothing (the admin's publish summary lists you as paused). A new `/pause` can only make a
+  running pause longer; only the admin ends it early (`/remove_pause`). The admin is told of every pause. Orders the
+  admin places for you (`/create_order_for`, an import) are not stopped
 
 ## Static Analysis
 

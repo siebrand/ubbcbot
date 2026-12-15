@@ -45,7 +45,8 @@ client for messages sent from the admin's own Telegram account.
 - One button skips the router: the welcome button for new group members (`member_ok_<id>`, `services/member_gate.py`).
   Those members are not approved, so `BotService` sends it to the `MemberGate`, which only lets that member (or the
   admin) use it. Whoever does not tap it within 2 minutes is banned (one-time schedule → `member_check.py` Lambda).
-- Customers must be `approved` to order; `handle_create_order` enforces this for every entry point.
+- Customers must be `approved` and not paused (`/pause`, `Customer.paused_until`) to order; `handle_create_order`
+  enforces this for every entry point.
 - Edit contexts (admin text prompts) are only created for, and consumed in, the admin's private chat. Admin
   commands and admin button taps in a group are answered in the private chat, in every environment.
 

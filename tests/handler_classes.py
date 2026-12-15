@@ -23,6 +23,7 @@ from handlers.customer.data_export_commands import DataExportCommands
 from handlers.customer.feedback_commands import CustomerFeedbackCommands
 from handlers.customer.info_commands import InfoCommands
 from handlers.customer.order_commands import CustomerOrderCommands
+from handlers.customer.pause_commands import PauseCommands
 
 HANDLER_CLASSES = {
     "admin_bin": AdminBinCommands,
@@ -43,6 +44,7 @@ HANDLER_CLASSES = {
     "labeling": LabelingCommands,
     "offer": OfferCommands,
     "offer_split": OfferSplitCommands,
+    "pause": PauseCommands,
     "report": ReportCommands,
     "supplier": SupplierCommands,
     "test": SetupDataCommands,

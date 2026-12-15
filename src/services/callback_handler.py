@@ -12,8 +12,8 @@ logger = logging.getLogger()
 
 # Authorization: callback data is client-supplied, so the route a tap matches decides who may trigger it. A route
 # registered with customer=True is open to approved customers; every other route, and data that matches no route,
-# is admin-only. The customer routes are: order_, confirm_order_, view_offer_, cancel_confirmation, bin_remove_ and
-# the pages of the offer list, the changelog, the customer's own orders and the customer's own BIN rules.
+# is admin-only. The customer routes are: order_, confirm_order_, view_offer_, cancel_confirmation, bin_remove_,
+# pause_ok_ and the pages of the offer list, the changelog, the customer's own orders and the customer's own BIN rules.
 
 
 class CallbackHandler:
@@ -320,6 +320,23 @@ class CallbackHandler:
         self.router.register(
             r"^user_status_select_(.+)$",
             lambda match, ctx: self.handlers["user"].handle_user_status_select(ctx["chat_id"], match.group(1)),
+        )
+        # /pause: the customer confirms their own pause (the handler checks that the button is theirs)
+        self.router.register(
+            r"^pause_ok_(\d+)_(\d+)$",
+            lambda match, ctx: self.handlers["pause"].handle_confirm_pause(
+                ctx["reply_chat_id"], ctx["user_id"], int(match.group(1)), int(match.group(2))
+            ),
+            customer=True,
+        )
+        # /remove_pause (admin): the customer picked from the list, and the confirmation
+        self.router.register(
+            r"^unpause_select_(.+)$",
+            lambda match, ctx: self.handlers["pause"].handle_remove_pause_select(ctx["chat_id"], match.group(1)),
+        )
+        self.router.register(
+            r"^unpause_ok_(.+)$",
+            lambda match, ctx: self.handlers["pause"].handle_confirm_remove_pause(ctx["chat_id"], match.group(1)),
         )
         self.router.register(
             r"^clear_data_export_select_(.+)$",

@@ -1,6 +1,7 @@
 """Publishing an offer buys its BIN matches: before the offer is announced, oldest rule first, at most 3 per buy and
 without a cap on the total; the group reads about the buys after the offer itself"""
 
+import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -158,6 +159,31 @@ class TestBuying:
         assert len(summaries) == 1
         assert "• Anna — 2×" in summaries[0] and "• Bert — 1×" in summaries[0]
         assert offers._t("bin_summary_short", ADMIN_ID) not in summaries[0]
+
+    def test_a_paused_customer_buys_nothing_and_is_named_in_the_summary(self, db, offers):
+        anna = add_customer(db, 101, "Anna")
+        db.update_customer(anna.customer_id, {"paused_until": int(time.time()) + 3600})
+        add_rule(db, anna, quantity=2)
+        add_rule(db, add_customer(db, 102, "Bert"), age=1)
+        offer = add_draft(db, bin_skip=[anna.customer_id])  # left out too: still no "order it yourself" message
+
+        publish(offers, offer)
+
+        assert units(db, offer, anna) == 0
+        assert messages_to(101) == []
+        [summary] = [m for m in messages_to(ADMIN_ID) if m.startswith("🛒")]
+        assert offers._t("bin_summary_paused", ADMIN_ID) + "\n• Anna" in summary
+        assert "• Bert — 1×" in summary
+
+    def test_a_pause_that_ended_does_not_stop_a_buy(self, db, offers):
+        anna = add_customer(db, 101, "Anna")
+        db.update_customer(anna.customer_id, {"paused_until": int(time.time()) - 1})
+        add_rule(db, anna)
+        offer = add_draft(db)
+
+        publish(offers, offer)
+
+        assert units(db, offer, anna) == 1
 
     def test_one_buy_per_customer_with_the_highest_quantity(self, db, offers):
         anna = add_customer(db, 101, "Anna")

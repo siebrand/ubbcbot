@@ -45,6 +45,7 @@ HANDLER_KEYS = (
     "labeling",
     "offer",
     "offer_split",
+    "pause",
     "report",
     "supplier",
     "test",
@@ -250,6 +251,8 @@ CMD = [
     (f"bin_skip_7_{CID}", C("offer", call.handle_bin_skip(CHAT, "7", CID))),
     (f"bin_unskip_7_{CID}", C("offer", call.handle_bin_unskip(CHAT, "7", CID))),
     (f"bin_for_customer_{CID}", C("admin_bin", call.handle_bin_for_customer_select(CHAT, CID))),
+    (f"unpause_select_{CID}", C("pause", call.handle_remove_pause_select(CHAT, CID))),
+    (f"unpause_ok_{CID}", C("pause", call.handle_confirm_remove_pause(CHAT, CID))),
     ("cmd:feedback", C("admin_feedback", call.handle_feedback(CHAT, []))),
     (f"feedback_remove_{CID}_2", C("admin_feedback", call.handle_remove_feedback(CHAT, CID, 2, False))),
     (f"feedback_remove_{CID}_2_a", C("admin_feedback", call.handle_remove_feedback(CHAT, CID, 2, True))),
@@ -378,6 +381,8 @@ PAGE_CUSTOMER = [
     (f"page_my_orders_{OTHER_USER_ID}_2", Silent()),  # somebody else's orders: refused
     ("page_list_offers_sold_out_2", C("info", call.handle_list_offers(CUSTOMER_ID, CUSTOMER_ID, ["sold_out"], 2))),
     ("page_bin_2", C("customer_bin", call.handle_bin_page(CUSTOMER_ID, CUSTOMER_ID, 2))),  # always the tapper's own
+    # The handler checks that the user in the button is the one who taps
+    (f"pause_ok_{CUSTOMER_ID}_14", C("pause", call.handle_confirm_pause(CUSTOMER_ID, CUSTOMER_ID, CUSTOMER_ID, 14))),
 ]
 
 # /list_boxes pagination. These were broken before the pagination moved onto the router.
@@ -539,6 +544,7 @@ class TestAuthorization:
                 r"^page_changelog_(\d+)$",
                 r"^page_info$",
                 r"^page_list_offers(?:_(\w+))?_(\d+)$",
+                r"^pause_ok_(\d+)_(\d+)$",
                 r"^view_offer_(\d+)$",
             ]
         )
@@ -774,7 +780,7 @@ def _sample(expression: str, id_style: str) -> str:
     e = expression.lower()
     if "page" in e:
         return "2"
-    if any(word in e for word in ("offer_id", "quantity", "units", "total", "count", "boxes")):
+    if any(word in e for word in ("offer_id", "quantity", "units", "total", "count", "boxes", "days", "user_id")):
         return "7"
     return id_style
 

@@ -29,6 +29,7 @@ from handlers.customer.data_export_commands import DataExportCommands
 from handlers.customer.feedback_commands import CustomerFeedbackCommands
 from handlers.customer.info_commands import InfoCommands
 from handlers.customer.order_commands import CustomerOrderCommands
+from handlers.customer.pause_commands import PauseCommands
 from models.entities import Customer
 from services.callback_handler import CallbackHandler
 from services.command_router import CommandRouter
@@ -157,6 +158,7 @@ class BotService:
         self.customer_feedback_commands = CustomerFeedbackCommands(
             self.db, self.admin_user_id, self.environment, self.telegram_token
         )
+        self.pause_commands = PauseCommands(self.db, self.admin_user_id, self.environment, self.telegram_token)
 
     def _init_services(self):
         """Initialize service components"""
@@ -185,6 +187,7 @@ class BotService:
             "admin_feedback": self.admin_feedback_commands,
             "report": self.report_commands,
             "offer_split": self.offer_split_commands,
+            "pause": self.pause_commands,
         }
 
         self.handlers = handlers

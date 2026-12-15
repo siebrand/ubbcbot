@@ -140,6 +140,8 @@ COMMAND_ROUTES: dict[str, Route] = {
     "/bin_help": customer_command("customer_bin", "handle_bin_help", target_user_rest),
     "/bug": customer_command("feedback", "handle_bug", target_user_rest),
     "/idea": customer_command("feedback", "handle_idea", target_user_rest),
+    # The confirmation goes to the private chat: in a group anyone could tap it
+    "/pause": customer_command("pause", "handle_pause", private_user_rest),
     # The admin only
     "/setup_test_data": admin_command("test", "handle_setup_test_data", private),
     "/test_user_message": admin_command("test", "handle_test_user_message", private_rest),
@@ -189,6 +191,7 @@ COMMAND_ROUTES: dict[str, Route] = {
     "/delete_user": admin_command("user", "handle_delete_user", private_rest),
     "/export_user_data": admin_command("data_export", "handle_export_user_data", private_rest),
     "/clear_data_export": admin_command("data_export", "handle_clear_data_export", private_rest),
+    "/remove_pause": admin_command("pause", "handle_remove_pause", private_rest),
     "/update_user_first_name": admin_command("user", "handle_update_user_first_name", private_rest),
     "/update_user_last_name": admin_command("user", "handle_update_user_last_name", private_rest),
     "/list_users": admin_command("user", "handle_list_users", list_users_arguments),

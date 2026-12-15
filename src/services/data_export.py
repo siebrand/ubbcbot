@@ -69,6 +69,7 @@ class DataExportService:
 
         profile = asdict(customer)
         profile["last_data_export_at"] = _epoch_to_iso(customer.last_data_export_at)
+        profile["paused_until"] = _epoch_to_iso(customer.paused_until)
 
         offer_names: dict[int, str | None] = {}
         # Every read must succeed: a failed read must not turn into an export that looks complete

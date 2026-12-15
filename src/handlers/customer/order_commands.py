@@ -1,7 +1,9 @@
 import logging
+import time
 from typing import Any
 
 from handlers.base_handler import BaseHandler
+from handlers.customer.pause_commands import pause_end_text, running_pause
 from handlers.payment_message import PaymentMessageMixin
 from models.entities import AuthorizationStatus, Box, BoxStatus, OfferStatus, Order, OrderStatus
 from services.box_status_manager import BoxStatusManager
@@ -202,6 +204,13 @@ class CustomerOrderCommands(PaymentMessageMixin, BaseHandler):
         if not self._is_admin(user_id) and customer.authorization_status != AuthorizationStatus.APPROVED.value:
             self._send_message(user_id, self._t("unauthorized", user_id))
             return None, None
+
+        # A customer who paused themselves (/pause) orders nothing until the pause ends or the admin removes it
+        if not self._is_admin(user_id):
+            running = running_pause(customer, time.time())
+            if running is not None:
+                self._send_message(user_id, self._t("order_paused", user_id, until=pause_end_text(running)))
+                return None, None
 
         return offer, customer
 
