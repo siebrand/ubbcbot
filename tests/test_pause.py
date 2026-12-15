@@ -9,7 +9,7 @@ import pytest
 
 from handlers.customer.order_commands import CustomerOrderCommands
 from handlers.customer.pause_commands import DAY_SECONDS, MAX_PAUSE_DAYS, PauseCommands, pause_end_text
-from models.entities import Customer, Offer, OfferStatus
+from models.entities import BinRule, Customer, Offer, OfferStatus
 from services.database import DynamoDBService
 from services.user_cache import UserCache
 
@@ -100,11 +100,14 @@ class TestPause:
         assert before + 14 * DAY_SECONDS <= until <= int(time.time()) + 14 * DAY_SECONDS
         assert texts(handler)[0] == handler._t("pause_done", JAN, until=pause_end_text(until))
 
-    def test_the_admin_is_told(self, db, handler, jan):
+    def test_the_admin_is_warned(self, db, handler, jan):
         handler.handle_confirm_pause(JAN, JAN, JAN, 2)
 
-        [(chat, text)] = [(c.args[0], c.args[1]) for c in handler.sent.call_args_list if c.args[0] == ADMIN_ID]
-        assert "Jan Jansen" in text and jan.customer_id[:8] in text
+        [text] = [c.args[1] for c in handler.sent.call_args_list if c.args[0] == ADMIN_ID]
+        until = fresh(db, jan).paused_until
+        label = f"Jan Jansen ({jan.customer_id[:8]})"
+        assert text == handler._t("pause_admin_note", ADMIN_ID, label=label, until=pause_end_text(until), days=2)
+        assert text.startswith("⚠️")
 
     def test_only_the_customer_who_asked_can_confirm(self, db, handler, jan):
         add_customer(db, PIET, "Piet")
@@ -182,6 +185,42 @@ class TestOrderingWhilePaused:
 
         assert customer.customer_id == jan.customer_id
         order_handler.sent.assert_not_called()
+
+
+class TestListPause:
+    def test_nobody_paused(self, db, handler, jan):
+        add_customer(db, PIET, "Piet", paused_until=int(time.time()) - 1)  # a pause that has ended
+
+        assert handler.handle_list_pause(ADMIN_ID) == {"status": "success", "paused": 0}
+        assert texts(handler) == [handler._t("list_pause_none", ADMIN_ID)]
+
+    def test_the_paused_customers_the_first_to_end_on_top_with_a_button_each(self, db, handler):
+        late = add_customer(db, JAN, "Jan", paused_until=in_days(20), last_name="Jansen", username="jj")
+        soon = add_customer(db, PIET, "Piet", paused_until=in_days(3) - 60)
+        add_customer(db, 103, "Kees")  # not paused
+
+        assert handler.handle_list_pause(ADMIN_ID) == {"status": "success", "paused": 2}
+
+        assert texts(handler)[-1].split("\n") == [
+            handler._t("list_pause_header", ADMIN_ID, count=2),
+            "",
+            f"• Piet ({soon.customer_id[:8]})",
+            "  " + handler._t("list_pause_until", ADMIN_ID, until=pause_end_text(soon.paused_until), days=3),
+            "",
+            f"• Jan Jansen (@jj, {late.customer_id[:8]})",
+            "  " + handler._t("list_pause_until", ADMIN_ID, until=pause_end_text(late.paused_until), days=20),
+        ]
+        assert buttons(handler) == [f"unpause_select_{soon.customer_id}", f"unpause_select_{late.customer_id}"]
+
+    def test_what_the_bin_rules_do(self, db, handler):
+        jan = add_customer(db, JAN, "Jan", paused_until=in_days(5))
+        db.create_bin_rule(BinRule(customer_id=jan.customer_id, words=["tommie"], text="tommie", note="ABO"))
+        db.create_bin_rule(BinRule(customer_id=jan.customer_id, words=["kriek"], text="kriek"))
+        db.create_bin_rule(BinRule(customer_id=jan.customer_id, words=["sjef"], text="sjef"))
+
+        handler.handle_list_pause(ADMIN_ID)
+
+        assert "  " + handler._t("list_pause_bin", ADMIN_ID, active=1, stopped=2) in texts(handler)[-1]
 
 
 class TestRemovePause:

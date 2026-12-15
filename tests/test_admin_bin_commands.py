@@ -8,8 +8,8 @@ from unittest.mock import patch
 import pytest
 
 from handlers.admin.bin_commands import AdminBinCommands, split_note
-from handlers.bin_messages import is_subscription
 from models.entities import BinRule, Customer, Offer, OfferStatus
+from services.bin_matching import is_subscription
 from services.database import DynamoDBService
 from services.offer_cache import OfferCache
 from services.user_cache import UserCache

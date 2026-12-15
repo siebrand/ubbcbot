@@ -476,4 +476,5 @@ class TestOnlyPublishTriggersBin:
             "handlers/admin/bin_commands.py",  # /bins and /bin_test: nothing is ordered
             "handlers/admin/offer/creation.py",  # /publish_offer
             "handlers/bin_messages.py",  # the draft view: nothing is ordered
+            "handlers/customer/pause_commands.py",  # /list_pause counts the rules: nothing is ordered
         ]

@@ -1,13 +1,12 @@
 """How BIN rules are written in messages, for the customer and the admin handlers. All text is HTML: rule text, notes
 and offer names are escaped."""
 
-import re
 import time
 
 from handlers.base_handler import BaseHandler
 from handlers.customer.pause_commands import running_pause
 from models.entities import AuthorizationStatus, BinRule, OfferStatus
-from services.bin_matching import matches, matches_for_offer, style_hints
+from services.bin_matching import is_subscription, matches, matches_for_offer, style_hints
 from services.bin_rule_parser import BinRuleError
 
 PREVIEW_OFFERS = 20  # a new rule is tried on this many of the last published offers
@@ -15,14 +14,6 @@ REMOVE_BUTTONS_PER_ROW = 5
 RULES_PER_PAGE = 10  # in /bin and /bins
 UNPUBLISHED_STATUSES = (OfferStatus.DRAFT.value, OfferStatus.IMPORT.value)
 SKIP_ALL = "*"  # in Offer.bin_skip: no BIN at all for the offer
-
-# A rule whose note holds the word ABO (a subscription) buys also while its customer paused their orders (/pause)
-_SUBSCRIPTION = re.compile(r"\bABO\b", re.IGNORECASE)
-
-
-def is_subscription(rule: BinRule) -> bool:
-    """Whether the rule is a subscription: ABO in its note (set by the admin with /bin_for … note: ABO)"""
-    return bool(rule.note and _SUBSCRIPTION.search(rule.note))
 
 
 def rules_in_force(db, rules: list[BinRule], now: float) -> list[BinRule]:

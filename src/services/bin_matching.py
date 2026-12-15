@@ -203,6 +203,15 @@ def matches(rule: BinRule, offer, parsed: ParsedName | None = None) -> bool:
     return True
 
 
+# A rule whose note holds the word ABO (a subscription) buys also while its customer paused their orders (/pause)
+_SUBSCRIPTION = re.compile(r"\bABO\b", re.IGNORECASE)
+
+
+def is_subscription(rule: BinRule) -> bool:
+    """Whether the rule is a subscription: ABO in its note (set by the admin with /bin_for … note: ABO)"""
+    return bool(rule.note and _SUBSCRIPTION.search(rule.note))
+
+
 def style_hints(rule: BinRule, offers) -> list[str]:
     """The plain words of ``rule`` that are a style of one of ``offers``: the rule probably meant ``style:<word>``
     (a plain word only matches the name part)"""

@@ -244,6 +244,9 @@ has every admin command.
 - `/clear_data_export <username|customer_id>` - Clear a customer's last data export time so they can use `/my_data` again before the 30 days are over (the customer's own data and past exports are untouched)
 - `/remove_pause <username|customer_id>` - End a customer's pause (`/pause`) early. Only paused customers match the
   name; with more than one, pick from the list. After a confirmation the customer can order again and is told
+- `/list_pause` - The paused customers, the first to end on top: name, username and short ID, until when, the days
+  left and what their BIN rules do (subscriptions with ABO still buy, the others buy nothing). A ▶️ button per
+  customer ends the pause after a confirmation. You get a ⚠️ message whenever a customer pauses
 - `/process_delivery` - Process wholesale deliveries and manage delivery status
 - `/revert_delivery <offer_id>` - Set a delivery that did not really arrive (wrong product) back to waiting for the
   wholesaler: the delivered boxes and their ready-for-labeling or labeled orders become ordered again (nothing

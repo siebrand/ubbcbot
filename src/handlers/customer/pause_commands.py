@@ -14,6 +14,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 from handlers.base_handler import BaseHandler
+from services.bin_matching import is_subscription
+from utils.message_split import split_messages
 from utils.timezone import to_cet_string
 
 logger = logging.getLogger()
@@ -113,9 +115,52 @@ class PauseCommands(BaseHandler):
         self._send_message(chat_id, self._t("pause_done", user_id, until=pause_end_text(until)))
         if not self._is_admin(user_id):
             admin = self.admin_user_id
-            label = self._customer_label(customer)
-            self._send_message(admin, self._t("pause_admin_note", admin, label=label, until=pause_end_text(until)))
+            note = self._t(
+                "pause_admin_note", admin, label=self._customer_label(customer), until=pause_end_text(until), days=days
+            )
+            self._send_message(admin, note)
         return {"status": "success"}
+
+    # --- /list_pause (admin) --------------------------------------------------------------------------------
+
+    def handle_list_pause(self, chat_id: int) -> dict[str, Any]:
+        """Handle /list_pause: every customer with a running pause, the one that ends first on top: name, username and
+        short ID, until when and how many days are left, and what their BIN rules do (a subscription still buys). A
+        button per customer ends the pause (after a confirmation, as /remove_pause)."""
+        now = time.time()
+        paused = sorted(
+            (c for c in self.validator.load_customers() if c.is_paused(now)), key=lambda c: int(c.paused_until)
+        )
+        if not paused:
+            self._send_message(chat_id, self._t("list_pause_none", chat_id))
+            return {"status": "success", "paused": 0}
+
+        rules = self.db.list_bin_rules() or []
+        blocks = [self._t("list_pause_header", chat_id, count=len(paused))]
+        buttons = []
+        for customer in paused:
+            until = int(customer.paused_until)
+            days_left = -(-(until - int(now)) // DAY_SECONDS)  # whole days, rounded up
+            username = f"@{customer.username}, " if customer.username else ""
+            name = f"{customer.first_name or ''} {customer.last_name or ''}".strip() or self._t("unknown", chat_id)
+            lines = [
+                f"• {name} ({username}{customer.customer_id[:8]})",
+                "  " + self._t("list_pause_until", chat_id, until=pause_end_text(until), days=days_left),
+            ]
+            own = [rule for rule in rules if rule.customer_id == customer.customer_id]
+            subscriptions = sum(1 for rule in own if is_subscription(rule))
+            if own:
+                lines.append(
+                    "  " + self._t("list_pause_bin", chat_id, active=subscriptions, stopped=len(own) - subscriptions)
+                )
+            blocks.append("\n".join(lines))
+            buttons.append([{"text": f"▶️ {name}", "callback_data": f"unpause_select_{customer.customer_id}"}])
+
+        messages = split_messages(blocks)
+        for message in messages[:-1]:
+            self._send_message(chat_id, message)
+        self._send_message(chat_id, messages[-1], reply_markup={"inline_keyboard": buttons})
+        return {"status": "success", "paused": len(paused)}
 
     # --- /remove_pause (admin) ------------------------------------------------------------------------------
 

@@ -192,6 +192,7 @@ COMMAND_ROUTES: dict[str, Route] = {
     "/export_user_data": admin_command("data_export", "handle_export_user_data", private_rest),
     "/clear_data_export": admin_command("data_export", "handle_clear_data_export", private_rest),
     "/remove_pause": admin_command("pause", "handle_remove_pause", private_rest),
+    "/list_pause": admin_command("pause", "handle_list_pause", private),
     "/update_user_first_name": admin_command("user", "handle_update_user_first_name", private_rest),
     "/update_user_last_name": admin_command("user", "handle_update_user_last_name", private_rest),
     "/list_users": admin_command("user", "handle_list_users", list_users_arguments),

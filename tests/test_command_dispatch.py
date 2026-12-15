@@ -244,6 +244,7 @@ ADMIN_COMMANDS = [
     admin_row("/export_user_data jan", "data_export", "handle_export_user_data", AD, ARGS),
     admin_row("/clear_data_export jan", "data_export", "handle_clear_data_export", AD, ARGS),
     admin_row("/remove_pause jan", "pause", "handle_remove_pause", AD, ARGS),
+    admin_row("/list_pause", "pause", "handle_list_pause", AD),
     admin_row("/update_user_first_name c1 Jan", "user", "handle_update_user_first_name", AD, ARGS),
     admin_row("/update_user_last_name c1 Jansen", "user", "handle_update_user_last_name", AD, ARGS),
     admin_row("/list_users", "user", "handle_list_users", AD, 1, "all", None),
