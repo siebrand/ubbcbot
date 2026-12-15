@@ -69,12 +69,13 @@ def add_customer(db, telegram_id, first_name, status="approved", is_guest=False)
     return customer
 
 
-def add_rule(db, customer, text="folkingebrew", age=0, quantity=1) -> BinRule:
+def add_rule(db, customer, text="folkingebrew", age=0, quantity=1, note=None) -> BinRule:
     rule = BinRule(
         customer_id=customer.customer_id,
         words=text.split(),
         text=text,
         quantity=quantity,
+        note=note,
         created_at=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=age),
     )
     db.create_bin_rule(rule)
@@ -160,20 +161,43 @@ class TestBuying:
         assert "• Anna — 2×" in summaries[0] and "• Bert — 1×" in summaries[0]
         assert offers._t("bin_summary_short", ADMIN_ID) not in summaries[0]
 
-    def test_a_paused_customer_buys_nothing_and_is_named_in_the_summary(self, db, offers):
+    def test_a_paused_customer_buys_nothing_and_is_not_named(self, db, offers):
         anna = add_customer(db, 101, "Anna")
         db.update_customer(anna.customer_id, {"paused_until": int(time.time()) + 3600})
         add_rule(db, anna, quantity=2)
         add_rule(db, add_customer(db, 102, "Bert"), age=1)
-        offer = add_draft(db, bin_skip=[anna.customer_id])  # left out too: still no "order it yourself" message
+        offer = add_draft(db)
 
         publish(offers, offer)
 
         assert units(db, offer, anna) == 0
         assert messages_to(101) == []
         [summary] = [m for m in messages_to(ADMIN_ID) if m.startswith("🛒")]
-        assert offers._t("bin_summary_paused", ADMIN_ID) + "\n• Anna" in summary
+        assert "Anna" not in summary
         assert "• Bert — 1×" in summary
+
+    def test_a_subscription_rule_buys_also_while_paused(self, db, offers):
+        anna = add_customer(db, 101, "Anna")
+        db.update_customer(anna.customer_id, {"paused_until": int(time.time()) + 3600})
+        add_rule(db, anna, "hop", quantity=3)  # not a subscription: left out while paused
+        rule = add_rule(db, anna, age=1, quantity=2, note="ABO")
+        offer = add_draft(db)
+
+        publish(offers, offer)
+
+        [order] = db.get_orders_by_offer(offer.offer_id)
+        assert (order.quantity, order.bin_rule_id) == (2, rule.rule_id)
+
+    def test_a_paused_subscriber_left_out_gets_no_order_button(self, db, offers):
+        anna = add_customer(db, 101, "Anna")
+        db.update_customer(anna.customer_id, {"paused_until": int(time.time()) + 3600})
+        add_rule(db, anna, note="ABO")
+        offer = add_draft(db, bin_skip=[anna.customer_id])
+
+        publish(offers, offer)
+
+        assert units(db, offer, anna) == 0
+        assert messages_to(101) == []
 
     def test_a_pause_that_ended_does_not_stop_a_buy(self, db, offers):
         anna = add_customer(db, 101, "Anna")

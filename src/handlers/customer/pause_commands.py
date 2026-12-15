@@ -3,8 +3,9 @@ the pause ends early.
 
 The pause is the customer's own choice, and only the admin can end it early: a new /pause can make a running pause
 longer, never shorter. While paused, handle_create_order refuses every order of the customer (command, button, deep
-link) and a BIN rule of theirs buys nothing when an offer is published. Orders the admin places for the customer
-(/create_order_for, an import) are not stopped.
+link) and their BIN rules are left out (not shown, nothing bought), except a subscription: a rule with ABO in its
+note (handlers/bin_messages.py, rules_in_force). Orders the admin places for the customer (/create_order_for, an
+import) are not stopped.
 """
 
 import logging

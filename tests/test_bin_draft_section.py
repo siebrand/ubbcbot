@@ -1,5 +1,6 @@
 """BIN in a draft offer: who would buy it when it is published, and leaving out one customer or all"""
 
+import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -120,6 +121,24 @@ class TestSection:
         offer_id = data[-2].removeprefix("publish_offer_")
         assert data[-2] == f"publish_offer_{offer_id}"
         assert data[-3] == f"bin_skip_all_{offer_id}"  # the BIN buttons come right before publish
+
+    def test_a_paused_customer_is_not_shown(self, db, offers, draft, people):
+        db.update_customer(people["anna"].customer_id, {"paused_until": int(time.time()) + 3600})
+
+        offers.handle_edit_offer_interface(ADMIN_ID, draft.offer_id)
+
+        assert last_text(offers).endswith("🛒 BIN (1):\n• Bert — 1× — style:ipa")
+        assert [b[0] for b in bin_buttons(offers)][:1] == ["🚫 Bert"]
+
+    def test_a_paused_customer_with_a_subscription_rule_is_shown(self, db, offers, draft):
+        anna = add_customer(db, 101, "Anna")
+        db.update_customer(anna.customer_id, {"paused_until": int(time.time()) + 3600})
+        add_rule(db, anna, "folkingebrew", note="ABO maandelijks")
+        add_rule(db, anna, "hop", age=1, quantity=3)  # not a subscription: left out while paused
+
+        offers.handle_edit_offer_interface(ADMIN_ID, draft.offer_id)
+
+        assert last_text(offers).endswith("🛒 BIN (1):\n• Anna — 1× — folkingebrew")
 
     def test_no_match(self, offers, draft, db):
         add_rule(db, add_customer(db, 104, "Dirk"), "alvinne")

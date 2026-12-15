@@ -3,10 +3,11 @@ shows which rules match an offer, without ordering."""
 
 import logging
 import re
+import time
 from collections.abc import Callable
 from typing import Any
 
-from handlers.bin_messages import RULES_PER_PAGE, BinMessages
+from handlers.bin_messages import RULES_PER_PAGE, BinMessages, rules_in_force
 from models.entities import AuthorizationStatus, BinRule, EditContext
 from services.bin_matching import BinMatch, matches_for_offer
 from services.bin_rule_parser import BinRuleError, parse
@@ -259,9 +260,9 @@ class AdminBinCommands(BinMessages):
 
     def offer_matches(self, offer, rules: list[BinRule]) -> list[tuple[BinMatch, Any]]:
         """The matches of an offer with their customer, oldest rule first. Rules of a customer record that no longer
-        exists are left out, as publishing does."""
+        exists, and of a paused customer (except a subscription), are left out, as publishing does."""
         found = []
-        for match in matches_for_offer(offer, rules):
+        for match in matches_for_offer(offer, rules_in_force(self.db, rules, time.time())):
             customer = self.db.get_customer(match.customer_id)
             if customer:
                 found.append((match, customer))

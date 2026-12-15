@@ -11,10 +11,10 @@ class ChangelogCommands(BaseHandler):
                 "title": "From 2026-12-01",
                 "content": """<b>User-Facing Updates</b>
 • <b>Offers Delivered in Parts</b> - When an offer you ordered is delivered in two parts, or not all of it arrived, the admin can split it in two offers. You get one message with what you had, what you have now and the new total
-• <b>New: /pause</b> - Take a break from ordering: <code>/pause &lt;days&gt;</code> (1 to 30) stops every order of yours, also your BIN rules, after you confirm. A new pause can only make it longer; only the admin can end it early
+• <b>New: /pause</b> - Take a break from ordering: <code>/pause &lt;days&gt;</code> (1 to 30) stops every order of yours, also your BIN rules (except a subscription), after you confirm. A new pause can only make it longer; only the admin can end it early
 
 <b>Admin-Facing Updates</b>
-• <b>New /remove_pause Command</b> - End a customer's pause early: <code>/remove_pause &lt;customer&gt;</code> matches only paused customers (a button each when there are several) and asks for a confirmation; the customer is told. You get a message for every pause, and the publish summary names paused customers whose BIN rules bought nothing
+• <b>New /remove_pause Command</b> - End a customer's pause early: <code>/remove_pause &lt;customer&gt;</code> matches only paused customers (a button each when there are several) and asks for a confirmation; the customer is told. You get a message for every pause. A paused customer's BIN rules are not shown in the draft or <code>/bin_test</code> and buy nothing, except a rule with ABO in its note (a subscription)
 • <b>New /split_offer and /move_boxes Commands</b> - Split an offer that is delivered in two parts (a copy with the same customers), or move the last ordered boxes of an offer that was not delivered in full to a copy. After a preview, a split screen shows both offers and every customer's old and new total; change the name, price and description of both, then finish (with or without telling the customers) or cancel. Until it is finished neither offer takes orders and the payment request leaves them out. Finish a /move_boxes split before /process_delivery""",
             },
             {

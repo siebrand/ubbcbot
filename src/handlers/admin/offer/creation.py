@@ -4,7 +4,7 @@ import time
 from decimal import Decimal
 from typing import Any
 
-from handlers.bin_messages import SKIP_ALL, draft_bin_section
+from handlers.bin_messages import SKIP_ALL, draft_bin_section, rules_in_force
 from handlers.customer.pause_commands import running_pause
 from models.entities import AuthorizationStatus, Box, Offer, OfferStatus
 from services.bin_matching import matches_for_offer
@@ -215,18 +215,12 @@ class OfferCreationHandler(OfferBaseHandler):
         not_approved: list[Any] = []
         failed: list[Any] = []
         skipped: list[tuple[Any, Any]] = []
-        paused: list[Any] = []
-        now = time.time()
-        for match in matches_for_offer(offer, rules):
+        # A customer who paused their orders (/pause) buys only through a subscription rule (ABO in the note)
+        for match in matches_for_offer(offer, rules_in_force(self.db, rules, time.time())):
             customer = self.db.get_customer(match.customer_id)
             if not customer:
                 continue  # rules of a customer record that no longer exists buy nothing
             approved = customer.authorization_status == AuthorizationStatus.APPROVED.value
-            if approved and running_pause(customer, now) is not None:
-                # The customer paused their orders (/pause): their rules buy nothing, and an "order it yourself"
-                # message would offer them what they cannot do
-                paused.append(customer)
-                continue
             if all_left_out or match.customer_id in skip:
                 if approved:
                     skipped.append((customer, match))
@@ -260,15 +254,17 @@ class OfferCreationHandler(OfferBaseHandler):
             if not self._is_admin(customer.telegram_user_id):
                 self._tell_bin_buyer(customer, offer, match, orders)
 
-        if bought or short or not_approved or failed or skipped or paused:
-            self._send_bin_summary(chat_id, offer, bought, short, not_approved, failed, skipped, all_left_out, paused)
+        if bought or short or not_approved or failed or skipped:
+            self._send_bin_summary(chat_id, offer, bought, short, not_approved, failed, skipped, all_left_out)
         return order_handler, bought, skipped
 
     def _tell_bin_skipped(self, customer, offer, match) -> None:
         """A customer whose rule matched an offer that was published without their BIN buy (left out by the admin):
         so they can still order it themselves, with an order button for the rule's quantity. Not for guests (no
-        Telegram) or the admin."""
+        Telegram) or the admin, and not for a customer who paused their orders (/pause): they cannot order it."""
         if customer.is_guest or customer.telegram_user_id <= 0 or self._is_admin(customer.telegram_user_id):
+            return
+        if running_pause(customer, time.time()) is not None:
             return
         reader = customer.telegram_user_id
         text = self._t(
@@ -309,10 +305,9 @@ class OfferCreationHandler(OfferBaseHandler):
         failed: list,
         skipped: list,
         all_left_out: bool,
-        paused: list | None = None,
     ):
-        """One message for the admin: who bought how many, what did not fit, who bought nothing, who was left
-        out (they are told themselves) and who paused their orders (/pause)"""
+        """One message for the admin: who bought how many, what did not fit, who bought nothing, and who was left
+        out (they are told themselves)"""
         name = self._html_customer_name
         parts = [self._t("bin_summary_header", chat_id, offer_id=offer.offer_id, name=self._escape_html(offer.name))]
         if bought:
@@ -338,10 +333,6 @@ class OfferCreationHandler(OfferBaseHandler):
             key = "bin_summary_all_left_out" if all_left_out else "bin_summary_left_out"
             lines = [self._t(key, chat_id)]
             lines += [f"• {name(customer)} — {match.quantity}×" for customer, match in skipped]
-            parts.append("\n".join(lines))
-        if paused:
-            lines = [self._t("bin_summary_paused", chat_id)]
-            lines += [f"• {name(customer)}" for customer in paused]
             parts.append("\n".join(lines))
         self._send_message(chat_id, "\n\n".join(parts), parse_mode="HTML")
 

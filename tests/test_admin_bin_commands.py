@@ -1,5 +1,6 @@
 """/bin_for, /bins and /bin_test for the admin, against the (mocked) database"""
 
+import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -7,6 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from handlers.admin.bin_commands import AdminBinCommands, split_note
+from handlers.bin_messages import is_subscription
 from models.entities import BinRule, Customer, Offer, OfferStatus
 from services.database import DynamoDBService
 from services.offer_cache import OfferCache
@@ -68,6 +70,22 @@ def add_rule(db, customer_id, text="tommie", age=0, **fields) -> BinRule:
     )
     db.create_bin_rule(rule)
     return rule
+
+
+@pytest.mark.parametrize(
+    ("note", "expected"),
+    [
+        ("ABO", True),
+        ("abo maandelijks", True),
+        ("vaste klant (ABO)", True),
+        (None, False),
+        ("", False),
+        ("abonnement", False),  # a whole word only
+        ("kabouter", False),
+    ],
+)
+def test_a_subscription_has_the_word_abo_in_its_note(note, expected):
+    assert is_subscription(BinRule(note=note)) is expected
 
 
 class TestSplitNote:
@@ -382,6 +400,16 @@ class TestBinTest:
         handler.handle_bin_test(ADMIN_ID, ["7"])
 
         assert f"• Kees — 1× — <code>tommie</code> ({handler._t('bin_not_approved', ADMIN_ID)})" in last_text(handler)
+
+    def test_a_paused_customer_is_left_out_except_a_subscription(self, db, handler, jan, offer):
+        piet = add_customer(db, 102, "Piet")
+        for customer in (jan, piet):
+            db.update_customer(customer.customer_id, {"paused_until": int(time.time()) + 3600})
+        add_rule(db, jan.customer_id, "tommie", quantity=2)
+        add_rule(db, piet.customer_id, "kriek", note="abo, elke maand")
+
+        assert handler.handle_bin_test(ADMIN_ID, ["7"]) == {"status": "success", "matches": 1}
+        assert last_text(handler).split("\n")[1:] == ["• Piet — 1× — <code>kriek</code>"]
 
     def test_a_deleted_customer_is_left_out(self, db, handler, offer):
         add_rule(db, "deadbeef-0000-0000-0000-000000000000", "tommie")
