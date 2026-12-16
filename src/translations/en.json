@@ -1009,10 +1009,10 @@
   "split_cancel_refused_delivered": "❌ The split [{original_id}] ↔ [{copy_id}] can no longer be cancelled: something was delivered already. Finish it.",
   "split_cancel_failed": "❌ Split not cancelled: something changed in the meantime or the database refused. Nothing was changed; please try again.",
   "split_overview_skipped": "✂️ Offer(s) {offers} are being split: their orders are not in this payment request, as their price is only final once the split is finished.",
-  "pause_usage": "⏸️ Usage: /pause <number of days> (1 to {max_days})\n\nWhile your orders are paused, you cannot order and your BIN rules buy nothing (except a subscription, ABO). Only the admin can end a pause early.",
+  "pause_usage": "⏸️ Usage: /pause <number of days> (1 to {max_days})\n\nWhile your orders are paused, you cannot order and your BIN rules buy nothing (except a subscription: an offer with (ABO) in its name). Only the admin can end a pause early.",
   "pause_running": "⏸️ Your orders are paused until {until}.",
   "pause_already_longer": "⏸️ Your orders are already paused until {until}. A new pause can only make the current one longer; only the admin can end it early.",
-  "pause_confirm": "⏸️ Are you sure? You will not be able to order for {days} days, until {until}. Your BIN rules buy nothing in that time either, except a subscription (ABO).\n\nOnly the admin can end the pause early.",
+  "pause_confirm": "⏸️ Are you sure? You will not be able to order for {days} days, until {until}. Your BIN rules buy nothing in that time either, except a subscription: an offer with (ABO) in its name.\n\nOnly the admin can end the pause early.",
   "pause_confirm_btn": "✅ Yes, pause",
   "pause_not_yours": "❌ This button is not for you.",
   "pause_failed": "❌ The pause was not set. Please try again.",
@@ -1030,5 +1030,5 @@
   "list_pause_none": "⏸️ Nobody is paused.",
   "list_pause_header": "⏸️ Paused ({count}), who can order again first on top:",
   "list_pause_until": "until {until} ({days} day(s) left)",
-  "list_pause_bin": "BIN: {active} subscription(s) (ABO) still buy, {stopped} rule(s) buy nothing"
+  "list_pause_bin": "BIN: {active} subscription rule(s) (ABO) still buy offers with (ABO) in the name, {stopped} rule(s) buy nothing"
 }

@@ -6,7 +6,13 @@ import time
 from handlers.base_handler import BaseHandler
 from handlers.customer.pause_commands import running_pause
 from models.entities import AuthorizationStatus, BinRule, OfferStatus
-from services.bin_matching import is_subscription, matches, matches_for_offer, style_hints
+from services.bin_matching import (
+    is_subscription,
+    is_subscription_offer,
+    matches,
+    matches_for_offer,
+    style_hints,
+)
 from services.bin_rule_parser import BinRuleError
 
 PREVIEW_OFFERS = 20  # a new rule is tried on this many of the last published offers
@@ -16,16 +22,18 @@ UNPUBLISHED_STATUSES = (OfferStatus.DRAFT.value, OfferStatus.IMPORT.value)
 SKIP_ALL = "*"  # in Offer.bin_skip: no BIN at all for the offer
 
 
-def rules_in_force(db, rules: list[BinRule], now: float) -> list[BinRule]:
-    """The rules that may buy now: those of a customer who paused their orders (/pause) are left out, except a
-    subscription (is_subscription). Left out, they are not shown in the draft or /bin_test and buy nothing."""
+def rules_in_force(db, rules: list[BinRule], offer, now: float) -> list[BinRule]:
+    """The rules that may buy ``offer`` now: those of a customer who paused their orders (/pause) are left out,
+    except a subscription rule (is_subscription) for a subscription offer, one with "(ABO)" in its name
+    (is_subscription_offer). Left out, they are not shown in the draft or /bin_test and buy nothing."""
+    subscription_offer = is_subscription_offer(offer)
     paused: dict[str, bool] = {}
     kept = []
     for rule in rules:
         if rule.customer_id not in paused:
             customer = db.get_customer(rule.customer_id)
             paused[rule.customer_id] = bool(customer and running_pause(customer, now) is not None)
-        if not paused[rule.customer_id] or is_subscription(rule):
+        if not paused[rule.customer_id] or (subscription_offer and is_subscription(rule)):
             kept.append(rule)
     return kept
 
@@ -45,7 +53,7 @@ def draft_bin_section(handler: BaseHandler, offer, reader: int, html: bool) -> t
     if rules is None:
         return handler._t("bin_draft_read_failed", reader), []
     found = []
-    for bin_match in matches_for_offer(offer, rules_in_force(handler.db, rules, time.time())):
+    for bin_match in matches_for_offer(offer, rules_in_force(handler.db, rules, offer, time.time())):
         bin_customer = handler.db.get_customer(bin_match.customer_id)
         if bin_customer:  # rules of a customer record that no longer exists buy nothing
             found.append((bin_match, bin_customer))

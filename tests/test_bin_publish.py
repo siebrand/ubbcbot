@@ -82,10 +82,10 @@ def add_rule(db, customer, text="folkingebrew", age=0, quantity=1, note=None) ->
     return rule
 
 
-def add_draft(db, box_size=6, **fields) -> Offer:
+def add_draft(db, box_size=6, name="Folkingebrew Hop & Co (IPA) 33cl", **fields) -> Offer:
     offer = Offer(
         supplier_name="Wholesaler",
-        name="Folkingebrew Hop & Co (IPA) 33cl",
+        name=name,
         price_per_unit=Decimal("4.00"),
         wholesale_box_size=box_size,
         status=OfferStatus.DRAFT.value,
@@ -176,23 +176,45 @@ class TestBuying:
         assert "Anna" not in summary
         assert "• Bert — 1×" in summary
 
-    def test_a_subscription_rule_buys_also_while_paused(self, db, offers):
+    def test_a_subscription_rule_buys_an_abo_offer_also_while_paused(self, db, offers):
         anna = add_customer(db, 101, "Anna")
         db.update_customer(anna.customer_id, {"paused_until": int(time.time()) + 3600})
         add_rule(db, anna, "hop", quantity=3)  # not a subscription: left out while paused
         rule = add_rule(db, anna, age=1, quantity=2, note="ABO")
-        offer = add_draft(db)
+        offer = add_draft(db, name="Folkingebrew Hop & Co (ABO) 33cl")
 
         publish(offers, offer)
 
         [order] = db.get_orders_by_offer(offer.offer_id)
         assert (order.quantity, order.bin_rule_id) == (2, rule.rule_id)
 
+    def test_a_style_abo_rule_buys_an_abo_offer_while_paused(self, db, offers):
+        anna = add_customer(db, 101, "Anna")
+        db.update_customer(anna.customer_id, {"paused_until": int(time.time()) + 3600})
+        rule = BinRule(customer_id=anna.customer_id, words=["folkingebrew"], styles=["abo"], text="x style:abo")
+        db.create_bin_rule(rule)
+        offer = add_draft(db, name="Folkingebrew Hop & Co (ABO) 33cl")
+
+        publish(offers, offer)
+
+        assert units(db, offer, anna) == 1
+
+    def test_a_subscription_rule_buys_nothing_without_abo_in_the_offer_name_while_paused(self, db, offers):
+        anna = add_customer(db, 101, "Anna")
+        db.update_customer(anna.customer_id, {"paused_until": int(time.time()) + 3600})
+        add_rule(db, anna, note="ABO")
+        offer = add_draft(db)
+
+        publish(offers, offer)
+
+        assert units(db, offer, anna) == 0
+        assert messages_to(101) == []
+
     def test_a_paused_subscriber_left_out_gets_no_order_button(self, db, offers):
         anna = add_customer(db, 101, "Anna")
         db.update_customer(anna.customer_id, {"paused_until": int(time.time()) + 3600})
         add_rule(db, anna, note="ABO")
-        offer = add_draft(db, bin_skip=[anna.customer_id])
+        offer = add_draft(db, name="Folkingebrew Hop & Co (ABO) 33cl", bin_skip=[anna.customer_id])
 
         publish(offers, offer)
 

@@ -276,7 +276,7 @@ class AdminBinCommands(BinMessages):
         """The matches of an offer with their customer, oldest rule first. Rules of a customer record that no longer
         exists, and of a paused customer (except a subscription), are left out, as publishing does."""
         found = []
-        for match in matches_for_offer(offer, rules_in_force(self.db, rules, time.time())):
+        for match in matches_for_offer(offer, rules_in_force(self.db, rules, offer, time.time())):
             customer = self.db.get_customer(match.customer_id)
             if customer:
                 found.append((match, customer))

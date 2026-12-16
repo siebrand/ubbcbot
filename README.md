@@ -317,8 +317,9 @@ has every admin command.
 - `/pause <days>` - Stop yourself from ordering for 1 to 30 days, after a confirmation (answered in the private chat;
   the button only works for the customer who asked). Until then every order is refused (command, button, deep link)
   and your BIN rules buy nothing; they are also left out of the BIN section of a draft and of `/bin_test`. A rule
-  whose note holds the word ABO (a subscription, set with `/bin_for … note: ABO`) still buys. A new `/pause` can only
-  make a running pause longer; only the admin ends it early (`/remove_pause`). The admin is told of every pause.
+  for a subscription (`style:abo` or the word `abo` in the rule, or ABO as a word in its note) still buys an offer
+  with `(ABO)` explicitly in its name. A new `/pause` can only make a running pause longer; only the admin ends it
+  early (`/remove_pause`). The admin is told of every pause.
   Orders the admin places for you (`/create_order_for`, an import) are not stopped
 
 ## Static Analysis

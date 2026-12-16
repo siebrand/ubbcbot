@@ -9,7 +9,7 @@ import pytest
 
 from handlers.admin.bin_commands import AdminBinCommands, split_note
 from models.entities import BinRule, Customer, Offer, OfferStatus
-from services.bin_matching import is_subscription
+from services.bin_matching import is_subscription, is_subscription_offer
 from services.database import DynamoDBService
 from services.offer_cache import OfferCache
 from services.user_cache import UserCache
@@ -61,9 +61,9 @@ def callbacks(handler) -> list[str]:
 
 
 def add_rule(db, customer_id, text="tommie", age=0, **fields) -> BinRule:
+    fields.setdefault("words", text.split())
     rule = BinRule(
         customer_id=customer_id,
-        words=text.split(),
         text=text,
         created_at=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=age),
         **fields,
@@ -86,6 +86,36 @@ def add_rule(db, customer_id, text="tommie", age=0, **fields) -> BinRule:
 )
 def test_a_subscription_has_the_word_abo_in_its_note(note, expected):
     assert is_subscription(BinRule(note=note)) is expected
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        (BinRule(words=["funky", "fluid"], styles=["abo"]), True),  # style:abo
+        (BinRule(words=["funky", "abo"]), True),
+        (BinRule(words=["funky"], styles=["ipa"]), False),
+        (BinRule(words=["funky"], exclude=["abo"]), False),  # not:abo leaves subscriptions out
+        (BinRule(words=["funky"], styles=["*abo*"]), False),
+    ],
+)
+def test_a_subscription_has_abo_in_the_rule(rule, expected):
+    assert is_subscription(rule) is expected
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Funky Fluid Gelato (ABO) 44cl", True),
+        ("Funky Fluid Gelato (abo) 44cl", True),
+        ("Funky Fluid Gelato ( ABO ) 44cl", True),
+        ("Funky Fluid ABO Gelato (IPA) 44cl", False),  # (ABO), not ABO
+        ("Funky Fluid Gelato (IPA / ABO) 44cl", False),
+        ("Funky Fluid Gelato (IPA) 44cl", False),
+        ("", False),
+    ],
+)
+def test_a_subscription_offer_has_abo_in_brackets_in_its_name(name, expected):
+    assert is_subscription_offer(Offer(name=name)) is expected
 
 
 class TestSplitNote:
@@ -449,15 +479,25 @@ class TestBinTest:
 
         assert f"• Kees — 1× — <code>tommie</code> ({handler._t('bin_not_approved', ADMIN_ID)})" in last_text(handler)
 
-    def test_a_paused_customer_is_left_out_except_a_subscription(self, db, handler, jan, offer):
+    def test_a_paused_customer_is_left_out(self, db, handler, jan, offer):
         piet = add_customer(db, 102, "Piet")
         for customer in (jan, piet):
             db.update_customer(customer.customer_id, {"paused_until": int(time.time()) + 3600})
         add_rule(db, jan.customer_id, "tommie", quantity=2)
-        add_rule(db, piet.customer_id, "kriek", note="abo, elke maand")
+        add_rule(db, piet.customer_id, "kriek", note="abo, elke maand")  # no (ABO) in the offer name
 
-        assert handler.handle_bin_test(ADMIN_ID, ["7"]) == {"status": "success", "matches": 1}
-        assert last_text(handler).split("\n")[1:] == ["• Piet — 1× — <code>kriek</code>"]
+        assert handler.handle_bin_test(ADMIN_ID, ["7"]) == {"status": "success", "matches": 0}
+
+    def test_a_paused_customer_keeps_a_subscription_for_an_abo_offer(self, db, handler, jan):
+        db.create_offer(Offer(offer_id=8, name="Funky Fluid Gelato (ABO) 44cl", status="completed"))
+        piet = add_customer(db, 102, "Piet")
+        for customer in (jan, piet):
+            db.update_customer(customer.customer_id, {"paused_until": int(time.time()) + 3600})
+        add_rule(db, jan.customer_id, "funky", quantity=2)  # no subscription rule
+        add_rule(db, piet.customer_id, "funky fluid style:abo", words=["funky", "fluid"], styles=["abo"])
+
+        assert handler.handle_bin_test(ADMIN_ID, ["8"]) == {"status": "success", "matches": 1}
+        assert last_text(handler).split("\n")[1:] == ["• Piet — 1× — <code>funky fluid style:abo</code>"]
 
     def test_a_deleted_customer_is_left_out(self, db, handler, offer):
         add_rule(db, "deadbeef-0000-0000-0000-000000000000", "tommie")

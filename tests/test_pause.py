@@ -215,12 +215,15 @@ class TestListPause:
     def test_what_the_bin_rules_do(self, db, handler):
         jan = add_customer(db, JAN, "Jan", paused_until=in_days(5))
         db.create_bin_rule(BinRule(customer_id=jan.customer_id, words=["tommie"], text="tommie", note="ABO"))
+        db.create_bin_rule(
+            BinRule(customer_id=jan.customer_id, words=["funky"], styles=["abo"], text="funky style:abo")
+        )
         db.create_bin_rule(BinRule(customer_id=jan.customer_id, words=["kriek"], text="kriek"))
-        db.create_bin_rule(BinRule(customer_id=jan.customer_id, words=["sjef"], text="sjef"))
+        db.create_bin_rule(BinRule(customer_id=jan.customer_id, words=["sjef"], text="sjef", note="abonnement"))
 
         handler.handle_list_pause(ADMIN_ID)
 
-        assert "  " + handler._t("list_pause_bin", ADMIN_ID, active=1, stopped=2) in texts(handler)[-1]
+        assert "  " + handler._t("list_pause_bin", ADMIN_ID, active=2, stopped=2) in texts(handler)[-1]
 
 
 class TestRemovePause:

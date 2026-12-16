@@ -215,8 +215,8 @@ class OfferCreationHandler(OfferBaseHandler):
         not_approved: list[Any] = []
         failed: list[Any] = []
         skipped: list[tuple[Any, Any]] = []
-        # A customer who paused their orders (/pause) buys only through a subscription rule (ABO in the note)
-        for match in matches_for_offer(offer, rules_in_force(self.db, rules, time.time())):
+        # A customer who paused their orders (/pause) buys only an offer with (ABO) in its name, by a subscription rule
+        for match in matches_for_offer(offer, rules_in_force(self.db, rules, offer, time.time())):
             customer = self.db.get_customer(match.customer_id)
             if not customer:
                 continue  # rules of a customer record that no longer exists buy nothing

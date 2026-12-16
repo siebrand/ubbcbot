@@ -203,13 +203,22 @@ def matches(rule: BinRule, offer, parsed: ParsedName | None = None) -> bool:
     return True
 
 
-# A rule whose note holds the word ABO (a subscription) buys also while its customer paused their orders (/pause)
-_SUBSCRIPTION = re.compile(r"\bABO\b", re.IGNORECASE)
+# While its customer paused their orders (/pause), a subscription rule still buys a subscription offer
+SUBSCRIPTION = "abo"
+_SUBSCRIPTION_NOTE = re.compile(r"\bABO\b", re.IGNORECASE)
+_SUBSCRIPTION_OFFER = re.compile(r"\(\s*abo\s*\)")
 
 
 def is_subscription(rule: BinRule) -> bool:
-    """Whether the rule is a subscription: ABO in its note (set by the admin with /bin_for … note: ABO)"""
-    return bool(rule.note and _SUBSCRIPTION.search(rule.note))
+    """Whether the rule is a subscription: ABO in the rule itself (``style:abo`` or the word ``abo``) or as a word in
+    its note. ``not:abo`` is no subscription: it leaves them out."""
+    in_rule = SUBSCRIPTION in (rule.styles or []) or SUBSCRIPTION in (rule.words or [])
+    return in_rule or bool(rule.note and _SUBSCRIPTION_NOTE.search(rule.note))
+
+
+def is_subscription_offer(offer) -> bool:
+    """Whether the offer is a subscription: only with ``(ABO)`` explicitly in its name (``(IPA / ABO)`` is not)"""
+    return bool(_SUBSCRIPTION_OFFER.search(normalize(offer.name or "")))
 
 
 def style_hints(rule: BinRule, offers) -> list[str]:

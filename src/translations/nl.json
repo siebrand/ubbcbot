@@ -1009,10 +1009,10 @@
   "split_cancel_refused_delivered": "❌ De splitsing [{original_id}] ↔ [{copy_id}] kan niet meer geannuleerd worden: er is al iets geleverd. Rond haar af.",
   "split_cancel_failed": "❌ Splitsing niet geannuleerd: er is intussen iets veranderd of de database weigerde. Er is niets aangepast; probeer het opnieuw.",
   "split_overview_skipped": "✂️ Aanbieding(en) {offers} worden gesplitst: hun bestellingen gaan niet mee in dit betaalverzoek, want hun prijs ligt pas vast als de splitsing is afgerond.",
-  "pause_usage": "⏸️ Gebruik: /pause <aantal dagen> (1 tot en met {max_days})\n\nZolang je bestellingen gepauzeerd zijn, kun je niets bestellen en kopen je BIN-regels niets (behalve een abonnement, ABO). Alleen de beheerder kan een pauze eerder opheffen.",
+  "pause_usage": "⏸️ Gebruik: /pause <aantal dagen> (1 tot en met {max_days})\n\nZolang je bestellingen gepauzeerd zijn, kun je niets bestellen en kopen je BIN-regels niets (behalve een abonnement: een aanbieding met (ABO) in de naam). Alleen de beheerder kan een pauze eerder opheffen.",
   "pause_running": "⏸️ Je bestellingen zijn gepauzeerd tot {until}.",
   "pause_already_longer": "⏸️ Je bestellingen zijn al gepauzeerd tot {until}. Een nieuwe pauze kan de huidige alleen verlengen; alleen de beheerder kan haar eerder opheffen.",
-  "pause_confirm": "⏸️ Weet je het zeker? Je kunt dan {days} dagen niets bestellen, tot {until}. Ook je BIN-regels kopen in die tijd niets, behalve een abonnement (ABO).\n\nAlleen de beheerder kan de pauze eerder opheffen.",
+  "pause_confirm": "⏸️ Weet je het zeker? Je kunt dan {days} dagen niets bestellen, tot {until}. Ook je BIN-regels kopen in die tijd niets, behalve een abonnement: een aanbieding met (ABO) in de naam.\n\nAlleen de beheerder kan de pauze eerder opheffen.",
   "pause_confirm_btn": "✅ Ja, pauzeren",
   "pause_not_yours": "❌ Deze knop is niet voor jou.",
   "pause_failed": "❌ De pauze is niet ingesteld. Probeer het opnieuw.",
@@ -1030,5 +1030,5 @@
   "list_pause_none": "⏸️ Er is niemand gepauzeerd.",
   "list_pause_header": "⏸️ Gepauzeerd ({count}), wie het eerst weer kan bestellen bovenaan:",
   "list_pause_until": "tot {until} (nog {days} dag(en))",
-  "list_pause_bin": "BIN: {active} abonnement(en) (ABO) gaan door, {stopped} regel(s) kopen niets"
+  "list_pause_bin": "BIN: {active} abonnementsregel(s) (ABO) kopen nog aanbiedingen met (ABO) in de naam, {stopped} regel(s) kopen niets"
 }
