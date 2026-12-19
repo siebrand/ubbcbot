@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from handlers.admin.credit_commands import CreditCommands
+from handlers.admin.credit_commands import CreditCommands, split_credit_args
 from models.entities import AuthorizationStatus, Customer
 from services.database import DynamoDBService
 from services.user_cache import UserCache
@@ -85,3 +85,47 @@ class TestAmount:
         handler.handle_credit(ADMIN_ID, ["jan", text, "reason"])
 
         assert balance(db) == Decimal(expected)
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("jan 5", ("jan", "5", "")),
+        ("@jan 5 kapotte fles", ("jan", "5", "kapotte fles")),
+        ("frank k 17.4", ("frank k", "17.4", "")),
+        ("frank k -2,50 fles 3 kapot", ("frank k", "-2,50", "fles 3 kapot")),  # the first number is the amount
+        ('"frank k" 17.4', ("frank k", "17.4", "")),
+        ("“frank k” 17.4 statiegeld", ("frank k", "17.4", "statiegeld")),
+        ('"frank 2" 5', ("frank 2", "5", "")),  # a name with a number in it: quoted
+        ("jan abc reden", None),  # no amount
+        ("5 10", ("5", "10", "")),  # the first word is always (part of) the customer
+        ('"frank k"', None),
+    ],
+)
+def test_split_credit_args(line, expected):
+    assert split_credit_args(line.split()) == expected
+
+
+class TestCustomerOfSeveralWords:
+    @pytest.fixture
+    def frank(self, db):
+        return db.create_customer(
+            Customer(
+                telegram_user_id=102,
+                first_name="Frank",
+                last_name="Kuipers",
+                authorization_status=AuthorizationStatus.APPROVED.value,
+            )
+        )
+
+    @pytest.mark.parametrize("line", ["frank k 17.4", '"frank k" 17.4', "“Frank K” 17,40"])
+    def test_a_name_of_several_words_or_quoted(self, handler, db, frank, line):
+        handler.handle_credit(ADMIN_ID, line.split())
+
+        assert db.get_customer_credit(frank.customer_id).current_balance == Decimal("17.4")
+
+    def test_a_reason_after_the_amount(self, handler, db, frank):
+        handler.handle_credit(ADMIN_ID, ["frank", "k", "-5", "kapotte", "fles"])
+
+        (transaction,) = db.get_credit_transactions_by_customer(frank.customer_id)
+        assert (transaction.amount, transaction.reason) == (Decimal("-5"), "kapotte fles")

@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -28,6 +29,31 @@ def parse_credit_amount(text: str) -> Decimal | None:
     return amount
 
 
+# A quoted name (straight or curly quotes, as Telegram clients insert them) or a bare word
+_TOKEN = re.compile(r"(?<!\S)[\"“”„‟]([^\"“”„‟]*)[\"“”„‟](?!\S)|(\S+)")
+# A word that is meant as the amount: a number, with an optional sign and decimals (parse_credit_amount checks it)
+_NUMBER = re.compile(r"^[-+]?\d+(?:[.,]\d+)?$")
+
+
+def split_credit_args(args: list[str]) -> tuple[str, str, str] | None:
+    """Customer, amount and reason of ``/credit <customer> <amount> [reason]``. The customer may be several words
+    (``frank k 17.4``) or quoted (``"frank k" 17.4``): unquoted, it ends at the first word that is a number. None
+    when there is no customer or no amount."""
+    tokens = [
+        (m.group(1), True) if m.group(2) is None else (m.group(2), False) for m in _TOKEN.finditer(" ".join(args))
+    ]
+    if tokens and tokens[0][1]:
+        name_end = 1
+    else:
+        name_end = next((i for i, (text, _) in enumerate(tokens) if i > 0 and _NUMBER.match(text)), len(tokens))
+    if name_end >= len(tokens):
+        return None
+    name = " ".join(text for text, _ in tokens[:name_end]).strip().lstrip("@")
+    if not name:
+        return None
+    return name, tokens[name_end][0], " ".join(text for text, _ in tokens[name_end + 1 :])
+
+
 class CreditCommands(BaseHandler):
     """Admin commands for credit management"""
 
@@ -37,17 +63,15 @@ class CreditCommands(BaseHandler):
         self.validation = ValidationUtils(db, self._t)
 
     def handle_credit(self, chat_id: int, args: list) -> dict[str, Any]:
-        """Handle /credit <username> <amount> [reason] command"""
+        """Handle /credit <customer> <amount> [reason]; the customer may be several words or quoted"""
         if len(args) < 2:
             return self._send_error(chat_id, "usage_credit", "invalid_format", user_id=chat_id)
 
-        username = args[0].lstrip("@")
-
-        amount = parse_credit_amount(args[1])
-        if amount is None:
+        parts = split_credit_args(args)
+        amount = parse_credit_amount(parts[1]) if parts else None
+        if parts is None or amount is None:
             return self._send_error(chat_id, "invalid_amount", "invalid_format", user_id=chat_id)
-
-        reason = " ".join(args[2:]) if len(args) > 2 else ""
+        username, _, reason = parts
 
         # Require reason for negative amounts
         if amount < 0 and not reason:
