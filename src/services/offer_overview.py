@@ -27,6 +27,7 @@ STYLE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "XIPA",
             "WCIPA",
             "BDIPA",
+            "DBIPA",
             "APA",
             "HYPER",
             "ULTRA TIPA",

@@ -22,6 +22,8 @@ class TestTheStyleInTheName:
         [
             ("Kaapse Jack (NEIPA) 2x33cl", "ipa"),
             ("Azvex Seagull Queen (TIPA) 44cl", "ipa"),
+            ("Azvex Bright Eyes (BDIPA) 44cl", "ipa"),
+            ("Azvex Dark Eyes (DBIPA) 44cl", "ipa"),
             ("Hot Cakes #13 / #14 (SMOOTHIE) 2x50cl", "smoothie_sour"),
             ("Azvex Strategic Reserve V (Coconut Maple) (IMPSTOUT) 44cl", "dark"),
             ("Métaphore Colosseum of Life (Blend No. 3) (WILD) 75cl", "wild"),
