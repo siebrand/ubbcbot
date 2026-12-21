@@ -1,14 +1,14 @@
 pytest==9.2.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 pytest-cov==7.1.0
 coverage==7.18.0
-boto3==1.44.23
-botocore[crt]==1.44.23
+boto3==1.45.3
+botocore[crt]==1.45.3
 pytest-mock==3.17.0
 moto==5.2.7
-ruff==0.17.7
+ruff==0.17.8
 pre-commit==4.7.0
 # Static analysis (see docs/static-analysis.md)
-mypy==2.4.1
+mypy==2.5.0
 bandit==1.9.4
 pip-audit==2.10.1
