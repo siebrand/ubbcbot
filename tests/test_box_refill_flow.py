@@ -151,6 +151,66 @@ class TestConfirmation:
         assert db.get_order("order-3").box_id == "box-bbbb-2"
 
 
+@pytest.fixture
+def ordered(db, jan):
+    """As offer 830: both boxes are ordered at the wholesaler, the first has room for the orders of the second"""
+    box(db, "box-aaaa-1", 4, day=1, status="ordered")
+    box(db, "box-bbbb-2", 2, day=2, status="ordered")
+    order(db, "order-1", jan, "box-aaaa-1", 4, status="ordered")
+    order(db, "order-2", jan, "box-bbbb-2", 1, status="ordered")
+    order(db, "order-3", jan, "box-bbbb-2", 1, status="ordered")
+
+
+class TestForce:
+    def test_without_force_ordered_boxes_stay_and_force_is_suggested(self, handler, ordered):
+        assert handler.handle_refill_boxes(ADMIN_ID, ["7"]) == {"status": "nothing_to_move"}
+
+        assert handler.sent[-1][1] == handler._t("refill_boxes_nothing_try_force", ADMIN_ID, offer_id=7)
+
+    def test_without_ordered_boxes_force_is_not_suggested(self, handler, db, jan):
+        box(db, "box-aaaa-1", 6, day=1, status="full")
+        box(db, "box-bbbb-2", 2, day=2)
+
+        handler.handle_refill_boxes(ADMIN_ID, ["7"])
+
+        assert handler.sent[-1][1] == handler._t("refill_boxes_nothing", ADMIN_ID, offer_id=7)
+
+    def test_force_proposes_the_moves_and_says_the_empty_ordered_box_stays(self, handler, ordered):
+        assert handler.handle_refill_boxes(ADMIN_ID, ["7", "FORCE"]) == {"status": "confirmation_required", "moves": 2}
+
+        _chat, text, kwargs = handler.sent[-1]
+        assert text.endswith(handler._t("refill_boxes_ordered_kept", ADMIN_ID, boxes="box-bbbb"))
+        buttons = [b["callback_data"] for row in kwargs["reply_markup"]["inline_keyboard"] for b in row]
+        assert buttons == ["refill_boxes_force_7", "cancel_action"]
+
+    def test_force_moves_ordered_orders_and_keeps_the_ordered_boxes(self, handler, db, ordered):
+        result = handler.handle_confirm_refill_boxes(ADMIN_ID, 7, force=True)
+
+        assert result == {"status": "refilled", "moved": 2, "planned": 2, "deleted": 0}
+        assert {db.get_order(o).box_id for o in ("order-2", "order-3")} == {"box-aaaa-1"}
+        assert {db.get_order(o).status for o in ("order-2", "order-3")} == {"ordered"}
+        first, second = db.get_box("box-aaaa-1"), db.get_box("box-bbbb-2")
+        assert (first.current_quantity, first.status) == (6, "ordered")
+        assert (second.current_quantity, second.status) == (0, "ordered")  # empty, and not removed
+
+    def test_the_confirmation_without_force_leaves_ordered_boxes_alone(self, handler, db, ordered):
+        assert handler.handle_confirm_refill_boxes(ADMIN_ID, 7) == {"status": "nothing_to_move"}
+        assert db.get_order("order-2").box_id == "box-bbbb-2"
+
+    def test_a_pending_order_never_moves_into_an_ordered_box(self, handler, db, jan):
+        box(db, "box-aaaa-1", 4, day=1, status="ordered")
+        box(db, "box-bbbb-2", 2, day=2)
+        order(db, "order-1", jan, "box-aaaa-1", 4, status="ordered")
+        order(db, "order-2", jan, "box-bbbb-2", 2)
+
+        assert handler.handle_refill_boxes(ADMIN_ID, ["7", "force"]) == {"status": "nothing_to_move"}
+
+    @pytest.mark.parametrize("args", [["7", "forse"], ["7", "force", "now"]])
+    def test_another_word_is_the_usage(self, handler, ordered, args):
+        assert handler.handle_refill_boxes(ADMIN_ID, args) == {"status": "invalid_args"}
+        assert handler.sent[-1][1] == handler._t("usage_refill_boxes", ADMIN_ID)
+
+
 class TestTheMoveTransaction:
     def test_a_move_that_would_overfill_the_box_changes_nothing(self, db, gaps):
         assert not db.move_order_to_box("order-3", 2, "box-bbbb-2", "box-aaaa-1", to_max_capacity=5)

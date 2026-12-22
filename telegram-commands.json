@@ -94,7 +94,7 @@
     {"command": "process_payment", "description": "Mark customers as paid"},
     {"command": "process_wholesale", "description": "Start the wholesale ordering process"},
     {"command": "publish_offer", "description": "Publish a draft offer: <offer_id>"},
-    {"command": "refill_boxes", "description": "Move orders into the room of earlier boxes: <offer_id>"},
+    {"command": "refill_boxes", "description": "Move orders into the room of earlier boxes: <offer_id> [force]"},
     {"command": "reject_user", "description": "Reject a user: <name or username>"},
     {"command": "remove_pause", "description": "End the pause (/pause) of a customer: <customer>"},
     {"command": "report_customer", "description": "Paid per month and open amount of a customer: <customer> [period]"},

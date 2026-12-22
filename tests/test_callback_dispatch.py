@@ -298,6 +298,7 @@ CMD = [
     ("cmd:nonsense", Says("unknown_callback")),
     ("cmd", Says("unknown_callback")),
     ("refill_boxes_confirm_7", C("offer", call.handle_confirm_refill_boxes(CHAT, 7))),
+    ("refill_boxes_force_7", C("offer", call.handle_confirm_refill_boxes(CHAT, 7, force=True))),
     ("split_go_12", C("offer_split", call.handle_confirm_split_offer(CHAT, 12))),
     ("split_no_12", C("offer_split", call.handle_cancel_split_preview(CHAT, 12))),
     ("move_go_12_2", C("offer_split", call.handle_confirm_move_boxes(CHAT, 12, 2))),

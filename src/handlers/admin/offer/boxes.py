@@ -9,6 +9,9 @@ from services.wholesale_plan import boxes_needed
 
 from .base import OfferBaseHandler
 
+# /refill_boxes <offer_id> force: also the boxes that are ordered at the wholesaler (services/box_refill.py)
+REFILL_FORCE = "force"
+
 
 class BoxManagementHandler(OfferBaseHandler):
     """Handler for box management operations"""
@@ -548,7 +551,9 @@ class BoxManagementHandler(OfferBaseHandler):
         return {"status": "orders_cancelled", "cancelled": cancelled_count}
 
     # ------------------------------------------------------------------ /refill_boxes
-    def _refill_plan(self, chat_id: int, offer_id: int) -> tuple[Any, list, list[box_refill.Move]] | dict[str, Any]:
+    def _refill_plan(
+        self, chat_id: int, offer_id: int, force: bool = False
+    ) -> tuple[Any, list, list[box_refill.Move]] | dict[str, Any]:
         """(offer, boxes, moves), or the answer when the offer cannot be refilled"""
         offer = self.db.get_offer(offer_id)
         if not offer:
@@ -559,24 +564,34 @@ class BoxManagementHandler(OfferBaseHandler):
             self._send_message(chat_id, self._t("refill_boxes_offer_closed", chat_id, offer_id=offer_id, status=status))
             return {"status": "offer_closed"}
         boxes = self.db.get_boxes_by_offer(offer_id)
-        moves = box_refill.plan_refill(boxes, self.db.get_orders_by_offer(offer_id))
+        orders = self.db.get_orders_by_offer(offer_id)
+        moves = box_refill.plan_refill(boxes, orders, force=force)
         if not moves:
-            self._send_message(chat_id, self._t("refill_boxes_nothing", chat_id, offer_id=offer_id))
+            # Without force the ordered boxes are left out: say so when force would move something
+            key = "refill_boxes_nothing"
+            if not force and box_refill.plan_refill(boxes, orders, force=True):
+                key = "refill_boxes_nothing_try_force"
+            self._send_message(chat_id, self._t(key, chat_id, offer_id=offer_id))
             return {"status": "nothing_to_move"}
         return offer, boxes, moves
 
     def handle_refill_boxes(self, chat_id: int, args: list) -> dict[str, Any]:
-        """/refill_boxes <offer_id>: propose moving orders from later boxes into the room of earlier ones"""
+        """/refill_boxes <offer_id> [force]: propose moving orders from later boxes into the room of earlier ones;
+        with force, also between boxes that are ordered at the wholesaler"""
         error = self._validate_args(args, 1, "usage_refill_boxes", chat_id)
         if error:
             return error
+        force = len(args) > 1 and args[1].lower() == REFILL_FORCE
+        if len(args) > 2 or (len(args) == 2 and not force):
+            self._send_message(chat_id, self._t("usage_refill_boxes", chat_id))
+            return {"status": "invalid_args"}
         try:
             offer_id = int(args[0])
         except ValueError:
             self._send_message(chat_id, self._t("invalid_offer_id", chat_id))
             return {"status": "invalid_format"}
 
-        planned = self._refill_plan(chat_id, offer_id)
+        planned = self._refill_plan(chat_id, offer_id, force)
         if isinstance(planned, dict):
             return planned
         offer, boxes, moves = planned
@@ -606,23 +621,24 @@ class BoxManagementHandler(OfferBaseHandler):
             before=in_use,
             after=in_use - len(emptied),
         )
+        ordered = {box.box_id for box in boxes if box.status == BoxStatus.ORDERED.value}
+        kept = [box_id[:8] for box_id in emptied if box_id in ordered]
+        if kept:
+            message += "\n\n" + self._t("refill_boxes_ordered_kept", chat_id, boxes=", ".join(kept))
+        confirm_data = f"refill_boxes_force_{offer_id}" if force else f"refill_boxes_confirm_{offer_id}"
         keyboard = {
             "inline_keyboard": [
-                [
-                    {
-                        "text": self._t("refill_boxes_confirm", chat_id, count=len(moves)),
-                        "callback_data": f"refill_boxes_confirm_{offer_id}",
-                    }
-                ],
+                [{"text": self._t("refill_boxes_confirm", chat_id, count=len(moves)), "callback_data": confirm_data}],
                 [{"text": self._t("cancel", chat_id), "callback_data": "cancel_action"}],
             ]
         }
         self._send_message(chat_id, message, reply_markup=keyboard, parse_mode="HTML")
         return {"status": "confirmation_required", "moves": len(moves)}
 
-    def handle_confirm_refill_boxes(self, chat_id: int, offer_id: int) -> dict[str, Any]:
-        """Carry out the refill. The plan is made again: the boxes may have changed since the proposal."""
-        planned = self._refill_plan(chat_id, offer_id)
+    def handle_confirm_refill_boxes(self, chat_id: int, offer_id: int, force: bool = False) -> dict[str, Any]:
+        """Carry out the refill. The plan is made again: the boxes may have changed since the proposal. A box that is
+        ordered at the wholesaler (force) keeps its status and stays, also when it is empty."""
+        planned = self._refill_plan(chat_id, offer_id, force)
         if isinstance(planned, dict):
             return planned
         _offer, boxes, moves = planned
@@ -632,14 +648,20 @@ class BoxManagementHandler(OfferBaseHandler):
             move
             for move in moves
             if self.db.move_order_to_box(
-                move.order_id, move.quantity, move.from_box_id, move.to_box_id, capacity[move.to_box_id]
+                move.order_id,
+                move.quantity,
+                move.from_box_id,
+                move.to_box_id,
+                capacity[move.to_box_id],
+                order_status=move.order_status,
+                box_statuses=box_refill.box_statuses(move),
             )
         ]
 
         deleted = 0
         for box_id in {move.from_box_id for move in moved} | {move.to_box_id for move in moved}:
             box = self.db.get_box(box_id)
-            if not box:
+            if not box or box.status == BoxStatus.ORDERED.value:
                 continue
             if box.current_quantity <= 0:
                 # Only while still empty: an order may have joined the box since it was read

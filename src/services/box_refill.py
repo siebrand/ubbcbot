@@ -1,8 +1,11 @@
 """Refill the boxes of an offer after cancellations: move orders from later boxes into the room of earlier ones.
 
-Only boxes that are not yet ordered at the wholesaler (open or full) take part, and only their pending orders move:
-an ordered or delivered box holds beer that is already bought. An order is moved whole, never split, so a customer's
-order stays one order in one box. The plan is a pure function; the handler carries it out, one transaction per move.
+Normally only boxes that are not yet ordered at the wholesaler (open or full) take part, and only their pending orders
+move: an ordered or delivered box holds beer that is already bought. With ``force`` (/refill_boxes <id> force) the
+ordered boxes take part too, among themselves: an ordered order only moves to another ordered box, as /edit_order
+does, so no order changes status. Delivered boxes never take part. An order is moved whole, never split, so a
+customer's order stays one order in one box. The plan is a pure function; the handler carries it out, one transaction
+per move.
 """
 
 from dataclasses import dataclass
@@ -10,6 +13,7 @@ from dataclasses import dataclass
 from models.entities import Box, BoxStatus, OfferStatus, Order, OrderStatus
 
 REFILLABLE_BOX_STATUSES = (BoxStatus.OPEN.value, BoxStatus.FULL.value)
+ORDERED_BOX_STATUSES = (BoxStatus.ORDERED.value,)
 # The owner's rule: the boxes of a completed or inactive offer are left as they are
 CLOSED_OFFER_STATUSES = (OfferStatus.COMPLETED.value, OfferStatus.INACTIVE.value)
 
@@ -21,19 +25,33 @@ class Move:
     quantity: int
     from_box_id: str
     to_box_id: str
+    order_status: str = OrderStatus.PENDING.value  # ordered: between ordered boxes (force)
 
 
-def plan_refill(boxes: list[Box], orders: list[Order]) -> list[Move]:
-    """The moves that fill the earliest boxes first, taking orders from the latest boxes first.
+def box_statuses(move: Move) -> tuple[str, ...]:
+    """The statuses both boxes of the move must (still) have"""
+    return ORDERED_BOX_STATUSES if move.order_status == OrderStatus.ORDERED.value else REFILLABLE_BOX_STATUSES
+
+
+def plan_refill(boxes: list[Box], orders: list[Order], force: bool = False) -> list[Move]:
+    """The moves that fill the earliest boxes first, taking orders from the latest boxes first. With ``force`` the
+    ordered boxes are refilled too, with their ordered orders.
 
     ``boxes`` are in creation order (as ``get_boxes_by_offer`` returns them). Per gap the largest order that fits is
     taken, so a gap is filled with as few moves as possible.
     """
-    candidates = [box for box in boxes if box.status in REFILLABLE_BOX_STATUSES]
+    moves = _plan(boxes, orders, REFILLABLE_BOX_STATUSES, OrderStatus.PENDING.value)
+    if force:
+        moves += _plan(boxes, orders, ORDERED_BOX_STATUSES, OrderStatus.ORDERED.value)
+    return moves
+
+
+def _plan(boxes: list[Box], orders: list[Order], statuses: tuple[str, ...], order_status: str) -> list[Move]:
+    candidates = [box for box in boxes if box.status in statuses]
     room = {box.box_id: box.max_capacity - box.current_quantity for box in candidates}
     contents: dict[str, list[Order]] = {box.box_id: [] for box in candidates}
     for order in orders:
-        if order.status == OrderStatus.PENDING.value and order.box_id in contents:
+        if order.status == order_status and order.box_id in contents:
             contents[order.box_id].append(order)
 
     moves = []
@@ -44,7 +62,9 @@ def plan_refill(boxes: list[Box], orders: list[Order]) -> list[Move]:
                     break
                 if order.quantity > room[target.box_id]:
                     continue
-                moves.append(Move(order.order_id, order.customer_id, order.quantity, source.box_id, target.box_id))
+                moves.append(
+                    Move(order.order_id, order.customer_id, order.quantity, source.box_id, target.box_id, order_status)
+                )
                 room[target.box_id] -= order.quantity
                 room[source.box_id] += order.quantity
                 contents[source.box_id].remove(order)
