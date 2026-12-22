@@ -10,7 +10,7 @@ import pytest
 
 from handlers.admin.labeling_completion_handler import LabelingCompletionHandler
 from handlers.admin.wholesale_delivery_handler import WholesaleDeliveryHandler
-from models.entities import AuthorizationStatus, Box, Customer, Offer, Order, Supplier
+from models.entities import AuthorizationStatus, Box, Customer, DeliveryAction, Offer, Order, Supplier
 from services.callback_handler import CallbackHandler
 from services.database import DynamoDBService
 from services.offer_cache import OfferCache
@@ -189,6 +189,68 @@ class TestTheBoxCountsLeaveCancelledOrdersOut:
         handler.handle_offer_selection(ADMIN_ID, 7, SUP)
 
         assert (f"Box {box.box_id[:8]}... (6 units)", f"lc_box:{box.box_id[:8]}:7:{SUP}") in screen.buttons()
+
+
+class TestAnOrderedBoxWithoutOrderedOrders:
+    """As offer 830 after /refill_boxes force: an ordered box that holds only cancelled orders"""
+
+    @pytest.fixture
+    def empty(self, db, jan):
+        full = offer(db, jan, 7, "Tripel", "ordered", "ordered", (6,))
+        empty = db.create_box(Box(offer_id=7, max_capacity=6, current_quantity=0, status="ordered"))
+        cancel_an_order_of(db, jan, empty, 2)
+        return full, empty
+
+    def act(self, handler, box, action):
+        return handler.handle_delivery_action(ADMIN_ID, action, box.box_id[:8], 7, SUP)
+
+    def test_cancel_removes_the_box_and_goes_on_with_the_other_boxes(self, db, delivery, empty):
+        handler, screen = delivery
+        full, box = empty
+
+        self.act(handler, box, DeliveryAction.CANCEL.value)
+
+        assert db.get_box(box.box_id) is None
+        assert db.get_box(full.box_id).status == "ordered"
+        texts = [text for _, text, _ in screen.shown]
+        assert handler._t("empty_box_cancelled", ADMIN_ID, box_id=box.box_id[:8]) in texts
+        assert handler._t("delivery_processing_failed", ADMIN_ID) not in texts
+        assert any(data.startswith(f"wd_box:{full.box_id[:8]}") for data in screen.data())  # the box left
+
+    def test_full_delivery_delivers_the_box(self, db, delivery, empty):
+        handler, screen = delivery
+        _full, box = empty
+
+        self.act(handler, box, DeliveryAction.FULL.value)
+
+        assert db.get_box(box.box_id).status == "delivered"
+
+    def test_delayed_keeps_it_ordered(self, db, delivery, empty):
+        handler, screen = delivery
+        _full, box = empty
+
+        self.act(handler, box, DeliveryAction.DELAYED.value)
+
+        assert db.get_box(box.box_id).status == "ordered"
+        assert handler._t("empty_box_delayed", ADMIN_ID, box_id=box.box_id[:8]) in [t for _, t, _ in screen.shown]
+
+    def test_incomplete_asks_for_another_choice(self, db, delivery, empty):
+        handler, screen = delivery
+        _full, box = empty
+
+        self.act(handler, box, DeliveryAction.INCOMPLETE.value)
+
+        assert db.get_box(box.box_id).status == "ordered"
+        assert screen.last[1] == handler._t("empty_box_incomplete", ADMIN_ID, box_id=box.box_id[:8])
+
+    def test_the_complete_delivery_of_the_offer_does_not_fail_on_it(self, db, delivery, empty):
+        handler, _screen = delivery
+        full, box = empty
+
+        result = handler.complete_offer(7)
+
+        assert (result.boxes, result.units, result.failed_boxes) == (2, 6, 0)
+        assert {db.get_box(b.box_id).status for b in (full, box)} == {"delivered"}
 
 
 class TestPages:

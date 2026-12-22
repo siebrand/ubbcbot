@@ -3,6 +3,7 @@ from typing import Any
 
 from handlers.admin.base_box_workflow_handler import BaseBoxWorkflowHandler, OfferCompletion
 from models.entities import Box, BoxStatus, DeliveryAction, OfferStatus, Order, OrderStatus
+from services.box_refill import ORDERED_BOX_STATUSES
 from services.box_status_manager import BoxStatusManager
 from services.wholesaler_delivery import WholesalerDeliveryService
 from utils.edit_context import EditContextManager
@@ -180,6 +181,9 @@ class WholesaleDeliveryHandler(BaseBoxWorkflowHandler):
             return self._send_message(chat_id, self._t("box_not_found", chat_id))
 
         total_units = self._ordered_units(box.box_id)
+        if not self._box_orders(box.box_id):
+            # Nothing ordered in it (cancelled, or moved by /refill_boxes force): no order to deliver or cancel
+            return self._handle_empty_box(chat_id, box, action)
 
         if action == DeliveryAction.FULL.value:
             return self._handle_full_delivery(chat_id, box.box_id)
@@ -192,6 +196,26 @@ class WholesaleDeliveryHandler(BaseBoxWorkflowHandler):
 
         logger.warning(f"Unknown delivery action: {action}")
         return {"status": "unknown_action"}
+
+    def _handle_empty_box(self, chat_id: int, box: Box, action: str) -> dict[str, Any]:
+        """A box ordered at the wholesaler without ordered orders in it. Cancelled: it does not come, so it is
+        removed (only while still empty and ordered). Delivered in full: it came, so it is delivered, and its room
+        can be ordered at once. Delayed: it stays ordered. Incomplete: nothing to split, so the admin picks again."""
+        if action == DeliveryAction.CANCEL.value:
+            if not self.db.delete_box_if_empty(box.box_id, ORDERED_BOX_STATUSES):
+                return self._send_message(chat_id, self._t("delivery_processing_failed", chat_id))
+            key = "empty_box_cancelled"
+        elif action == DeliveryAction.FULL.value:
+            if not self.box_status_manager.mark_box_as_delivered(box.box_id):
+                return self._send_message(chat_id, self._t("delivery_processing_failed", chat_id))
+            key = "empty_box_delivered"
+        elif action == DeliveryAction.DELAYED.value:
+            key = "empty_box_delayed"
+        else:
+            return self._send_message(chat_id, self._t("empty_box_incomplete", chat_id, box_id=box.box_id[:8]))
+        self._check_offer_status_after_change(box.offer_id)
+        self._send_message(chat_id, self._t(key, chat_id, box_id=box.box_id[:8]))
+        return self._continue_workflow_for_offer(chat_id, int(box.offer_id))
 
     def _process_box_delivery(self, box_id: str, units_received: int, is_delayed: bool) -> bool:
         """Process a box delivery, then recompute the offer status.
@@ -369,7 +393,14 @@ class WholesaleDeliveryHandler(BaseBoxWorkflowHandler):
         result = OfferCompletion()
         for box in self._ordered_boxes(offer_id):
             units = self._ordered_units(box.box_id)
-            if self._process_box_delivery(box.box_id, units, False):
+            if not self._box_orders(box.box_id):
+                # A box without ordered orders came in full: delivered, its room can be ordered at once
+                delivered = self.box_status_manager.mark_box_as_delivered(box.box_id) is not None
+                if delivered:
+                    self._check_offer_status_after_change(offer_id)
+            else:
+                delivered = self._process_box_delivery(box.box_id, units, False)
+            if delivered:
                 result.boxes += 1
                 result.units += units
             else:
@@ -481,7 +512,13 @@ class WholesaleDeliveryHandler(BaseBoxWorkflowHandler):
     def _continue_workflow_after_action(self, chat_id: int, processed_box_id: str) -> dict[str, Any]:
         """Show the boxes still to process for the same offer, or else the supplier's offers"""
         box = self.db.get_box(processed_box_id)
-        offer = self.db.get_offer(int(box.offer_id)) if box else None
+        if not box:
+            return {"status": "offer_not_found"}
+        return self._continue_workflow_for_offer(chat_id, int(box.offer_id))
+
+    def _continue_workflow_for_offer(self, chat_id: int, offer_id: int) -> dict[str, Any]:
+        """Show the boxes of the offer still to process, or else the supplier's offers"""
+        offer = self.db.get_offer(offer_id)
         if not offer:
             return {"status": "offer_not_found"}
 

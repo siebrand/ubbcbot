@@ -254,7 +254,19 @@ class TestCompleteDelivery:
 
     def test_boxes_left_after_a_failure_are_shown_again(self, db, handler):
         second = "fedcba98-0000-4000-8000-000000000000"
-        assert db.create_box(Box(box_id=second, offer_id=7, max_capacity=6, current_quantity=0, status="ordered"))
+        assert db.create_box(Box(box_id=second, offer_id=7, max_capacity=6, current_quantity=1, status="ordered"))
+        (jan,) = db.get_all_customers()
+        assert db.order_repo.create_order(  # an ordered order: the box goes to the delivery, which fails for it
+            Order(
+                customer_id=jan.customer_id,
+                box_id=second,
+                offer_id=7,
+                quantity=1,
+                unit_price=Decimal("2.50"),
+                total_price=Decimal("2.50"),
+                status="ordered",
+            )
+        )
         handler.delivery_service.process_wholesaler_delivery.side_effect = lambda box_id, units, delayed: (
             box_id == BOX_ID and deliver(db)(box_id, units, delayed)
         )
