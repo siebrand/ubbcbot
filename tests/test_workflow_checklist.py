@@ -146,6 +146,51 @@ class TestTheChecklist:
         assert any(data.startswith("wd_box:") for data in screen.data())
 
 
+def cancel_an_order_of(db, customer, box, quantity):
+    """A cancelled order stays in its box (its units are given back): as offer 830"""
+    assert db.order_repo.create_order(
+        Order(
+            customer_id=customer.customer_id,
+            box_id=box.box_id,
+            offer_id=box.offer_id,
+            quantity=quantity,
+            unit_price=Decimal("3"),
+            total_price=Decimal("3") * quantity,
+            status="cancelled",
+        )
+    )
+
+
+class TestTheBoxCountsLeaveCancelledOrdersOut:
+    def test_the_box_button_of_the_delivery(self, db, delivery, jan):
+        handler, screen = delivery
+        box = offer(db, jan, 7, "Tripel", "ordered", "ordered")  # 2 + 4 ordered
+        cancel_an_order_of(db, jan, box, 5)
+
+        handler.handle_offer_selection(ADMIN_ID, 7, SUP)
+
+        assert (f"Box {box.box_id[:8]}... (6 units)", f"wd_box:{box.box_id[:8]}:7:{SUP}") in screen.buttons()
+
+    def test_the_box_screen_of_the_delivery(self, db, delivery, jan):
+        handler, screen = delivery
+        box = offer(db, jan, 7, "Tripel", "ordered", "ordered")
+        cancel_an_order_of(db, jan, box, 5)
+
+        handler.handle_box_selection(ADMIN_ID, box.box_id[:8], 7, SUP)
+
+        assert screen.last[1] == handler._t("box_delivery_triage", box_id=box.box_id[:8], total_units=6, order_count=2)
+
+    def test_the_box_button_of_the_labeling(self, db, jan):
+        handler = LabelingCompletionHandler(db, ADMIN_ID, "prod", "token")
+        screen = Screen(handler)
+        box = offer(db, jan, 7, "Tripel", "delivered", "ready_for_labeling")
+        cancel_an_order_of(db, jan, box, 5)
+
+        handler.handle_offer_selection(ADMIN_ID, 7, SUP)
+
+        assert (f"Box {box.box_id[:8]}... (6 units)", f"lc_box:{box.box_id[:8]}:7:{SUP}") in screen.buttons()
+
+
 class TestPages:
     """A supplier with more offers than fit in one message gets pages of 25; the ticks are those of the page"""
 

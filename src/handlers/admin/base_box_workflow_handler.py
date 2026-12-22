@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from handlers.base_handler import BaseHandler
-from models.entities import Box, Offer, Supplier
+from models.entities import Box, Offer, Order, Supplier
 
 logger = logging.getLogger()
 
@@ -53,6 +53,11 @@ class BaseBoxWorkflowHandler(BaseHandler):
 
     def _open_work(self, offer_id: int) -> tuple[int, int]:
         """(boxes, units) still to do for the offer in this workflow"""
+        raise NotImplementedError
+
+    def _box_orders(self, box_id: str) -> list[Order]:
+        """The orders of the box that count in this workflow (never cancelled ones): what the box buttons and the
+        box screen count"""
         raise NotImplementedError
 
     def complete_offer(self, offer_id: int) -> OfferCompletion:
@@ -341,8 +346,7 @@ class BaseBoxWorkflowHandler(BaseHandler):
             )
 
         for box in boxes:
-            orders = self.db.get_orders_by_box(box.box_id)
-            total_units = sum(order.quantity for order in orders)
+            total_units = sum(order.quantity for order in self._box_orders(box.box_id))
 
             keyboard.append(
                 [
@@ -409,7 +413,7 @@ class BaseBoxWorkflowHandler(BaseHandler):
         if not box:
             return self._send_message(chat_id, self._t("box_not_found"))
 
-        orders = self.db.get_orders_by_box(box.box_id)
+        orders = self._box_orders(box.box_id)
         total_units = sum(order.quantity for order in orders)
 
         keyboard = build_action_keyboard_func(box.box_id, offer_id, supplier_id_short)

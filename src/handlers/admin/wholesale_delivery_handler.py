@@ -50,12 +50,14 @@ class WholesaleDeliveryHandler(BaseBoxWorkflowHandler):
         """The boxes of an offer that are ordered and not yet delivered"""
         return [box for box in self.db.get_boxes_by_offer(offer_id) if box.status == BoxStatus.ORDERED.value]
 
-    def _ordered_units(self, box_id: str) -> int:
-        """The units of the box still to be delivered: its ordered orders. Cancelled orders, and orders that were
+    def _box_orders(self, box_id: str) -> list[Order]:
+        """The orders of the box still to be delivered: its ordered orders. Cancelled orders, and orders that were
         already delivered (a partial delivery leaves them in the box), are not expected from the wholesaler."""
-        return sum(
-            order.quantity for order in self.db.get_orders_by_box(box_id) if order.status == OrderStatus.ORDERED.value
-        )
+        return [order for order in self.db.get_orders_by_box(box_id) if order.status == OrderStatus.ORDERED.value]
+
+    def _ordered_units(self, box_id: str) -> int:
+        """The units of the box still to be delivered (_box_orders)"""
+        return sum(order.quantity for order in self._box_orders(box_id))
 
     @staticmethod
     def _find_box(box_id_short: str, boxes: list[Box]) -> Box | None:

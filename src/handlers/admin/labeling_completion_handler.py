@@ -2,7 +2,7 @@ import logging
 from typing import Any
 
 from handlers.admin.base_box_workflow_handler import BaseBoxWorkflowHandler, OfferCompletion
-from models.entities import BoxStatus, OfferStatus, OrderStatus
+from models.entities import BoxStatus, OfferStatus, Order, OrderStatus
 
 logger = logging.getLogger()
 
@@ -26,13 +26,11 @@ class LabelingCompletionHandler(BaseBoxWorkflowHandler):
     def _open_work(self, offer_id: int) -> tuple[int, int]:
         """The boxes of the offer with orders to label, and the units of those orders"""
         boxes = self.db.get_boxes_by_offer_with_ready_orders(offer_id)
-        units = sum(
-            o.quantity
-            for box in boxes
-            for o in self.db.get_orders_by_box(box.box_id)
-            if o.status == OrderStatus.READY_FOR_LABELING.value
-        )
-        return len(boxes), units
+        return len(boxes), sum(o.quantity for box in boxes for o in self._box_orders(box.box_id))
+
+    def _box_orders(self, box_id: str) -> list[Order]:
+        """The orders of the box still to label"""
+        return [o for o in self.db.get_orders_by_box(box_id) if o.status == OrderStatus.READY_FOR_LABELING.value]
 
     def handle_process_labeling(self, chat_id: int, user_id: int, args: list[str]) -> dict[str, Any]:
         """Start labeling completion drill-down interface"""
