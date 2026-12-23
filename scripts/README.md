@@ -2,6 +2,20 @@
 
 This directory contains utility scripts for analyzing and managing the UBBC Bot data.
 
+## rename_supplier.py
+
+Renames a supplier and every offer that points to it. Offers refer to their supplier by its short name
+(`supplier_name`), so `/update_supplier_name` alone leaves the offers of the old name without a supplier.
+
+```bash
+python3 scripts/rename_supplier.py prod HS BTC --full-name "Beer Trading Company" \
+    --contact info@beertradingcompany.nl
+```
+
+It lists the changes and asks for `yes` (`--yes` skips that). It refuses when the old name does not match exactly one
+supplier or the new name is taken. The offers are renamed first and the supplier last, each only while it still has
+the old name, so a run that stopped halfway can be run again.
+
 ## group_customer_analysis.py
 
 Analyzes the differences between registered customers and members of the default Telegram group.
