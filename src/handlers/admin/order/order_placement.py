@@ -5,6 +5,8 @@ from services.box_status_manager import BoxStatusManager
 
 from .base_order_handler import BaseOrderHandler
 
+ADMIN_ORDER_LIMIT = 20  # units the admin may order for one customer per offer (/order_for)
+
 
 class OrderPlacement(BaseOrderHandler):
     """Handles order placement functionality for admin placing orders for customers"""
@@ -141,8 +143,10 @@ class OrderPlacement(BaseOrderHandler):
             self._send_message(chat_id, self._t("offer_not_found_inactive", chat_id))
             return {"status": "offer_not_found"}
 
-        # Check 10-unit admin limit for target customer
-        valid, limit_message = self.validator.validate_order_limit(customer.customer_id, offer_id, quantity, 10)
+        # Check the admin limit for the target customer
+        valid, limit_message = self.validator.validate_order_limit(
+            customer.customer_id, offer_id, quantity, ADMIN_ORDER_LIMIT
+        )
         if not valid:
             # Extract existing orders info for admin message
             existing_orders = [
@@ -154,7 +158,11 @@ class OrderPlacement(BaseOrderHandler):
 
             display_name = customer.first_name or self._t("unknown", user_id=chat_id)
             admin_message = self._t(
-                "admin_order_limit_exceeded", user_id=chat_id, customer_name=display_name, total_existing=total_existing
+                "admin_order_limit_exceeded",
+                user_id=chat_id,
+                customer_name=display_name,
+                total_existing=total_existing,
+                limit=ADMIN_ORDER_LIMIT,
             )
 
             # Add order details
@@ -165,11 +173,13 @@ class OrderPlacement(BaseOrderHandler):
                 order_date = to_cet_string(order.created_at, "%Y-%m-%d")
                 admin_message += f"• [{order_date}] {order.quantity}x €{order.total_price:.2f} ({order.status})\n"
 
-            remaining_allowed = 10 - total_existing
+            remaining_allowed = ADMIN_ORDER_LIMIT - total_existing
             if remaining_allowed > 0:
                 admin_message += self._t("admin_remaining_units_allowed", user_id=chat_id, remaining=remaining_allowed)
             else:
-                admin_message += self._t("admin_limit_reached", user_id=chat_id, customer_name=display_name)
+                admin_message += self._t(
+                    "admin_limit_reached", user_id=chat_id, customer_name=display_name, limit=ADMIN_ORDER_LIMIT
+                )
 
             self._send_message(chat_id, admin_message)
             return {"status": "limit_exceeded"}

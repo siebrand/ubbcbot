@@ -217,6 +217,42 @@ class TestOrderFor:
         assert "Jan" in confirmation
         assert len(sent_to(telegram, 101)) == 1  # and so is the customer
 
+    def test_the_admin_may_order_up_to_20_units_for_a_customer(self, db, placement, telegram):
+        jan = add_customer(db, 101, "Jan")
+
+        assert placement.handle_create_order_for_quantity_select(ADMIN_ID, jan.customer_id, "7", "12")["status"] == (
+            "success"
+        )
+        assert placement.handle_create_order_for_quantity_select(ADMIN_ID, jan.customer_id, "7", "8")["status"] == (
+            "success"
+        )
+
+        assert sum(o.quantity for o in db.get_orders_by_customer(jan.customer_id)) == 20
+
+    def test_more_than_20_units_is_refused_with_what_is_left(self, db, placement, telegram):
+        jan = add_customer(db, 101, "Jan")
+        placement.handle_create_order_for_quantity_select(ADMIN_ID, jan.customer_id, "7", "15")
+        telegram.sent.clear()
+
+        result = placement.handle_create_order_for_quantity_select(ADMIN_ID, jan.customer_id, "7", "6")
+
+        assert result == {"status": "limit_exceeded"}
+        assert sum(o.quantity for o in db.get_orders_by_customer(jan.customer_id)) == 15
+        [refusal] = sent_to(telegram, ADMIN_ID)
+        assert "20-eenheden adminlimiet" in refusal
+        assert placement._t("admin_remaining_units_allowed", ADMIN_ID, remaining=5) in refusal
+
+    def test_at_20_units_the_limit_is_reached(self, db, placement, telegram):
+        jan = add_customer(db, 101, "Jan")
+        placement.handle_create_order_for_quantity_select(ADMIN_ID, jan.customer_id, "7", "20")
+        telegram.sent.clear()
+
+        result = placement.handle_create_order_for_quantity_select(ADMIN_ID, jan.customer_id, "7", "1")
+
+        assert result == {"status": "limit_exceeded"}
+        [refusal] = sent_to(telegram, ADMIN_ID)
+        assert "Jan heeft de 20-eenheden admin limiet voor deze aanbieding bereikt" in refusal
+
     def test_the_confirmation_is_in_the_admins_language(self, db, placement, telegram):
         jan = db.create_customer(
             Customer(telegram_user_id=101, first_name="Jan", language="en", authorization_status="approved")

@@ -247,7 +247,7 @@ class TestTheOrderScreens:
         handler.handle_create_order_for_offer_select(ADMIN_ID, jan.customer_id, "8")  # the quantities
         handler.handle_create_order_for_offer_select(ADMIN_ID, jan.customer_id, "acht")
         handler.handle_create_order_for_offer_select(ADMIN_ID, "gone", "8")
-        handler.handle_create_order_for_quantity_select(ADMIN_ID, jan.customer_id, "8", "11")  # over the limit
+        handler.handle_create_order_for_quantity_select(ADMIN_ID, jan.customer_id, "8", "21")  # over the limit
 
         assert_english(handler)
 

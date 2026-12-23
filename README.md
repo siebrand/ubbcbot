@@ -207,7 +207,7 @@ has every admin command.
   confirmation). With `force` also ordered orders between boxes that are ordered at the wholesaler; those boxes keep
   their status and stay, also when they end up empty. Without `force`, the answer says when `force` would move something
 - `/process_wholesale <offer_id>` - Start wholesale ordering process (button confirmation)
-- `/create_order_for <username> <offer_id> [quantity]` - Place order for another user (10-unit admin limit, alias:
+- `/create_order_for <username> <offer_id> [quantity]` - Place order for another user (20-unit admin limit, alias:
   /order_for)
 - `/bin_for <customer> <rule> [note: <text>]` - Add a BIN rule for an approved customer or a guest (customer as in
   `/order_for`; when more than one matches, a button per customer to choose from). The rule as in `/bin_add`,
@@ -522,7 +522,7 @@ Design: `docs/offer-split-design.md`. Two situations after an offer was ordered 
 ### Order Management
 
 - **5-unit customer limit**: Customers can order max 5 units per offer
-- **10-unit admin limit**: Admins can place up to 10 units for customers via `/order_for`
+- **20-unit admin limit**: Admins can place up to 20 units for customers via `/order_for`
 - **Duplicate order confirmation**: Warns customers about existing orders before placing new ones
 - **A request over several boxes**: an order stays in one box, so a request that does not fit in one box becomes one
   order per box (`services/order_allocation.py`). The boxes with room are filled first: delivered, then ordered, then
