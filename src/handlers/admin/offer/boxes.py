@@ -54,6 +54,91 @@ class BoxManagementHandler(OfferBaseHandler):
             self._send_message(chat_id, self._t("invalid_offer_id", chat_id))
             return {"status": "invalid_format"}
 
+    # ------------------------------------------------------------------ /delete_box
+    def _boxes_matching(self, box_id: str) -> list[Box]:
+        """The box with exactly this id, or else every box whose id starts with it (a short id from /list_boxes)"""
+        wanted = box_id.lower()
+        boxes = self.db.get_all_boxes()
+        exact = [box for box in boxes if box.box_id.lower() == wanted]
+        return exact or [box for box in boxes if box.box_id.lower().startswith(wanted)]
+
+    def _delete_box_refusal(self, chat_id: int, box: Box) -> dict[str, Any] | None:
+        """The answer when this box may not be deleted, or None when it may"""
+        short_id = box.box_id[:8]
+        offer = self.db.get_offer(int(box.offer_id))
+        if offer and offer.status in box_refill.CLOSED_OFFER_STATUSES:
+            status = self._t(f"status_{offer.status}", chat_id)
+            self._send_message(
+                chat_id,
+                self._t("delete_box_offer_closed", chat_id, box_id=short_id, offer_id=offer.offer_id, status=status),
+            )
+            return {"status": "offer_closed"}
+        if offer and offer.split_pending:
+            self._send_message(
+                chat_id, self._t("delete_box_split_pending", chat_id, box_id=short_id, offer_id=offer.offer_id)
+            )
+            return {"status": "split_pending"}
+        if box.status == BoxStatus.ORDERED.value:
+            self._send_message(chat_id, self._t("delete_box_ordered", chat_id, box_id=short_id))
+            return {"status": "box_ordered"}
+        if box.status not in box_refill.REFILLABLE_BOX_STATUSES:
+            # Delivered: the box came, so it is part of what happened to the offer
+            self._send_message(chat_id, self._t("delete_box_delivered", chat_id, box_id=short_id))
+            return {"status": "box_delivered"}
+        in_box = [
+            order
+            for order in self.db.get_orders_by_offer(int(box.offer_id))
+            if order.box_id == box.box_id and order.status != OrderStatus.CANCELLED.value
+        ]
+        if box.current_quantity > 0 or in_box:
+            self._send_message(
+                chat_id,
+                self._t(
+                    "delete_box_not_empty",
+                    chat_id,
+                    box_id=short_id,
+                    quantity=box.current_quantity,
+                    max_capacity=box.max_capacity,
+                    orders=len(in_box),
+                ),
+            )
+            return {"status": "box_not_empty"}
+        return None
+
+    def handle_delete_box(self, chat_id: int, args: list) -> dict[str, Any]:
+        """/delete_box <box_id>: delete an empty box that is not ordered at the wholesaler yet. The id may be the
+        short id from /list_boxes (the start of the id), as long as only one box starts with it."""
+        if len(args) != 1:
+            self._send_message(chat_id, self._t("usage_delete_box", chat_id))
+            return {"status": "invalid_args"}
+
+        boxes = self._boxes_matching(args[0].strip())
+        if not boxes:
+            self._send_message(chat_id, self._t("box_not_found", chat_id))
+            return {"status": "box_not_found"}
+        if len(boxes) > 1:
+            listed = "\n".join(f"{box.box_id} ({box.offer_id})" for box in sorted(boxes, key=lambda b: b.box_id))
+            self._send_message(chat_id, self._t("delete_box_ambiguous", chat_id, box_id=args[0], boxes=listed))
+            return {"status": "ambiguous", "matches": len(boxes)}
+
+        box = boxes[0]
+        refused = self._delete_box_refusal(chat_id, box)
+        if refused:
+            return refused
+
+        # Only while still empty and not ordered: an order may have joined the box since it was read
+        if not self.db.delete_box_if_empty(box.box_id):
+            self._send_message(chat_id, self._t("delete_box_failed", chat_id, box_id=box.box_id[:8]))
+            return {"status": "not_deleted"}
+
+        offer_id = int(box.offer_id)
+        if self.db.get_offer(offer_id):
+            # Less room: the offer may be sold out now, and the announcement shows the room that is left
+            self.box_status_manager.update_offer_status_after_change(offer_id)
+            self.sync_offer_messages(offer_id)
+        self._send_message(chat_id, self._t("box_deleted", chat_id, box_id=box.box_id[:8], offer_id=offer_id))
+        return {"status": "deleted", "box_id": box.box_id, "offer_id": offer_id}
+
     # The box statuses each /list_boxes filter shows (None: every status)
     BOX_FILTERS = {
         "active": {BoxStatus.OPEN.value, BoxStatus.FULL.value, BoxStatus.ORDERED.value},

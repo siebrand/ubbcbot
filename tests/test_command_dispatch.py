@@ -207,6 +207,7 @@ ADMIN_COMMANDS = [
     admin_row("/cancel_offer 7", "offer", "handle_cancel_offer", AD, ARGS),
     admin_row("/instant_order DeMolen Tripel 3.50 Jan 4", "offer", "handle_instant_order", AD, ARGS),
     admin_row("/create_box 7", "offer", "handle_create_box", AD, ARGS),
+    admin_row("/delete_box abc12345", "offer", "handle_delete_box", AD, ARGS),
     admin_row("/list_boxes active 2", "offer", "handle_list_boxes", AD, ARGS),
     admin_row("/audit_offer 7", "offer", "handle_audit_offer", AD, ARGS),
     admin_row("/refill_boxes 7", "offer", "handle_refill_boxes", AD, ARGS),

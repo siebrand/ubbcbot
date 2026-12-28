@@ -53,6 +53,7 @@
     {"command": "create_order_for", "description": "Place an order for a customer: <customer> <offer_id> [quantity]"},
     {"command": "create_supplier", "description": "Register a new supplier: <name>"},
     {"command": "credit", "description": "Issue credit: <customer> <amount> <reason>"},
+    {"command": "delete_box", "description": "Delete an empty box that is not ordered yet: <box_id>"},
     {"command": "delete_cancelled_orders", "description": "Delete all cancelled orders"},
     {"command": "delete_completed_orders", "description": "Delete all completed orders"},
     {"command": "delete_offer", "description": "Delete a completed or inactive offer: <offer_id>"},

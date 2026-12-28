@@ -250,6 +250,7 @@ class TestCommandRouting:
             ("/instant_order DeMolen Tripel 3.50 Jan", "offer", "handle_instant_order"),
             ("/delete_offer 1", "offer", "handle_delete_offer"),
             ("/create_box 1", "offer", "handle_create_box"),
+            ("/delete_box abc12345", "offer", "handle_delete_box"),
             ("/list_boxes", "offer", "handle_list_boxes"),
             ("/audit_offer 1", "offer", "handle_audit_offer"),
             ("/process_wholesale 1", "offer", "handle_process_wholesale"),

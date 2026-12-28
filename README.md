@@ -198,6 +198,10 @@ has every admin command.
 - `/cancel_offer <offer_id>` - Cancel offer and all related orders (button confirmation)
 - `/delete_offer <offer_id>` - Delete completed or inactive offer from database
 - `/create_box <offer_id>` - Add single box to offer (updates sold out offers to active)
+- `/delete_box <box_id>` - Delete an empty box that is not ordered at the wholesaler yet (open or full). The id may be
+  the short id from `/list_boxes` (the start of the id), as long as only one box starts with it; otherwise the answer
+  lists the matching boxes. Refused for a box with orders in it, an ordered box (use `/process_delivery` →
+  cancelled), a delivered box, and a box of a completed, inactive or split offer
 - `/list_boxes [<offer_id>|active|ordered|full|delivered|all|help]` - View box status and capacity (paginated with
   enhanced navigation)
 - `/offer_overview` - The active offers as one list to edit and pin in the group, sent to the admin only (also the 📌 button in the Offers section of `/admin`). The offers are grouped by the style in parentheses in their name (`STYLE_GROUPS` in `services/offer_overview.py`; several styles are separated by `/`, the first decides; no known style: OVERIG), lowest offer number first. The intro and the group headings are bold; each line has the offer number (bold, a link to the offer), the name (bold), the price, and in parentheses how many can still be ordered (the room left in its boxes; nothing when it has no box yet or the next order opens a new one)
