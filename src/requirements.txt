@@ -1,5 +1,5 @@
-boto3==1.45.3
-botocore[crt]==1.45.3
-markdown==3.11.4
+boto3==1.45.8
+botocore[crt]==1.45.8
+markdown==3.11.5
 requests==2.34.2
 telethon==1.46.0
