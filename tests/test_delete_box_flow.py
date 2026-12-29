@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from handlers.admin.offer.boxes import BoxManagementHandler
+from handlers.admin.offer.boxes import DELETE_BOX_MATCHES_SHOWN, DELETE_BOX_MIN_ID_LENGTH, BoxManagementHandler
 from models.entities import AuthorizationStatus, Box, Customer, Offer, OfferStatus, Order
 from services.database import DynamoDBService
 from services.user_cache import UserCache
@@ -93,11 +93,11 @@ class TestDeleted:
         assert handler.handle_delete_box(ADMIN_ID, ["aaaa1111"])["status"] == "deleted"
 
     def test_an_exact_id_wins_over_longer_ids_that_start_with_it(self, handler, db):
-        box(db, "aaaa")
-        box(db, "aaaa-longer")
+        box(db, "aaaa1111")
+        box(db, "aaaa1111-longer")
 
-        assert handler.handle_delete_box(ADMIN_ID, ["aaaa"])["box_id"] == "aaaa"
-        assert db.get_box("aaaa-longer") is not None
+        assert handler.handle_delete_box(ADMIN_ID, ["aaaa1111"])["box_id"] == "aaaa1111"
+        assert db.get_box("aaaa1111-longer") is not None
 
     def test_a_box_with_only_cancelled_orders(self, handler, db):
         box(db, "aaaa1111-full-id")
@@ -115,16 +115,41 @@ class TestRefused:
     def test_unknown_id(self, handler, db):
         box(db, "aaaa1111-full-id")
 
-        assert handler.handle_delete_box(ADMIN_ID, ["cccc"]) == {"status": "box_not_found"}
+        assert handler.handle_delete_box(ADMIN_ID, ["cccc1111"]) == {"status": "box_not_found"}
+
+    @pytest.mark.parametrize("box_id", ["a", "aaaa111"])
+    def test_an_id_shorter_than_the_short_id_is_not_matched(self, handler, db, box_id):
+        """Fewer characters than /list_boxes shows would match many boxes: nothing is looked up"""
+        box(db, "aaaa1111-full-id")
+        db.get_all_boxes = Mock(wraps=db.get_all_boxes)
+
+        assert handler.handle_delete_box(ADMIN_ID, [box_id]) == {"status": "id_too_short"}
+        assert f"{DELETE_BOX_MIN_ID_LENGTH} tekens" in handler.sent[-1][1]
+        db.get_all_boxes.assert_not_called()
+        assert db.get_box("aaaa1111-full-id") is not None
 
     def test_a_short_id_of_several_boxes_lists_them(self, handler, db):
         box(db, "aaaa1111-one")
         box(db, "aaaa1111-two")
 
-        assert handler.handle_delete_box(ADMIN_ID, ["aaaa"]) == {"status": "ambiguous", "matches": 2}
+        assert handler.handle_delete_box(ADMIN_ID, ["aaaa1111"]) == {"status": "ambiguous", "matches": 2}
         text = handler.sent[-1][1]
         assert "aaaa1111-one (7)" in text and "aaaa1111-two (7)" in text
+        assert "en nog" not in text
         assert db.get_box("aaaa1111-one") is not None and db.get_box("aaaa1111-two") is not None
+
+    def test_a_short_id_of_many_boxes_lists_a_few_and_counts_the_rest(self, handler, db):
+        """However many boxes share the short id, the answer is one short message"""
+        box_ids = [f"aaaa1111-{i:04d}" for i in range(120)]
+        for box_id in box_ids:
+            box(db, box_id)
+
+        assert handler.handle_delete_box(ADMIN_ID, ["aaaa1111"]) == {"status": "ambiguous", "matches": 120}
+        assert len(handler.sent) == 1
+        text = handler.sent[0][1]
+        assert len(text) < 4000
+        assert [box_id for box_id in box_ids if box_id in text] == box_ids[:DELETE_BOX_MATCHES_SHOWN]
+        assert f"… en nog {120 - DELETE_BOX_MATCHES_SHOWN}" in text
 
     def test_a_box_with_units(self, handler, db):
         box(db, "aaaa1111-full-id", quantity=2)

@@ -11,6 +11,10 @@ from .base import OfferBaseHandler
 
 # /refill_boxes <offer_id> force: also the boxes that are ordered at the wholesaler (services/box_refill.py)
 REFILL_FORCE = "force"
+# /delete_box: the shortest id it matches, the length of the short id /list_boxes shows (a shorter one matches too many)
+DELETE_BOX_MIN_ID_LENGTH = 8
+# /delete_box with a short id that several boxes start with: the boxes listed (the answer stays one short message)
+DELETE_BOX_MATCHES_SHOWN = 10
 
 
 class BoxManagementHandler(OfferBaseHandler):
@@ -107,18 +111,29 @@ class BoxManagementHandler(OfferBaseHandler):
 
     def handle_delete_box(self, chat_id: int, args: list) -> dict[str, Any]:
         """/delete_box <box_id>: delete an empty box that is not ordered at the wholesaler yet. The id may be the
-        short id from /list_boxes (the start of the id), as long as only one box starts with it."""
+        short id from /list_boxes (the start of the id, at least 8 characters), as long as only one box starts with
+        it."""
         if len(args) != 1:
             self._send_message(chat_id, self._t("usage_delete_box", chat_id))
             return {"status": "invalid_args"}
 
-        boxes = self._boxes_matching(args[0].strip())
+        if len(args[0]) < DELETE_BOX_MIN_ID_LENGTH:
+            self._send_message(chat_id, self._t("delete_box_id_too_short", chat_id, length=DELETE_BOX_MIN_ID_LENGTH))
+            return {"status": "id_too_short"}
+
+        boxes = self._boxes_matching(args[0])
         if not boxes:
             self._send_message(chat_id, self._t("box_not_found", chat_id))
             return {"status": "box_not_found"}
         if len(boxes) > 1:
-            listed = "\n".join(f"{box.box_id} ({box.offer_id})" for box in sorted(boxes, key=lambda b: b.box_id))
-            self._send_message(chat_id, self._t("delete_box_ambiguous", chat_id, box_id=args[0], boxes=listed))
+            # A short prefix can match most of the boxes: a few show what it matched, the count says how many more
+            shown = sorted(boxes, key=lambda b: b.box_id)[:DELETE_BOX_MATCHES_SHOWN]
+            lines = [f"{box.box_id} ({box.offer_id})" for box in shown]
+            if len(boxes) > len(shown):
+                lines.append(self._t("delete_box_ambiguous_more", chat_id, count=len(boxes) - len(shown)))
+            self._send_message(
+                chat_id, self._t("delete_box_ambiguous", chat_id, box_id=args[0], boxes="\n".join(lines))
+            )
             return {"status": "ambiguous", "matches": len(boxes)}
 
         box = boxes[0]
