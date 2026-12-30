@@ -59,11 +59,12 @@ per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_
 - Per klant en per maat worden alle blikken opgeteld, over alle aanbiedingen heen.
 - Ze gaan in **dozen van 12**, **houders van 4** en **houders van 2**:
   1. Zoveel mogelijk volle dozen van 12.
-  2. Een rest van 9, 10 of 11 gaat in een doos (anders zijn er drie houders nodig).
+  2. Een rest van 10 of 11 gaat in een doos (anders zijn er drie houders nodig: 4 + 4 + 2 of 4 + 4 + 4). Een rest
+     van 9 blijft 4 + 4 + 1.
   3. Een kleinere rest gaat in houders van 4; daarna blijft 0 tot 3 over: 3 gaat in een houder van 4, 2 of 1 in een
      houder van 2.
   
-  Voorbeelden: 6 = 4 + 2, 7 = 4 + 4 (met 3), 14 = 12 + 2, 23 = 12 + 12 (met 11).
+  Voorbeelden: 6 = 4 + 2, 7 = 4 + 4 (met 3), 9 = 4 + 4 + 2 (met 1), 14 = 12 + 2, 23 = 12 + 12 (met 11).
 - De blikken worden in de grootste houder eerst gelegd, de aanbieding met de meeste blikken eerst, zodat een
   aanbieding in zo weinig mogelijk houders terechtkomt.
 - **Eén deel per doos of houder**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant, over alle

@@ -30,12 +30,12 @@ LABEL_WIDTH_MM = 50
 LABEL_HEIGHT_MM = 25
 MARGIN_MM = 1
 
-# Can containers: a box of 12, holders of 4 and of 2. A remainder of BOX_FROM cans or more (that would take three
-# holders) goes into a box that is not full.
+# Can containers: a box of 12, holders of 4 and of 2. A remainder of BOX_FROM cans or more (10 = 4 + 4 + 2 and
+# 11 = 4 + 4 + 4 would take three holders) goes into a box that is not full; 9 stays 4 + 4 + 1.
 BOX = 12
 HOLDER_4 = 4
 HOLDER_2 = 2
-BOX_FROM = 9
+BOX_FROM = 10
 
 # All text is 7 pt bold: the smallest size that reads well on the printed label. A label is torn into at most
 # MAX_COLUMNS parts, side by side (a short tear line); a part has at most as many lines as fit the label's height.
