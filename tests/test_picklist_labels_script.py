@@ -196,7 +196,7 @@ class TestSplits:
 
 
 class TestPlan:
-    def test_bottles_first_per_offer_then_customer_and_cans_per_customer_and_size(self):
+    def test_bottles_first_per_offer_then_customer_and_cans_per_size_then_customer(self):
         rows = [
             can("Kees Bakker", "Azvex Lolling (CUSTARDALE) 44cl"),
             bottle("Kees Bakker", "Mogwaï Never Again (2023) (WILD) 33cl"),
@@ -212,8 +212,29 @@ class TestPlan:
             ["Anna S", "Funky Fluid BA"],
             ["Anna S", "Mogwaï Never"],
             ["Kees B", "Mogwaï Never"],
-            ["Anna S", "Los blik: 1 × 50cl"],
             ["Kees B", "Los blik: 1 × 44cl"],
+            ["Anna S", "Los blik: 1 × 50cl"],
+        ]
+
+    def test_cans_per_size_and_the_counter_runs_per_customer_over_all_sizes(self):
+        rows = [can("Anna Smit", "Birbant Whisper (DBIPA) 50cl")] * 2 + [
+            can("Kees Bakker", "Azvex Lolling (CUSTARDALE) 44cl"),
+            can("Anna Smit", "Azvex Lolling (CUSTARDALE) 44cl"),
+            can("Anna Smit", "Brouwerij Onbekend Mysterie"),
+        ]
+
+        plan = pl.plan_labels(rows)
+
+        parts = [
+            (block.lines[0].text, block.lines[0].right, block.lines[1].text)
+            for label in plan.labels
+            for block in label.blocks
+        ]
+        assert parts == [
+            ("Anna S", "1/3", "Los blik: 1 × 44cl"),
+            ("Kees B", "", "Los blik: 1 × 44cl"),
+            ("Anna S", "2/3", "Houder 2: 2 × 50cl"),
+            ("Anna S", "3/3", "Los blik: 1 × ?cl"),
         ]
 
     def test_the_bottles_of_one_order_share_labels_with_a_counter(self):

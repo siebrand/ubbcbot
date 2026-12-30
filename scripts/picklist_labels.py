@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Delivery labels (50x25 mm) from a pick list export: the bottles first, then the cans per customer and size.
+"""Delivery labels (50x25 mm) from a pick list export: the bottles first, then the cans per size and customer.
 
 The rules that decide the order and the grouping are in docs/picklist-labels.md; keep the two in step.
 
@@ -562,15 +562,16 @@ def _container_blocks(name: str, counter: str, header: str, offers: list[str], t
 
 
 def _can_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
-    """Per customer, then per size: the cans of all offers together, in boxes and holders, a block per container;
-    the blocks side by side in that order, also of different customers"""
+    """Per size, then per customer (picking one size at a time keeps fewer boxes on the table): the cans of all offers
+    of a customer and size together, in boxes and holders, a block per container; the blocks side by side in that
+    order, also of different customers. The counter runs per customer over all its sizes."""
     per_customer: dict[str, dict[float | None, Counter]] = defaultdict(lambda: defaultdict(Counter))
     for row in rows:
         if not row.bottle:
             for count, size in parse_sizes(row.product):
                 per_customer[row.customer][size][row.product] += count
 
-    blocks = []
+    placed = []  # (size order, customer order, blocks of one container)
     for customer in sorted(per_customer, key=str.casefold):
         sizes = per_customer[customer]
         containers = []
@@ -589,13 +590,17 @@ def _can_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
                 containers.append((capacity, number, size, Counter(cans[start : start + number])))
                 start += number
         for index, (capacity, number, size, content) in enumerate(containers, start=1):
-            blocks += _container_blocks(
+            container = _container_blocks(
                 plan.customers[customer],
                 f"{index}/{len(containers)}" if len(containers) > 1 else "",
                 container_text(capacity, number, size),
                 [f"{count}× {plan.names[product]}" for product, count in content.items()],
                 typesetter,
             )
+            placed.append(((size is None, size or 0), customer.casefold(), container))
+    # A stable sort: within a size and customer, the containers keep their order (largest first)
+    placed.sort(key=lambda entry: entry[:2])
+    blocks = [block for *_, container in placed for block in container]
     plan.labels += [Label("can", label) for label in _side_by_side(blocks, typesetter)]
 
 

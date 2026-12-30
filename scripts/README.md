@@ -5,7 +5,7 @@ This directory contains utility scripts for analyzing and managing the UBBC Bot 
 ## picklist_labels.py
 
 Delivery labels (50x25 mm, all text 7 pt bold) from the pick list that `/erl` exports: the bottles first (a part per
-bottle, up to 3 parts side by side on a label), then the cans per customer and size (a part per box of 12, full
+bottle, up to 3 parts side by side on a label), then the cans per size and customer (a part per box of 12, full
 holder of 4 or 2, or single can). Customers and offers get short names that are unique within the pick list. The
 rules are in [docs/picklist-labels.md](../docs/picklist-labels.md).
 

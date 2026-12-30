@@ -34,7 +34,8 @@ het eerste etiket (hoogstens 10). De commando's en wat Bluetooth nodig heeft, st
 1. **Eerst alle flessen**, dan alle blikken.
 2. **Flessen per aanbieding** (alfabetisch op productnaam), en binnen een aanbieding per klant. Zo plak je een
    aanbieding in één keer af.
-3. **Blikken per klant**, en per klant op maat (oplopend; onbekende maat als laatste).
+3. **Blikken per maat** (oplopend; onbekende maat als laatste), en binnen een maat per klant. Zo pick je één maat
+   tegelijk en staan er minder dozen op tafel.
 
 ## Etiketten scheuren
 
@@ -71,7 +72,9 @@ het eerste etiket (hoogstens 10). De commando's en wat Bluetooth nodig heeft, st
 - De blikken worden in de grootste houder eerst gelegd, de aanbieding met de meeste blikken eerst, zodat een
   aanbieding in zo weinig mogelijk houders terechtkomt.
 - **Eén deel per doos, houder of los blik**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant,
-  over alle maten), het soort houder met de inhoud (`Houder 4: 4 × 44cl`, `Los blik: 1 × 44cl`) en per aanbieding het aantal (`2× Verdant Putty`).
+  over alle maten), het soort houder met de inhoud (`Houder 4: 4 × 44cl`, `Los blik: 1 × 44cl`) en per aanbieding
+  het aantal (`2× Verdant Putty`). De houders van een klant met meer maten komen verspreid uit de printer; aan de
+  teller zie je of je ze allemaal hebt.
 - De delen komen in de volgorde hierboven naast elkaar op de etiketten: een deel komt naast het vorige als alle delen
   van dat etiket dan nog passen (hoogstens 3). Eén etiket kan dus houders van verschillende klanten hebben; de
   klantnaam staat op elk deel.
@@ -130,7 +133,3 @@ dezelfde picklijst.
   achtste regel op `…`.
 - Tekens die het lettertype niet heeft (zoals een emoji in een naam) vallen weg; een letter met een accent die
   ontbreekt, wordt de letter zonder accent.
-
-## Nog te bepalen
-
-- Of blikken per maat en dan per klant beter werkt dan per klant en dan per maat.
