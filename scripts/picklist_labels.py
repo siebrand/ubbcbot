@@ -800,7 +800,7 @@ def summary(plan: Plan, rows: list[Row], path: Path, list_names: bool, sample: i
     )
     lines = [
         f"Picklijst: {len(rows)} regels, {len({r.customer for r in rows})} klanten, {len(plan.names)} aanbiedingen",
-        f"Flessen: {plan.bottles} in {plan.bottle_orders} opdrachten: {bottle_labels} etiketten",
+        f"Flessen: {plan.bottles} in {plan.bottle_orders} bestellingen: {bottle_labels} etiketten",
         f"Blikken: {plan.cans} in {containers or 'geen houders'}: {can_labels} etiketten",
         f"Totaal: {len(plan.labels)} etiketten",
         f"PDF: {path}" + (f" (proefdruk: {sample} etiketten, één per opmaak)" if sample is not None else ""),

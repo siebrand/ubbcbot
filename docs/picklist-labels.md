@@ -32,8 +32,8 @@ het eerste etiket (hoogstens 10). De opdrachten en wat Bluetooth nodig heeft, st
 ## Volgorde
 
 1. **Eerst alle flessen**, dan alle blikken.
-2. **Flessen per opdracht.** Een opdracht is één klant met één aanbieding (alle bestelde stuks samen). De opdrachten
-   staan op aanbieding (alfabetisch op productnaam) en daarbinnen op klant. Zo plak je een aanbieding in één keer af.
+2. **Flessen per aanbieding** (alfabetisch op productnaam), en binnen een aanbieding per klant. Zo plak je een
+   aanbieding in één keer af.
 3. **Blikken per klant**, en per klant op maat (oplopend; onbekende maat als laatste).
 
 ## Etiketten scheuren
@@ -48,8 +48,8 @@ het eerste etiket (hoogstens 10). De opdrachten en wat Bluetooth nodig heeft, st
 
 ## Flessen
 
-- Elke fles krijgt een eigen deel met de klantnaam, de aanbieding en een teller (`2/5`: fles 2 van de 5 van deze
-  opdracht).
+- Elke fles krijgt een eigen deel met de klantnaam, de aanbieding en een teller (`2/5`: fles 2 van de 5 die deze
+  klant van deze aanbieding heeft besteld).
 - De delen gaan in de volgorde hierboven naast elkaar op de etiketten: een deel komt naast het vorige als alle delen
   van dat etiket dan nog passen (hoogstens 3). Eén etiket kan dus flessen van verschillende klanten en aanbiedingen
   hebben; de klantnaam en de aanbieding staan op elk deel.
