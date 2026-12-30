@@ -35,6 +35,7 @@ MARGIN_MM = 1
 BOX = 12
 HOLDER_4 = 4
 HOLDER_2 = 2
+SINGLE = 1  # a can on its own, labelled by itself
 BOX_FROM = 10
 
 # All text is 7 pt bold: the smallest size that reads well on the printed label. A label is torn into at most
@@ -482,15 +483,17 @@ def pack_cans(cans: int) -> list[tuple[int, int]]:
         return containers + [(BOX, rest)]
     fours, rest = divmod(rest, HOLDER_4)
     containers += [(HOLDER_4, HOLDER_4)] * fours
-    # A holder of 4 only takes 4: the rest goes in holders of 2, the last one maybe with 1
+    # Holders are only used full: the rest goes in a holder of 2, a last can is labelled on its own
     twos, rest = divmod(rest, HOLDER_2)
     containers += [(HOLDER_2, HOLDER_2)] * twos
     if rest:
-        containers.append((HOLDER_2, rest))
+        containers.append((SINGLE, SINGLE))
     return containers
 
 
 def container_text(capacity: int, cans: int, size: float | None) -> str:
+    if capacity == SINGLE:
+        return f"Los blik: 1 × {size_text(size)}"
     kind = "Doos" if capacity == BOX else "Houder"
     return f"{kind} {capacity}: {cans} × {size_text(size)}"
 
@@ -668,7 +671,8 @@ def summary(plan: Plan, rows: list[Row], path: Path, list_names: bool) -> str:
     bottle_labels = sum(1 for label in plan.labels if label.kind == "bottle")
     can_labels = len(plan.labels) - bottle_labels
     containers = ", ".join(
-        f"{plan.containers[c]} × {'doos' if c == BOX else 'houder'} {c}" for c in sorted(plan.containers, reverse=True)
+        f"{plan.containers[c]} × " + ("los blik" if c == SINGLE else f"{'doos' if c == BOX else 'houder'} {c}")
+        for c in sorted(plan.containers, reverse=True)
     )
     lines = [
         f"Picklijst: {len(rows)} regels, {len({r.customer for r in rows})} klanten, {len(plan.names)} aanbiedingen",

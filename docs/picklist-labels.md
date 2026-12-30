@@ -57,19 +57,20 @@ per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_
 ## Blikken: houders en dozen
 
 - Per klant en per maat worden alle blikken opgeteld, over alle aanbiedingen heen.
-- Ze gaan in **dozen van 12**, **houders van 4** en **houders van 2**:
+- Ze gaan in **dozen van 12**, **houders van 4** en **houders van 2**; een houder is altijd vol. Een blik dat
+  overblijft, krijgt een eigen etiket (**los blik**):
   1. Zoveel mogelijk volle dozen van 12.
-  2. Een rest van 10 of 11 gaat in een doos (anders zijn er drie of vier houders nodig: 4 + 4 + 2 of
+  2. Een rest van 10 of 11 gaat in een doos (anders zijn er drie of vier houders en losse blikken nodig: 4 + 4 + 2 of
      4 + 4 + 2 + 1). Een rest van 9 blijft 4 + 4 + 1.
-  3. Een kleinere rest gaat in houders van 4, en een houder van 4 is altijd vol. Wat daarna overblijft (0 tot 3) gaat
-     in houders van 2: 3 = 2 + 1, 2 = 2, 1 = 1.
+  3. Een kleinere rest gaat in houders van 4. Wat daarna overblijft (0 tot 3), gaat in een houder van 2 en een los
+     blik: 3 = 2 + 1, 2 = 2, 1 = 1.
   
-  Voorbeelden: 3 = 2 + 2 (met 1), 6 = 4 + 2, 7 = 4 + 2 + 2 (met 1), 9 = 4 + 4 + 2 (met 1), 14 = 12 + 2,
+  Voorbeelden: 1 = los blik, 3 = 2 + los blik, 6 = 4 + 2, 7 = 4 + 2 + los blik, 9 = 4 + 4 + los blik, 14 = 12 + 2,
   23 = 12 + 12 (met 11).
 - De blikken worden in de grootste houder eerst gelegd, de aanbieding met de meeste blikken eerst, zodat een
   aanbieding in zo weinig mogelijk houders terechtkomt.
-- **Eén deel per doos of houder**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant, over alle
-  maten), het soort houder met de inhoud (`Houder 2: 1 × 44cl`) en per aanbieding het aantal (`2× Verdant Putty`).
+- **Eén deel per doos, houder of los blik**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant,
+  over alle maten), het soort houder met de inhoud (`Houder 4: 4 × 44cl`, `Los blik: 1 × 44cl`) en per aanbieding het aantal (`2× Verdant Putty`).
 - De delen komen in de volgorde hierboven naast elkaar op de etiketten: een deel komt naast het vorige als alle delen
   van dat etiket dan nog passen (hoogstens 3). Eén etiket kan dus houders van verschillende klanten hebben; de
   klantnaam staat op elk deel.

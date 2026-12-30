@@ -154,14 +154,14 @@ class TestSplits:
     @pytest.mark.parametrize(
         ("cans", "containers"),
         [
-            (1, [(2, 1)]),
+            (1, [(1, 1)]),
             (2, [(2, 2)]),
-            (3, [(2, 2), (2, 1)]),
+            (3, [(2, 2), (1, 1)]),
             (4, [(4, 4)]),
             (6, [(4, 4), (2, 2)]),
-            (7, [(4, 4), (2, 2), (2, 1)]),
+            (7, [(4, 4), (2, 2), (1, 1)]),
             (8, [(4, 4), (4, 4)]),
-            (9, [(4, 4), (4, 4), (2, 1)]),
+            (9, [(4, 4), (4, 4), (1, 1)]),
             (10, [(12, 10)]),
             (12, [(12, 12)]),
             (14, [(12, 12), (2, 2)]),
@@ -190,8 +190,8 @@ class TestPlan:
             ["Anna S", "Funky Fluid BA"],
             ["Anna S", "Mogwaï Never"],
             ["Kees B", "Mogwaï Never"],
-            ["Anna S", "Houder 2: 1 × 50cl"],
-            ["Kees B", "Houder 2: 1 × 44cl"],
+            ["Anna S", "Los blik: 1 × 50cl"],
+            ["Kees B", "Los blik: 1 × 44cl"],
         ]
 
     def test_the_bottles_of_one_order_share_labels_with_a_counter(self):
@@ -228,10 +228,10 @@ class TestPlan:
 
         blocks = [block for label in plan.labels for block in texts(label)]
         assert [block[1:] for block in blocks] == [
-            ["Houder 2: 1 × 35,5cl", "1× Sierra Nevada"],
+            ["Los blik: 1 × 35,5cl", "1× Sierra Nevada"],
             ["Houder 4: 4 × 44cl", "4× Verdant Putty"],
-            ["Houder 2: 1 × 44cl", "1× Azvex Lolling"],
-            ["Houder 2: 1 × 47,3cl", "1× Sierra Nevada"],
+            ["Los blik: 1 × 44cl", "1× Azvex Lolling"],
+            ["Los blik: 1 × 47,3cl", "1× Sierra Nevada"],
         ]
         assert plan.cans == 7
 
