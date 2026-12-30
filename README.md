@@ -209,8 +209,9 @@ has every admin command.
 - `/bottle [<offer_id> ...]` - What the beer of an offer comes in: can or bottle. Every offer is a can unless set
   otherwise (also an offer stored before packaging existed). Without IDs: the newest 10 offers with their packaging,
   a button per offer to set it to bottle (🍾) or back to can (🥫), and one to set all of them to bottle. With IDs
-  (separated by spaces or commas): set those offers to bottle. The order export has the packaging too (a Verpakking
-  column at the end of the pick list, `packaging` at the end of the full export)
+  (separated by spaces or commas): set those offers to bottle. Every change is confirmed in a message that stays in
+  the chat, with the ID and name of each offer changed (one line for one offer). The order export has the packaging
+  too (a Verpakking column at the end of the pick list, `packaging` at the end of the full export)
 - `/audit_offer <offer_id>` - Audit offer capacity vs orders
 - `/refill_boxes <offer_id> [force]` - After cancellations, move pending orders from later boxes into the room of
   earlier ones (boxes not yet ordered) and remove the boxes that end up empty; shows the moves first (button

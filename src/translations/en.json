@@ -247,6 +247,7 @@
   "packaging_all_bottle_btn": "🍾 All {count} to bottle",
   "packaging_no_offers": "There are no offers yet.",
   "packaging_set": "✅ Set to {packaging}: {offers}",
+  "packaging_set_many": "✅ Set to {packaging}:\n{offers}",
   "packaging_not_found": "⚠️ Offer(s) not found: {offers}",
   "packaging_failed": "❌ Could not change offer(s): {offers}",
   "box_status_title": "📦 Box Status (Page {page}/{total_pages}):",

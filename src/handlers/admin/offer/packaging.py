@@ -32,15 +32,15 @@ class OfferPackagingHandler(OfferBaseHandler):
         offers = [o for o in self.db.list_offers() if newest_offer_id is None or int(o.offer_id) <= newest_offer_id]
         return sorted(offers, key=lambda o: int(o.offer_id), reverse=True)[:PACKAGING_LIST_SIZE]
 
-    def _set_packaging(self, offer_ids: list[int], packaging: str) -> tuple[list[int], list[int], list[int]]:
-        """Set the packaging of these offers: (done, not found, failed) offer IDs"""
+    def _set_packaging(self, offer_ids: list[int], packaging: str) -> tuple[list[Offer], list[int], list[int]]:
+        """Set the packaging of these offers: (the offers done, the IDs not found, the IDs that failed)"""
         done, missing, failed = [], [], []
         for offer_id in offer_ids:
             offer = self.db.get_offer(offer_id)
             if offer is None:
                 missing.append(offer_id)
             elif offer.packaging == packaging or self.db.update_offer(offer_id, {"packaging": packaging}):
-                done.append(offer_id)
+                done.append(offer)
             else:
                 failed.append(offer_id)
         return done, missing, failed
@@ -78,12 +78,15 @@ class OfferPackagingHandler(OfferBaseHandler):
         self._send_message(chat_id, text, reply_markup={"inline_keyboard": rows})
         return {"status": "list_shown", "offers": [o.offer_id for o in offers]}
 
-    def _report(self, chat_id: int, done: list[int], missing: list[int], failed: list[int], packaging: str) -> None:
+    def _report(self, chat_id: int, done: list[Offer], missing: list[int], failed: list[int], packaging: str) -> None:
+        """What changed, with the ID and name of each offer, so the chat keeps a record of every change (the list it
+        was tapped in is replaced by a new one): one line for one offer, else a line per offer under a heading"""
         parts = []
         if done:
             label = self._packaging_label(packaging, chat_id)
-            ids = ", ".join(str(i) for i in done)
-            parts.append(self._t("packaging_set", chat_id, offers=ids, packaging=label))
+            offers = "\n".join(f"{o.offer_id} {o.name}" for o in done)
+            key = "packaging_set" if len(done) == 1 else "packaging_set_many"
+            parts.append(self._t(key, chat_id, offers=offers, packaging=label))
         if missing:
             parts.append(self._t("packaging_not_found", chat_id, offers=", ".join(str(i) for i in missing)))
         if failed:
@@ -105,8 +108,9 @@ class OfferPackagingHandler(OfferBaseHandler):
         offer_ids = list(dict.fromkeys(int(word) for word in words))  # each once, in the order given
         done, missing, failed = self._set_packaging(offer_ids, Packaging.BOTTLE.value)
         self._report(chat_id, done, missing, failed, Packaging.BOTTLE.value)
-        logger.info(f"Packaging set to bottle for offers {done}")
-        return {"status": "done", "done": done, "not_found": missing, "failed": failed}
+        done_ids = [int(o.offer_id) for o in done]
+        logger.info(f"Packaging set to bottle for offers {done_ids}")
+        return {"status": "done", "done": done_ids, "not_found": missing, "failed": failed}
 
     def handle_set_packaging(self, chat_id: int, offer_id: int, packaging: str) -> dict[str, Any]:
         """🍾/🥫 under the /bottle list: set one offer to bottle or back to can, then the list again"""
@@ -114,8 +118,7 @@ class OfferPackagingHandler(OfferBaseHandler):
             self._send_message(chat_id, self._t("usage_bottle", chat_id))
             return {"status": "invalid_args"}
         done, missing, failed = self._set_packaging([offer_id], packaging)
-        if missing or failed:
-            self._report(chat_id, done, missing, failed, packaging)
+        self._report(chat_id, done, missing, failed, packaging)
         self._send_packaging_list(chat_id)
         return {"status": "done" if done else "not_done", "offer_id": offer_id, "packaging": packaging}
 
@@ -126,4 +129,4 @@ class OfferPackagingHandler(OfferBaseHandler):
         done, missing, failed = self._set_packaging(offer_ids, Packaging.BOTTLE.value)
         self._report(chat_id, done, missing, failed, Packaging.BOTTLE.value)
         self._send_packaging_list(chat_id)
-        return {"status": "done", "done": done, "not_found": missing, "failed": failed}
+        return {"status": "done", "done": [int(o.offer_id) for o in done], "not_found": missing, "failed": failed}

@@ -97,6 +97,7 @@ class TestList:
 
         assert result == {"status": "done", "offer_id": 5, "packaging": "bottle"}
         assert packaging(db, 5) == "bottle" and packaging(db, 6) == "can"
+        assert handler.sent[-2][1] == "✅ Op fles gezet: 5 Bier 5"  # stays in the chat; the list is replaced
         assert "offer_pack_can_5" in callbacks(handler)
 
     def test_a_button_sets_it_back_to_can(self, handler, db):
@@ -105,6 +106,7 @@ class TestList:
         handler.handle_set_packaging(ADMIN_ID, 5, "can")
 
         assert packaging(db, 5) == "can"
+        assert handler.sent[-2][1] == "✅ Op blik gezet: 5 Bier 5"
 
     def test_a_button_for_a_deleted_offer(self, handler, db):
         result = handler.handle_set_packaging(ADMIN_ID, 99, "bottle")
@@ -124,6 +126,8 @@ class TestList:
         assert result["done"] == list(range(12, 2, -1))
         assert [packaging(db, offer_id) for offer_id in (1, 2, 13)] == ["can", "can", "can"]
         assert all(packaging(db, offer_id) == "bottle" for offer_id in range(3, 13))
+        report = handler.sent[-2][1].split("\n")
+        assert report == ["✅ Op fles gezet:", *(f"{offer_id} Bier {offer_id}" for offer_id in range(12, 2, -1))]
 
 
 class TestIds:
@@ -132,7 +136,7 @@ class TestIds:
 
         assert result == {"status": "done", "done": [1, 2, 7], "not_found": [], "failed": []}
         assert [packaging(db, offer_id) for offer_id in (1, 2, 3, 7)] == ["bottle", "bottle", "can", "bottle"]
-        assert "1, 2, 7" in handler.sent[-1][1]
+        assert handler.sent[-1][1] == "✅ Op fles gezet:\n1 Bier 1\n2 Bier 2\n7 Bier 7"
 
     def test_unknown_and_failed_offers_are_reported(self, handler, db):
         real_update = db.update_offer
@@ -148,6 +152,7 @@ class TestIds:
         with patch.object(db, "update_offer") as update:
             assert handler.handle_bottle(ADMIN_ID, ["1"])["done"] == [1]
         update.assert_not_called()
+        assert handler.sent[-1][1] == "✅ Op fles gezet: 1 Bier 1"
 
     @pytest.mark.parametrize("args", [["abc"], ["1", "x"], [","], ["-3"]])
     def test_usage(self, handler, db, args):

@@ -237,6 +237,7 @@
   "packaging_all_bottle_btn": "🍾 Alle {count} op fles",
   "packaging_no_offers": "Er zijn nog geen aanbiedingen.",
   "packaging_set": "✅ Op {packaging} gezet: {offers}",
+  "packaging_set_many": "✅ Op {packaging} gezet:\n{offers}",
   "packaging_not_found": "⚠️ Aanbieding(en) niet gevonden: {offers}",
   "packaging_failed": "❌ Kon aanbieding(en) niet wijzigen: {offers}",
   "box_status_title": "📦 Collistatus (Pagina {page}/{total_pages}):",
