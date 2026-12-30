@@ -142,25 +142,6 @@ class TestTypesetting:
 
 class TestSplits:
     @pytest.mark.parametrize(
-        ("blocks", "columns", "parts"),
-        [
-            (1, 3, [1]),
-            (2, 3, [2]),
-            (3, 3, [3]),
-            (4, 3, [2, 2]),
-            (5, 3, [3, 2]),
-            (6, 3, [3, 3]),
-            (7, 3, [3, 2, 2]),
-            (8, 3, [3, 3, 2]),
-            (3, 2, [2, 1]),
-            (4, 2, [2, 2]),
-            (3, 1, [1, 1, 1]),
-        ],
-    )
-    def test_bottles_spread_evenly_over_as_few_labels_as_possible(self, blocks, columns, parts):
-        assert pl.spread(blocks, columns) == parts
-
-    @pytest.mark.parametrize(
         ("cans", "containers"),
         [
             (1, [(2, 1)]),
@@ -193,8 +174,8 @@ class TestPlan:
 
         plan = pl.plan_labels(rows)
 
-        assert [label.kind for label in plan.labels] == ["bottle", "bottle", "bottle", "can", "can"]
-        assert [texts(label)[0][:2] for label in plan.labels] == [
+        assert [label.kind for label in plan.labels] == ["bottle", "can", "can"]
+        assert [block[:2] for label in plan.labels for block in texts(label)] == [
             ["Anna S", "Funky Fluid BA"],
             ["Anna S", "Mogwaï Never"],
             ["Kees B", "Mogwaï Never"],
@@ -210,6 +191,19 @@ class TestPlan:
         assert [len(label.blocks) for label in plan.labels] == [3, 3]  # side by side
         counters = [block.lines[0].right for label in plan.labels for block in label.blocks]
         assert counters == [f"{n}/6" for n in range(1, 7)]
+
+    def test_bottles_of_different_customers_share_a_label(self):
+        rows = [bottle("Anna Smit", "Mogwaï Never Again (WILD) 33cl")] * 2 + [
+            bottle("Kees Bakker", "Mogwaï Never Again (WILD) 33cl"),
+            bottle("Piet Jansen", "Mogwaï Never Again (WILD) 33cl"),
+        ]
+
+        plan = pl.plan_labels(rows)
+
+        assert [[block[0] for block in texts(label)] for label in plan.labels] == [
+            ["Anna S", "Anna S", "Kees B"],
+            ["Piet J"],
+        ]
 
     def test_cans_of_one_size_are_counted_together_over_offers(self):
         rows = [

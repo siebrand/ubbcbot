@@ -45,11 +45,10 @@ per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_
 ## Flessen
 
 - Elke fles krijgt een eigen deel met de klantnaam, de aanbieding en een teller (`2/5`: fles 2 van de 5 van deze
-  opdracht). Alle delen van een etiket horen bij dezelfde opdracht.
-- Per opdracht kiest het script het grootste aantal delen per etiket (3, dan 2, dan 1) waarbij de tekst van elk deel
-  past. Daarmee zijn zo weinig mogelijk etiketten nodig.
-- De flessen worden gelijkmatig over die etiketten verdeeld, zonder losse delen als dat te vermijden is:
-  bij 3 delen is 4 = 2 + 2, 5 = 3 + 2 en 7 = 3 + 2 + 2. Eén fles krijgt een heel etiket.
+  opdracht).
+- De delen gaan in de volgorde hierboven naast elkaar op de etiketten: een deel komt naast het vorige als alle delen
+  van dat etiket dan nog passen (hoogstens 3). Eén etiket kan dus flessen van verschillende klanten en aanbiedingen
+  hebben; de klantnaam en de aanbieding staan op elk deel.
 - De maat van de fles speelt bij de verdeling geen rol.
 
 ## Blikken: houders en dozen
@@ -124,8 +123,6 @@ dezelfde picklijst.
 
 ## Nog te bepalen
 
-- Of delen van verschillende opdrachten of klanten op één etiket mogen (bijvoorbeeld flessen van één aanbieding
-  voor twee klanten). Dat scheelt etiketten: nu krijgt elke opdracht van één fles een heel etiket.
 - Of de maat van een fles invloed moet hebben (bijvoorbeeld een heel etiket voor 75cl).
 - Of blikken per maat en dan per klant beter werkt dan per klant en dan per maat.
 - Of de voornaam apart in de picklijst moet komen, zodat een voornaam van meer woorden de korte vorm van de bot

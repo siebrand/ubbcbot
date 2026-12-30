@@ -428,16 +428,6 @@ class Typesetter:
 # --- Planning ------------------------------------------------------------------------------------------------------
 
 
-def spread(blocks: int, columns: int) -> list[int]:
-    """Blocks per label for the bottles of one order: as few labels as possible with at most ``columns`` parts, the
-    parts spread evenly over them (7 at 3 = 3 + 2 + 2, never a label with one part left over when it can be avoided)"""
-    if blocks <= 0:
-        return []
-    labels = -(-blocks // columns)
-    base, extra = divmod(blocks, labels)
-    return [base + 1] * extra + [base] * (labels - extra)
-
-
 def pack_cans(cans: int) -> list[tuple[int, int]]:
     """The containers for the cans of one customer of one size: (capacity, cans in it), the largest first"""
     boxes, rest = divmod(cans, BOX)
@@ -458,14 +448,6 @@ def container_text(capacity: int, cans: int, size: float | None) -> str:
     return f"{kind} {capacity}: {cans} × {size_text(size)}"
 
 
-def _columns(blocks: list[Block], typesetter: Typesetter) -> int:
-    """The most parts per label at which every block fits"""
-    for columns in range(MAX_COLUMNS, 1, -1):
-        if all(typesetter.fits(block, columns) for block in blocks):
-            return columns
-    return 1
-
-
 def _side_by_side(blocks: list[Block], typesetter: Typesetter) -> list[list[Block]]:
     """The blocks in order on labels: a block joins the label before it when all its blocks still fit"""
     labels: list[list[Block]] = []
@@ -480,21 +462,20 @@ def _side_by_side(blocks: list[Block], typesetter: Typesetter) -> list[list[Bloc
 
 
 def _bottle_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
-    """Per offer, then per customer: a part per bottle, side by side on as few labels as fit"""
+    """Per offer, then per customer: a part per bottle, side by side on as few labels as fit; one label may hold the
+    bottles of different customers and offers"""
     units = Counter((row.product, row.customer) for row in rows if row.bottle)
+    blocks = []
     for (product, customer), count in sorted(units.items(), key=lambda kv: (kv[0][0].casefold(), kv[0][1].casefold())):
         bottles = count * sum(number for number, _ in parse_sizes(product))
         plan.bottles += bottles
         plan.bottle_orders += 1
         name = plan.customers[customer]
-        blocks = [
+        blocks += [
             Block([Line(name, f"{number}/{bottles}" if bottles > 1 else ""), Line(plan.names[product])])
             for number in range(1, bottles + 1)
         ]
-        start = 0
-        for parts in spread(bottles, min(_columns(blocks, typesetter), bottles)):
-            plan.labels.append(Label("bottle", blocks[start : start + parts]))
-            start += parts
+    plan.labels += [Label("bottle", label) for label in _side_by_side(blocks, typesetter)]
 
 
 def _container_blocks(name: str, counter: str, header: str, offers: list[str], typesetter: Typesetter) -> list[Block]:
