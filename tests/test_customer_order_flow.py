@@ -433,3 +433,33 @@ class TestARequestOverSeveralBoxes:
 
         assert handler.handle_create_order(USER_ID, USER_ID, ["7", "3"]) == {"status": "confirmation_required"}
         assert [o.quantity for o in orders_of(db, jan)] == [1]
+
+
+class TestAvailabilityInTheGroupAnnouncement:
+    """The group is told how much can still be ordered: nothing, the exact number up to 6, or 'enough'"""
+
+    @staticmethod
+    def announcement(db, handler, jan, room, offer_status=OfferStatus.ACTIVE):
+        assert db.create_box(Box(box_id="a1", offer_id=7, max_capacity=12, current_quantity=12 - room, status="open"))
+        db.update_offer(7, {"status": offer_status.value})
+        return handler._build_order_notification_message(jan, db.get_offer(7), 2)
+
+    @pytest.mark.parametrize("room", [1, 3, 6])
+    def test_up_to_six_units_left_are_counted(self, db, handler, jan, room):
+        assert f"({room} beschikbaar)" in self.announcement(db, handler, jan, room)
+
+    @pytest.mark.parametrize("room", [7, 12])
+    def test_more_than_six_units_left_is_enough(self, db, handler, jan, room):
+        assert "(voldoende beschikbaar)" in self.announcement(db, handler, jan, room)
+
+    def test_nothing_is_added_when_no_room_is_left_and_the_offer_is_not_sold_out(self, db, handler, jan):
+        message = self.announcement(db, handler, jan, 0)
+
+        assert "beschikbaar" not in message
+        assert "uitverkocht" not in message
+
+    def test_a_sold_out_offer_says_so(self, db, handler, jan):
+        message = self.announcement(db, handler, jan, 0, OfferStatus.SOLD_OUT)
+
+        assert "uitverkocht" in message
+        assert "beschikbaar" not in message
