@@ -376,6 +376,9 @@ class TestTriggers:
 
         bot._expire_exports_on_admin_update({"message": {"from": {"id": ADMIN_ID}}})
 
+        # The sweep ran, its error did not reach the caller (an exception here would fail the test).
+        bot.base_handler.expire_exports.assert_called_once_with()
+
     def test_process_update_sweeps_for_the_admin(self, bot):
         bot.db = Mock()
         bot.db.mark_update_processed.return_value = True

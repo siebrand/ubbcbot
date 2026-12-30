@@ -113,11 +113,9 @@ class TestCallbackRouting:
             ("cmd:list_boxes", "offer", "handle_list_boxes"),
             ("cmd:process_wholesale", "offer", "handle_process_wholesale"),
             ("cmd:export_orders", "admin_order", "handle_export_orders"),
-            ("cmd:list_user_orders", "admin_order", "_start_user_orders_input"),
             ("cmd:list_offer_orders", "admin_order", "handle_list_offer_orders"),
             ("cmd:create_order_for", "admin_order", "handle_create_order_for"),
             ("cmd:list_pending", "user", "handle_list_pending"),
-            ("cmd:create_guest", "admin_commands", "_send_usage_message"),
             ("cmd:process_delivery", "wholesale_delivery", "handle_process_delivery"),
             ("cmd:process_labeling", "labeling", "handle_process_labeling"),
             ("cmd:send_delivery_overviews", "admin_order", "handle_send_delivery_overviews"),
@@ -130,11 +128,27 @@ class TestCallbackRouting:
         query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
 
-        if method == "_start_user_orders_input" or method == "_send_usage_message":
-            # These are internal methods on callback_handler, not handlers
-            assert True  # Just verify no exception
-        else:
-            getattr(mock_handlers[handler], method).assert_called()
+        getattr(mock_handlers[handler], method).assert_called()
+
+    def test_list_user_orders_button_asks_for_the_username(self, callback_handler):
+        """The button has no handler of its own: it opens the text prompt for the username"""
+        callback_handler.edit_context_manager = Mock()
+        query = self._create_callback_query("cmd:list_user_orders", user_id=ADMIN_ID)
+
+        callback_handler.handle_callback_query(query)
+
+        callback_handler.edit_context_manager.handle_input_prompts.assert_called_once_with(
+            query["message"]["chat"]["id"], "list_user_orders_input"
+        )
+
+    def test_create_guest_button_sends_the_usage_message(self, callback_handler):
+        """The button has no handler of its own: it shows how to use /create_guest"""
+        query = self._create_callback_query("cmd:create_guest", user_id=ADMIN_ID)
+
+        callback_handler.handle_callback_query(query)
+
+        callback_handler._send_message.assert_called_once()
+        assert callback_handler._send_message.call_args.args[0] == query["message"]["chat"]["id"]
 
     # Test 3: Pagination Callbacks - New Multi-Word Commands
     @pytest.mark.parametrize(
