@@ -184,7 +184,7 @@ class TestPlan:
 
         plan = pl.plan_labels(rows)
 
-        assert [label.kind for label in plan.labels] == ["bottle", "can", "can"]
+        assert [label.kind for label in plan.labels] == ["bottle", "can"]
         assert [block[:2] for label in plan.labels for block in texts(label)] == [
             ["Anna S", "Funky Fluid BA"],
             ["Anna S", "Mogwaï Never"],
@@ -234,14 +234,17 @@ class TestPlan:
         ]
         assert plan.cans == 7
 
-    def test_the_containers_of_one_customer_are_side_by_side(self):
+    def test_the_containers_of_different_customers_are_side_by_side(self):
         rows = [can("Anna Smit", "Azvex Lolling (CUSTARDALE) 44cl")] * 6 + [can("Kees Bakker", "Azvex Lolling 44cl")]
 
         plan = pl.plan_labels(rows)
 
-        assert [len(label.blocks) for label in plan.labels] == [2, 1]
-        assert [block.lines[0].right for block in plan.labels[0].blocks] == ["1/2", "2/2"]
-        assert plan.labels[1].blocks[0].lines[0].right == ""
+        assert len(plan.labels) == 1
+        assert [(block.lines[0].text, block.lines[0].right) for block in plan.labels[0].blocks] == [
+            ("Anna S", "1/2"),
+            ("Anna S", "2/2"),
+            ("Kees B", ""),
+        ]
 
     def test_a_box_with_many_offers_continues_on_the_next_label(self):
         products = [f"Brouwerij Nummer{n} (IPA) 44cl" for n in range(7)] + ["Brouwerij Nummer7 (IPA) 5x44cl"]

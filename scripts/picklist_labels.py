@@ -512,13 +512,14 @@ def _container_blocks(name: str, counter: str, header: str, offers: list[str], t
 
 def _can_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
     """Per customer, then per size: the cans of all offers together, in boxes and holders, a block per container;
-    the blocks of one customer side by side"""
+    the blocks side by side in that order, also of different customers"""
     per_customer: dict[str, dict[float | None, Counter]] = defaultdict(lambda: defaultdict(Counter))
     for row in rows:
         if not row.bottle:
             for count, size in parse_sizes(row.product):
                 per_customer[row.customer][size][row.product] += count
 
+    blocks = []
     for customer in sorted(per_customer, key=str.casefold):
         sizes = per_customer[customer]
         containers = []
@@ -536,7 +537,6 @@ def _can_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
                 plan.containers[capacity] += 1
                 containers.append((capacity, number, size, Counter(cans[start : start + number])))
                 start += number
-        blocks = []
         for index, (capacity, number, size, content) in enumerate(containers, start=1):
             blocks += _container_blocks(
                 plan.customers[customer],
@@ -545,7 +545,7 @@ def _can_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
                 [f"{count}× {plan.names[product]}" for product, count in content.items()],
                 typesetter,
             )
-        plan.labels += [Label("can", label) for label in _side_by_side(blocks, typesetter)]
+    plan.labels += [Label("can", label) for label in _side_by_side(blocks, typesetter)]
 
 
 def plan_labels(rows: list[Row], typesetter: Typesetter | None = None) -> Plan:

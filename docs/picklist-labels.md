@@ -68,8 +68,9 @@ per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_
   aanbieding in zo weinig mogelijk houders terechtkomt.
 - **Eén deel per doos of houder**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant, over alle
   maten), het soort houder met de inhoud (`Houder 4: 3 × 44cl`) en per aanbieding het aantal (`2× Verdant Putty`).
-- De delen van één klant komen naast elkaar op een etiket, in volgorde: een deel komt naast het vorige als alle delen
-  van dat etiket dan nog passen (hoogstens 3). Delen van verschillende klanten komen nooit op hetzelfde etiket.
+- De delen komen in de volgorde hierboven naast elkaar op de etiketten: een deel komt naast het vorige als alle delen
+  van dat etiket dan nog passen (hoogstens 3). Eén etiket kan dus houders van verschillende klanten hebben; de
+  klantnaam staat op elk deel.
 - Past een doos niet op een heel etiket (meer dan 8 regels), dan gaan de overige aanbiedingen verder in een volgend
   deel met "(vervolg)" achter de houder.
 
