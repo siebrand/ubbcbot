@@ -1,7 +1,7 @@
 from typing import Any
 
 from handlers.order_list import ORDER_STATUS_EMOJI
-from models.entities import ACTIVE_ORDER_STATUSES, AuthorizationStatus, OfferStatus, OrderStatus
+from models.entities import ACTIVE_ORDER_STATUSES, AuthorizationStatus, OfferStatus, OrderStatus, Packaging
 from services.export_expiry import EXPORT_LIFETIME_SECONDS
 
 from .base_order_handler import BaseOrderHandler
@@ -164,7 +164,7 @@ class OrderViewing(BaseOrderHandler):
     def _generate_pick_list_csv(self, orders_data: list) -> str:
         """Generate pick list CSV content with normalized quantities (1 unit per row)"""
         # CSV headers
-        headers = ["Naam", "Product", "Prijs", "Locatie"]
+        headers = ["Naam", "Product", "Verpakking", "Prijs", "Locatie"]
 
         csv_content = ",".join(headers) + "\n"
 
@@ -183,6 +183,7 @@ class OrderViewing(BaseOrderHandler):
             for customer, order in customer_orders[customer_name]:
                 offer = self.db.get_offer(order.offer_id)
                 offer_name = offer.name if offer else self._t("unknown", user_id=self.admin_user_id)
+                packaging = self._packaging_name(offer)
                 location_prefix = (customer.location or "")[:5]
 
                 # Prefix name with "-" if location starts with "Weer"
@@ -190,9 +191,19 @@ class OrderViewing(BaseOrderHandler):
 
                 # Expand order quantity to individual rows
                 for _ in range(int(order.quantity)):
-                    csv_content += f'"{display_name}","{offer_name}",€{order.unit_price:.2f},"{location_prefix}"\n'
+                    csv_content += (
+                        f'"{display_name}","{offer_name}","{packaging}",€{order.unit_price:.2f},"{location_prefix}"\n'
+                    )
 
         return csv_content
+
+    def _packaging_name(self, offer) -> str:
+        """What the offer comes in, in the admin's language: can (also for an offer stored before packaging existed)
+        or bottle; empty when the offer is gone"""
+        if offer is None:
+            return ""
+        packaging = Packaging.BOTTLE.value if offer.packaging == Packaging.BOTTLE.value else Packaging.CAN.value
+        return self._t(f"packaging_{packaging}", self.admin_user_id)
 
     def _generate_full_export_csv(self, orders_data: list) -> str:
         """Generate full export CSV with all order fields"""
@@ -204,12 +215,12 @@ class OrderViewing(BaseOrderHandler):
 
         headers = list(Order.__dataclass_fields__.keys())
 
-        csv_content = ",".join(headers) + "\n"
+        # The order fields, then the packaging of its offer ("can" or "bottle"; empty when the offer is gone)
+        csv_content = ",".join([*headers, "packaging"]) + "\n"
 
         # Generate CSV data with all fields
-        for customer, order in orders_data:
-            f"{customer.first_name or ''} {customer.last_name or ''}".strip() or "unknown"
-            self.db.get_offer(order.offer_id)
+        for _customer, order in orders_data:
+            offer = self.db.get_offer(order.offer_id)
 
             from utils.timezone import to_cet_string
 
@@ -230,6 +241,7 @@ class OrderViewing(BaseOrderHandler):
                 else:
                     row_values.append(str(value))
 
+            row_values.append(f'"{offer.packaging if offer else ""}"')
             csv_content += ",".join(row_values) + "\n"
 
         return csv_content

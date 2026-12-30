@@ -172,6 +172,7 @@ def build_split_copy(
         max_quantity=original.max_quantity,
         status=original.status,
         created_at=now,
+        packaging=original.packaging,
         bin_skip=[],
         split_kind=SplitKind.COPY.value,
         split_partner=original.offer_id,

@@ -159,6 +159,7 @@ COMMAND_ROUTES: dict[str, Route] = {
     "/delete_box": admin_command("offer", "handle_delete_box", private_rest),
     "/list_boxes": admin_command("offer", "handle_list_boxes", private_rest),
     "/offer_overview": admin_command("offer", "handle_offer_overview", private),
+    "/bottle": admin_command("offer", "handle_bottle", private_rest),
     "/audit_offer": admin_command("offer", "handle_audit_offer", private_rest),
     "/refill_boxes": admin_command("offer", "handle_refill_boxes", private_rest),
     "/process_wholesale": admin_command("offer", "handle_process_wholesale", private_rest),

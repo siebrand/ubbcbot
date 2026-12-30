@@ -5,12 +5,14 @@ from .instant import InstantOrderHandler
 from .management import OfferManagementHandler
 from .notifications import NotificationHandler
 from .overview import OfferOverviewHandler
+from .packaging import OfferPackagingHandler
 
 
 class OfferCommands(
     OfferCreationHandler,
     OfferManagementHandler,
     OfferOverviewHandler,
+    OfferPackagingHandler,
     OfferEditingHandler,
     BoxManagementHandler,
     InstantOrderHandler,  # before NotificationHandler, its base

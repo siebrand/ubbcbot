@@ -39,6 +39,7 @@
     {"command": "bin_help", "description": "How BIN works"},
     {"command": "bin_test", "description": "Which BIN rules match an offer: <offer_id>"},
     {"command": "bins", "description": "All BIN rules: [customer]"},
+    {"command": "bottle", "description": "Packaging of the newest offers, or set offers to bottle: [offer_id ...]"},
     {"command": "bug", "description": "Report something that does not work: <text>"},
     {"command": "cancel", "description": "Cancel pending operation"},
     {"command": "cancel_offer", "description": "Cancel an offer and its orders: <offer_id>"},

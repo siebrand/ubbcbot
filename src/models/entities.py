@@ -16,6 +16,13 @@ class OfferStatus(Enum):
     INACTIVE = "inactive"
 
 
+class Packaging(Enum):
+    """What the beer of an offer comes in. An offer stored before this field existed is a can."""
+
+    CAN = "can"
+    BOTTLE = "bottle"
+
+
 class BoxStatus(Enum):
     OPEN = "open"
     FULL = "full"
@@ -88,6 +95,7 @@ class Offer:
     max_quantity: int | None = None
     status: str = OfferStatus.DRAFT.value
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    packaging: str = Packaging.CAN.value  # /bottle sets it to bottle
     # BIN: the customer IDs left out for this offer, or ["*"] for all. Only meaningful for a draft.
     bin_skip: list[str] = field(default_factory=list)
     # A split (offer-split-design.md, D4): "copy" (/split_offer) or "move" (/move_boxes), the offer_id of the other

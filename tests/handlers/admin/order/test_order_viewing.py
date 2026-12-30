@@ -69,6 +69,7 @@ class TestOrderViewing(unittest.TestCase):
 
         mock_offer = Mock()
         mock_offer.name = "Test Beer"
+        mock_offer.packaging = "bottle"
         self.mock_db.get_offer.return_value = mock_offer
 
         orders_data = [(mock_customer, mock_order)]
@@ -81,14 +82,14 @@ class TestOrderViewing(unittest.TestCase):
 
         # Check header
         header = lines[0]
-        expected_headers = ["Naam", "Product", "Prijs", "Locatie"]
+        expected_headers = ["Naam", "Product", "Verpakking", "Prijs", "Locatie"]
         self.assertEqual(header, ",".join(expected_headers))
 
         # Check data rows (should be 2 identical rows for quantity=2)
         for i in [1, 2]:
             data_row = lines[i]
             self.assertIn('"John Doe"', data_row)
-            self.assertIn('"Test Beer"', data_row)
+            self.assertIn('"Test Beer","fles"', data_row)
             self.assertIn("€10.50", data_row)
             self.assertIn('"Venst"', data_row)
 
@@ -108,6 +109,7 @@ class TestOrderViewing(unittest.TestCase):
 
         mock_offer = Mock()
         mock_offer.name = "Test Beer"
+        mock_offer.packaging = "can"
         self.mock_db.get_offer.return_value = mock_offer
 
         orders_data = [(mock_customer, mock_order)]

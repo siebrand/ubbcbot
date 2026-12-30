@@ -304,6 +304,20 @@ class CallbackHandler:
                 ctx["chat_id"], int(match.group(1))
             ),
         )
+        # /bottle (admin only): one offer to bottle or back to can, or all offers of the list to bottle; then the list
+        # again, so it replaces this one
+        self.router.register(
+            r"^offer_pack_(can|bottle)_(\d+)$",
+            lambda match, ctx: self.handlers["offer"].handle_set_packaging(
+                ctx["chat_id"], int(match.group(2)), match.group(1)
+            ),
+            keyboard=DELETE_MESSAGE,
+        )
+        self.router.register(
+            r"^offer_pack_all_(\d+)$",
+            lambda match, ctx: self.handlers["offer"].handle_bottle_all(ctx["chat_id"], int(match.group(1))),
+            keyboard=DELETE_MESSAGE,
+        )
         self.router.register(
             r"^upload_offer_image_(\d+)$",
             lambda match, ctx: self._handle_upload_offer_image(ctx["chat_id"], match.group(1)),

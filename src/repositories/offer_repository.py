@@ -5,7 +5,7 @@ import boto3
 from boto3.dynamodb.types import TypeSerializer
 from botocore.exceptions import ClientError
 
-from models.entities import Box, BoxStatus, Offer, Order, OrderStatus, SplitKind, SplitRole
+from models.entities import Box, BoxStatus, Offer, Order, OrderStatus, Packaging, SplitKind, SplitRole
 from repositories.base_repository import BaseRepository
 from repositories.system_repository import SystemRepository
 from services.offer_cache import OfferCache
@@ -453,6 +453,9 @@ class OfferRepository(BaseRepository):
                 item[flag] = bool(item[flag])
         if "split_box_ids" in item:
             item["split_box_ids"] = list(item["split_box_ids"])
+        # An offer stored before packaging existed, or with no known packaging, is a can
+        if item.get("packaging") not in (Packaging.CAN.value, Packaging.BOTTLE.value):
+            item["packaging"] = Packaging.CAN.value
         # Remove deprecated fields for backward compatibility
         item.pop("min_quantity_breakeven", None)
         return Offer(**item)
