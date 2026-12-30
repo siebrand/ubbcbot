@@ -32,6 +32,15 @@ class TestCreateWithBoxAndOrder:
         assert (box.offer_id, order.offer_id, order.box_id) == (1, 1, box.box_id)
         assert offer_repo.get_offer(1).name == "Tripel"
 
+    def test_a_name_with_a_bottle_size_is_a_bottle(self, offer_repo):
+        from models.entities import Box, Order
+
+        offer = Offer(name="Oude Geuze 37,5cl")
+
+        assert offer_repo.create_with_box_and_order(offer, Box(current_quantity=1), Order(quantity=1)) is True
+
+        assert offer_repo.get_offer(offer.offer_id).packaging == "bottle"
+
 
 class TestOfferRepository:
     def test_create_offer_generates_id(self, offer_repo):

@@ -65,6 +65,47 @@ class TestDefault:
 
         assert packaging(db, 1) == "can"
 
+    @pytest.mark.parametrize(
+        "name",
+        ["Rochefort 10 75cl", "Gueuze 37,5cl", "Gueuze 37.5cl", "Tripel 75 cl", "Tripel (75CL)", "75cl Saison"],
+    )
+    def test_a_name_with_a_bottle_size_is_a_bottle(self, db, name):
+        offer = Offer(name=name, price_per_unit=Decimal("2.50"))
+        db.create_offer(offer)
+
+        assert packaging(db, offer.offer_id) == "bottle"
+
+    @pytest.mark.parametrize("name", ["Tripel 33cl", "Magnum 175cl", "Stout 0,75cl", "Lager 750ml", "IPA 75"])
+    def test_a_name_without_a_bottle_size_is_a_can(self, db, name):
+        offer = Offer(name=name, price_per_unit=Decimal("2.50"))
+        db.create_offer(offer)
+
+        assert packaging(db, offer.offer_id) == "can"
+
+    def test_a_new_name_with_a_bottle_size_makes_it_a_bottle(self, db):
+        db.update_offer(1, {"name": "Bier 1 75cl"})
+
+        assert packaging(db, 1) == "bottle"
+
+    def test_a_new_name_without_a_bottle_size_changes_nothing(self, db):
+        db.update_offer(1, {"name": "Bier 1 33cl"})
+        db.update_offer(2, {"packaging": "bottle"})
+        db.update_offer(2, {"name": "Bier 2 33cl"})
+
+        assert (packaging(db, 1), packaging(db, 2)) == ("can", "bottle")
+
+    def test_rename_by_command_makes_it_a_bottle(self, db):
+        from handlers.admin.offer.editing import OfferEditingHandler
+
+        editing = OfferEditingHandler(db, ADMIN_ID, "test", "token")
+        editing._send_message = Mock(return_value={"success": True})
+        editing.sync_offer_messages = Mock()
+        editing.handle_edit_offer_interface = Mock(return_value={"status": "success"})
+
+        editing.handle_update_offer_name(ADMIN_ID, ["1", "Bier", "1", "37,5cl"])
+
+        assert packaging(db, 1) == "bottle"
+
     def test_a_split_copy_keeps_the_packaging(self, db):
         db.update_offer(1, {"packaging": "bottle"})
 

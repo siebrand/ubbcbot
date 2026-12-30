@@ -10,8 +10,15 @@ from repositories.base_repository import BaseRepository
 from repositories.system_repository import SystemRepository
 from services.offer_cache import OfferCache
 from services.offer_split import MAX_TRANSACTION_ITEMS, SplitState, SplitWrite
+from utils.offer_name import name_says_bottle
 
 logger = logging.getLogger(__name__)
+
+
+def _bottle_by_name(offer: Offer) -> None:
+    """An offer with a bottle size in its name (75cl, 37,5cl) is a bottle"""
+    if name_says_bottle(offer.name):
+        offer.packaging = Packaging.BOTTLE.value
 
 
 class OfferRepository(BaseRepository):
@@ -24,6 +31,7 @@ class OfferRepository(BaseRepository):
             # Get next offer ID if not set
             if offer.offer_id == 0:
                 offer.offer_id = self.system_repo.get_next_id("offer_id")
+            _bottle_by_name(offer)
 
             item = self._prepare_item(offer.__dict__)
             self.table.put_item(Item=item)
@@ -45,6 +53,7 @@ class OfferRepository(BaseRepository):
         """
         try:
             offer.offer_id = self.system_repo.get_next_id("offer_id")
+            _bottle_by_name(offer)
             box.offer_id = order.offer_id = offer.offer_id
             order.box_id = box.box_id
 
@@ -490,6 +499,9 @@ class OfferRepository(BaseRepository):
 
     def update_offer(self, offer_id: int, updates: dict[str, Any]) -> bool:
         try:
+            # A new name with a bottle size (75cl, 37,5cl) makes the offer a bottle; a name without one changes nothing
+            if "packaging" not in updates and name_says_bottle(updates.get("name")):
+                updates = {**updates, "packaging": Packaging.BOTTLE.value}
             update_expression = "SET "
             expression_values = {}
             expression_names = {}
