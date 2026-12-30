@@ -139,6 +139,16 @@ class TestTypesetting:
     def test_eight_lines_of_7_pt_on_a_label(self):
         assert pl.MAX_LINES == 8
 
+    def test_parts_have_their_text_turned_for_longer_lines(self):
+        typesetter = pl.Typesetter()
+
+        assert not pl.rotated(1)
+        assert pl.rotated(2)
+        assert pl.rotated(3)
+        assert typesetter.room(3) == typesetter.room(2) > (pl.LABEL_WIDTH_MM / 3) * pl.POINTS_PER_MM
+        assert typesetter.max_lines(3) == 5
+        assert typesetter.max_lines(2) == pl.MAX_LINES
+
 
 class TestSplits:
     @pytest.mark.parametrize(

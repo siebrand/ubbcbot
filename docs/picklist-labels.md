@@ -39,8 +39,11 @@ per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_
 
 - Een etiket kan in **2 of 3 delen** naast elkaar worden verdeeld (25 of 16,7 mm breed), met een verticale
   stippellijn ertussen. Het etiket gaat in de breedte door de printer, dus zo is de scheurlijn kort (25 mm).
-- Een deel heeft hoogstens 8 regels (7 pt, zie Opmaak). Tekst die niet op één regel past, loopt door op de volgende;
-  een woord dat breder is dan het deel, wordt afgebroken.
+- Op een etiket met 2 of 3 delen staat de tekst een kwart gedraaid: de regels lopen langs de hoogte van het etiket
+  (23 mm). Draai een deel een kwartslag naar links om het te lezen. Zo zijn de regels in een deel van 3 langer dan de
+  breedte (14,7 mm), en leest elk gescheurd deel op dezelfde manier.
+- Een deel heeft hoogstens 8 regels; een deel van 3 (gedraaid, 16,7 mm hoog) hoogstens 5. Tekst die niet op één regel
+  past, loopt door op de volgende; een woord dat langer is dan de regel, wordt afgebroken.
 
 ## Flessen
 
@@ -115,7 +118,8 @@ dezelfde picklijst.
 - Pagina 50 x 25 mm, rondom 1 mm marge (ook binnen elk deel), Arial Narrow Bold (Helvetica Bold als die er niet is).
 - Alle tekst is **7 pt vet**: de kleinste maat die op het geprinte etiket nog goed leesbaar is. De tekst wordt nooit
   groter of kleiner; zo passen er vaker 2 of 3 delen op een etiket. Op een etiket passen 8 regels.
-- De tekst staat bovenaan in elk deel; de teller staat rechts op de regel van de klantnaam.
+- De tekst staat bovenaan in elk deel (bij gedraaide tekst: bovenaan na het draaien); de teller staat aan het eind
+  van de regel van de klantnaam.
 - Heeft een deel toch meer dan 8 regels (alleen bij een extreem lange naam op een heel etiket), dan eindigt de
   achtste regel op `…`.
 - Tekens die het lettertype niet heeft (zoals een emoji in een naam) vallen weg; een letter met een accent die

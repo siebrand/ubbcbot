@@ -44,6 +44,9 @@ LINE_HEIGHT = FONT_SIZE * 1.15
 MAX_COLUMNS = 3
 POINTS_PER_MM = 72 / 25.4
 MAX_LINES = int((LABEL_HEIGHT_MM - 2 * MARGIN_MM) * POINTS_PER_MM // LINE_HEIGHT)
+# A label torn in parts has its text turned a quarter: the lines run along the height of the label (23 mm), so a part
+# of 3 has longer lines than its width (14,7 mm), and every part reads the same way
+ROTATE_FROM = 2
 COUNTER_GAP = 2.0  # points between a line and its counter
 
 # A shortened offer name has at least this many characters; a name with … counts ELLIPSIS_COST more, so the first
@@ -368,6 +371,11 @@ def _printable(text: str, font: str) -> str:
     return "".join(out)
 
 
+def rotated(columns: int) -> bool:
+    """Whether the text of a part is turned a quarter: then it runs along the height of the label"""
+    return columns >= ROTATE_FROM
+
+
 class Typesetter:
     """How the text of a block falls into rows at 7 pt bold in a part of 1/columns of the label width: words wrap to
     the next row, a word longer than the row is cut"""
@@ -386,8 +394,17 @@ class Typesetter:
 
     @staticmethod
     def room(columns: int) -> float:
-        """The width for text in one of ``columns`` parts"""
+        """The length of a row in one of ``columns`` parts"""
+        if rotated(columns):
+            return (LABEL_HEIGHT_MM - 2 * MARGIN_MM) * POINTS_PER_MM
         return (LABEL_WIDTH_MM / columns - 2 * MARGIN_MM) * POINTS_PER_MM
+
+    @staticmethod
+    def max_lines(columns: int) -> int:
+        """The number of rows in one of ``columns`` parts"""
+        if rotated(columns):
+            return int((LABEL_WIDTH_MM / columns - 2 * MARGIN_MM) * POINTS_PER_MM // LINE_HEIGHT)
+        return MAX_LINES
 
     def wrap(self, text: str, first_room: float, room: float) -> list[str]:
         rows: list[str] = []
@@ -422,7 +439,7 @@ class Typesetter:
         return out
 
     def fits(self, block: Block, columns: int) -> bool:
-        return len(self.rows(block, columns)) <= MAX_LINES
+        return len(self.rows(block, columns)) <= self.max_lines(columns)
 
 
 # --- Planning ------------------------------------------------------------------------------------------------------
@@ -573,16 +590,27 @@ def render_pdf(labels: list[Label], path: Path, typesetter: Typesetter | None = 
                 pdf.line(left, 0, left, height)
                 pdf.setDash()
             rows = typesetter.rows(block, columns)
-            if len(rows) > MAX_LINES:
-                text, right = rows[MAX_LINES - 1]
+            max_lines = typesetter.max_lines(columns)
+            if len(rows) > max_lines:
+                text, right = rows[max_lines - 1]
                 room = typesetter.room(columns) - (typesetter.width(right) + COUNTER_GAP if right else 0)
-                rows = rows[: MAX_LINES - 1] + [(_shorten(text, room, typesetter), right)]
+                rows = rows[: max_lines - 1] + [(_shorten(text, room, typesetter), right)]
+            pdf.saveState()
+            if rotated(columns):
+                # The text runs down the part; turn the part a quarter to the left to read it
+                pdf.translate(left, height)
+                pdf.rotate(-90)
+                frame_width, frame_height = height, column_width
+            else:
+                pdf.translate(left, 0)
+                frame_width, frame_height = column_width, height
             pdf.setFont(typesetter.font, FONT_SIZE)
             for index, (text, right) in enumerate(rows):
-                baseline = height - margin - 0.8 * FONT_SIZE - index * LINE_HEIGHT
-                pdf.drawString(left + margin, baseline, text)
+                baseline = frame_height - margin - 0.8 * FONT_SIZE - index * LINE_HEIGHT
+                pdf.drawString(margin, baseline, text)
                 if right:
-                    pdf.drawRightString(left + column_width - margin, baseline, right)
+                    pdf.drawRightString(frame_width - margin, baseline, right)
+            pdf.restoreState()
         pdf.showPage()
     pdf.save()
 
