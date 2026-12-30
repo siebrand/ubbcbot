@@ -853,7 +853,7 @@
   "report_sales_peak": "Beste: {label} ({count}×, €{amount:.2f})",
   "report_empty_periods_hidden": "Alleen perioden met verkopen staan in de lijst.",
   "report_paid_per_month": "<b>Betaald per maand</b>",
-  "report_open_amount": "💶 Openstaand bedrag (nu): <b>€{amount:.2f}</b> ({count} nog niet betaalde bestellingen)",
+  "report_open_amount": "💶 Openstaand bedrag (nu): <b>€{amount:.2f}</b> ({count} nog niet geleverd of nog niet betaald)",
   "report_open_amount_none": "💶 Openstaand bedrag (nu): geen",
   "report_deleted_customer": "{mark} = verwijderde klant (korte klant-ID)",
   "report_choose_customer": "📋 Meerdere klanten passen bij '{identifier}'. Van wie wil je het rapport?",

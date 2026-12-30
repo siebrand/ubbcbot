@@ -853,7 +853,7 @@
   "report_sales_peak": "Best: {label} ({count}×, €{amount:.2f})",
   "report_empty_periods_hidden": "Only periods with sales are listed.",
   "report_paid_per_month": "<b>Paid per month</b>",
-  "report_open_amount": "💶 Open order amount (now): <b>€{amount:.2f}</b> ({count} orders not paid yet)",
+  "report_open_amount": "💶 Open order amount (now): <b>€{amount:.2f}</b> ({count} not delivered or not paid yet)",
   "report_open_amount_none": "💶 Open order amount (now): none",
   "report_deleted_customer": "{mark} = deleted customer (short customer ID)",
   "report_choose_customer": "📋 Several customers match '{identifier}'. Whose report do you want?",

@@ -441,7 +441,7 @@ class TestCustomerReport:
 
         env.handler.handle_report_customer(ADMIN_ID, ["jantje"])
 
-        assert "Openstaand bedrag (nu): <b>€7.00</b> (1 " in text(env)
+        assert "Openstaand bedrag (nu): <b>€7.00</b> (1 nog niet geleverd of nog niet betaald)" in text(env)
 
     def test_an_excluded_customer_still_has_a_customer_report(self, env):
         known_customers(env, customer(EXCLUDED, "Piet", "Puk", "pietje"))
