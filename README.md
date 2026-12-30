@@ -118,7 +118,8 @@ first deploy and passed to Telegram as `secret_token`. The webhook Lambda reject
 ```
 
 *Note: The deployment script automatically sets the Telegram webhook and configures the bot's command menus (see "Bot
-Commands").*
+Commands"). It runs the test suite first for `prod` only (a failure aborts the deployment); `test` deploys without
+it.*
 
 ## Post-Deployment Verification
 

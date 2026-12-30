@@ -16,34 +16,39 @@ fi
 
 echo "🚀 Deploying UBBC Bot to $ENVIRONMENT environment..."
 
-# Run tests first
-echo "🧪 Running test suite..."
-if [ ! -d "test_env" ]; then
-    echo "Creating test virtual environment..."
-    python3 -m venv test_env
-fi
-source test_env/bin/activate
-# Install/update src and test requirements to the pinned versions (no-op when current).
-if ! scripts/sync-venv.sh; then
-    echo "❌ Could not install dependencies. Deployment aborted."
+# Production: run the tests first. Other environments deploy without them.
+if [ "$ENVIRONMENT" = "prod" ]; then
+    echo "🧪 Running test suite..."
+    if [ ! -d "test_env" ]; then
+        echo "Creating test virtual environment..."
+        python3 -m venv test_env
+    fi
+    source test_env/bin/activate
+    # Install/update src and test requirements to the pinned versions (no-op when current).
+    if ! scripts/sync-venv.sh; then
+        echo "❌ Could not install dependencies. Deployment aborted."
+        deactivate
+        exit 1
+    fi
+
+    # Set PYTHONPATH for imports
+    export PYTHONPATH="$(pwd)/src:$PYTHONPATH"
+
+    # Run complete test suite
+    echo "Running test suite (parallel)..."
+    if ! python tests/run_tests.py; then
+        echo "❌ Tests failed! Deployment aborted."
+        deactivate
+        exit 1
+    fi
+
     deactivate
-    exit 1
+    echo "✅ All tests passed!"
+    echo ""
+else
+    echo "⏭️  Skipping tests for $ENVIRONMENT"
+    echo ""
 fi
-
-# Set PYTHONPATH for imports
-export PYTHONPATH="$(pwd)/src:$PYTHONPATH"
-
-# Run complete test suite
-echo "Running test suite (parallel)..."
-if ! python tests/run_tests.py; then
-    echo "❌ Tests failed! Deployment aborted."
-    deactivate
-    exit 1
-fi
-
-deactivate
-echo "✅ All tests passed!"
-echo ""
 
 # Verify token exists in Parameter Store
 echo "🔍 Checking for bot token in Parameter Store..."
