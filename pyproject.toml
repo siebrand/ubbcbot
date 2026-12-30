@@ -5,12 +5,18 @@ line-length = 120
 extend-exclude = ["archive"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "PT", "T20"]
+# PT009: part of the suite is unittest.TestCase style (self.assertEqual); not worth converting.
+ignore = ["PT009"]
 
 [tool.ruff.lint.per-file-ignores]
 # Changelog entries are long single-line HTML strings sent verbatim to users;
 # wrapping them would change the rendered output, so allow long lines here.
 "src/handlers/customer/changelog_commands.py" = ["E501"]
+# Command line scripts print their output; the bot and the tests do not.
+"scripts/*.py" = ["T201"]
+"setup_user_client.py" = ["T201"]
+"tests/run_tests.py" = ["T201"]
 
 [tool.mypy]
 python_version = "3.15"
