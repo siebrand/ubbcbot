@@ -117,14 +117,48 @@ class TestCustomerNames:
         assert names == {"Maximiliaan Berg-Jansen der van": "Maximiliaan B"}
 
 
+class TestTypesetting:
+    def test_a_long_word_is_cut_and_every_row_fits(self):
+        typesetter = pl.Typesetter()
+        room = typesetter.room(3)
+
+        rows = typesetter.wrap("Brouwerij Stadsbrouwerijwageningenzuid Grand Tsaar", room, room)
+
+        assert "".join(rows).replace(" ", "") == "BrouwerijStadsbrouwerijwageningenzuidGrandTsaar"
+        assert all(typesetter.width(row) <= room for row in rows)
+        assert len(rows) > 2
+
+    def test_the_counter_stays_on_the_first_row(self):
+        block = pl.Block([pl.Line("Anna S", "2/6"), pl.Line("Funky Fluid … Cuvee #1")])
+
+        rows = pl.Typesetter().rows(block, 3)
+
+        assert rows[0] == ("Anna S", "2/6")
+        assert all(right == "" for _, right in rows[1:])
+
+    def test_eight_lines_of_7_pt_on_a_label(self):
+        assert pl.MAX_LINES == 8
+
+
 class TestSplits:
     @pytest.mark.parametrize(
-        ("bottles", "strips"),
-        [(1, [1]), (2, [2]), (3, [3]), (4, [2, 2]), (5, [3, 2]), (6, [3, 3]), (7, [3, 2, 2]), (8, [3, 3, 2])],
+        ("blocks", "columns", "parts"),
+        [
+            (1, 3, [1]),
+            (2, 3, [2]),
+            (3, 3, [3]),
+            (4, 3, [2, 2]),
+            (5, 3, [3, 2]),
+            (6, 3, [3, 3]),
+            (7, 3, [3, 2, 2]),
+            (8, 3, [3, 3, 2]),
+            (3, 2, [2, 1]),
+            (4, 2, [2, 2]),
+            (3, 1, [1, 1, 1]),
+        ],
     )
-    def test_bottles_on_labels_of_3_or_2(self, bottles, strips):
-        assert pl.split_bottles(bottles) == strips
-        assert sum(strips) == bottles
+    def test_bottles_spread_evenly_over_as_few_labels_as_possible(self, blocks, columns, parts):
+        assert pl.spread(blocks, columns) == parts
 
     @pytest.mark.parametrize(
         ("cans", "containers"),
@@ -173,7 +207,7 @@ class TestPlan:
 
         plan = pl.plan_labels(rows)
 
-        assert [len(label.blocks) for label in plan.labels] == [3, 3]
+        assert [len(label.blocks) for label in plan.labels] == [3, 3]  # side by side
         counters = [block.lines[0].right for label in plan.labels for block in label.blocks]
         assert counters == [f"{n}/6" for n in range(1, 7)]
 
@@ -187,7 +221,8 @@ class TestPlan:
 
         plan = pl.plan_labels(rows)
 
-        assert [texts(label)[0][1:] for label in plan.labels] == [
+        blocks = [block for label in plan.labels for block in texts(label)]
+        assert [block[1:] for block in blocks] == [
             ["Houder 2: 1 × 35,5cl", "1× Sierra Nevada"],
             ["Houder 4: 4 × 44cl", "4× Verdant Putty"],
             ["Houder 2: 1 × 44cl", "1× Azvex Lolling"],
@@ -195,14 +230,27 @@ class TestPlan:
         ]
         assert plan.cans == 7
 
+    def test_the_containers_of_one_customer_are_side_by_side(self):
+        rows = [can("Anna Smit", "Azvex Lolling (CUSTARDALE) 44cl")] * 6 + [can("Kees Bakker", "Azvex Lolling 44cl")]
+
+        plan = pl.plan_labels(rows)
+
+        assert [len(label.blocks) for label in plan.labels] == [2, 1]
+        assert [block.lines[0].right for block in plan.labels[0].blocks] == ["1/2", "2/2"]
+        assert plan.labels[1].blocks[0].lines[0].right == ""
+
     def test_a_box_with_many_offers_continues_on_the_next_label(self):
         products = [f"Brouwerij Nummer{n} (IPA) 44cl" for n in range(7)] + ["Brouwerij Nummer7 (IPA) 5x44cl"]
         plan = pl.plan_labels([can("Anna Smit", product) for product in products])
 
-        assert len(plan.labels) == 2
-        assert texts(plan.labels[0])[0][1] == "Doos 12: 12 × 44cl"
-        assert texts(plan.labels[1])[0][1] == "Doos 12: 12 × 44cl (vervolg)"
-        assert len(plan.labels[0].blocks[0].lines) == 2 + pl.MAX_OFFER_LINES
+        typesetter = pl.Typesetter()
+        blocks = [block for label in plan.labels for block in label.blocks]
+
+        assert [block.lines[1].text for block in blocks] == ["Doos 12: 12 × 44cl", "Doos 12: 12 × 44cl (vervolg)"]
+        assert sum(len(block.lines) - 2 for block in blocks) == 8
+        assert len(blocks[0].lines) == pl.MAX_LINES
+        for label in plan.labels:
+            assert all(typesetter.fits(block, len(label.blocks)) for block in label.blocks)
 
 
 class TestReading:

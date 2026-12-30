@@ -35,14 +35,21 @@ per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_
    staan op aanbieding (alfabetisch op productnaam) en daarbinnen op klant. Zo plak je een aanbieding in één keer af.
 3. **Blikken per klant**, en per klant op maat (oplopend; onbekende maat als laatste).
 
-## Flessen: etiketten scheuren
+## Etiketten scheuren
 
-- Elke fles krijgt een eigen strook met de klantnaam, de aanbieding en een teller (`2/5`: fles 2 van de 5 van deze
-  opdracht).
-- Een etiket wordt in **3 of 2 stroken** verdeeld, horizontaal, met een stippellijn waarlangs je scheurt. Alle stroken
-  van een etiket horen bij dezelfde opdracht.
-- Verdeling van de flessen van een opdracht: zoveel mogelijk etiketten van 3, de rest op etiketten van 2, en nooit
-  een losse strook over: 4 = 2 + 2, 5 = 3 + 2, 7 = 3 + 2 + 2. Eén fles krijgt een heel etiket.
+- Een etiket kan in **2 of 3 delen** naast elkaar worden verdeeld (25 of 16,7 mm breed), met een verticale
+  stippellijn ertussen. Het etiket gaat in de breedte door de printer, dus zo is de scheurlijn kort (25 mm).
+- Een deel heeft hoogstens 8 regels (7 pt, zie Opmaak). Tekst die niet op één regel past, loopt door op de volgende;
+  een woord dat breder is dan het deel, wordt afgebroken.
+
+## Flessen
+
+- Elke fles krijgt een eigen deel met de klantnaam, de aanbieding en een teller (`2/5`: fles 2 van de 5 van deze
+  opdracht). Alle delen van een etiket horen bij dezelfde opdracht.
+- Per opdracht kiest het script het grootste aantal delen per etiket (3, dan 2, dan 1) waarbij de tekst van elk deel
+  past. Daarmee zijn zo weinig mogelijk etiketten nodig.
+- De flessen worden gelijkmatig over die etiketten verdeeld, zonder losse delen als dat te vermijden is:
+  bij 3 delen is 4 = 2 + 2, 5 = 3 + 2 en 7 = 3 + 2 + 2. Eén fles krijgt een heel etiket.
 - De maat van de fles speelt bij de verdeling geen rol.
 
 ## Blikken: houders en dozen
@@ -57,9 +64,12 @@ per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_
   Voorbeelden: 6 = 4 + 2, 7 = 4 + 4 (met 3), 14 = 12 + 2, 23 = 12 + 12 (met 11).
 - De blikken worden in de grootste houder eerst gelegd, de aanbieding met de meeste blikken eerst, zodat een
   aanbieding in zo weinig mogelijk houders terechtkomt.
-- **Eén etiket per doos of houder**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant en maat),
-  het soort houder met de inhoud (`Houder 4: 3 × 44cl`) en per aanbieding het aantal (`2× Verdant Putty`). Passen er
-  niet meer dan 5 aanbiedingen op, dan gaan de overige verder op een volgend etiket met "(vervolg)".
+- **Eén deel per doos of houder**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant, over alle
+  maten), het soort houder met de inhoud (`Houder 4: 3 × 44cl`) en per aanbieding het aantal (`2× Verdant Putty`).
+- De delen van één klant komen naast elkaar op een etiket, in volgorde: een deel komt naast het vorige als alle delen
+  van dat etiket dan nog passen (hoogstens 3). Delen van verschillende klanten komen nooit op hetzelfde etiket.
+- Past een doos niet op een heel etiket (meer dan 8 regels), dan gaan de overige aanbiedingen verder in een volgend
+  deel met "(vervolg)" achter de houder.
 
 ## Namen op de etiketten
 
@@ -103,14 +113,19 @@ dezelfde picklijst.
 
 ## Opmaak
 
-- Pagina 50 x 25 mm, rondom 1 mm marge (ook binnen elke strook), Arial Narrow (Helvetica als die er niet is).
-- Klantnaam vet, aanbieding en houder normaal. Is er weinig tekst, dan wordt die groter (tot 1,6 keer); past een
-  regel niet in de breedte, dan wordt die kleiner (niet onder 5 pt).
+- Pagina 50 x 25 mm, rondom 1 mm marge (ook binnen elk deel), Arial Narrow Bold (Helvetica Bold als die er niet is).
+- Alle tekst is **7 pt vet**: de kleinste maat die op het geprinte etiket nog goed leesbaar is. De tekst wordt nooit
+  groter of kleiner; zo passen er vaker 2 of 3 delen op een etiket. Op een etiket passen 8 regels.
+- De tekst staat bovenaan in elk deel; de teller staat rechts op de regel van de klantnaam.
+- Heeft een deel toch meer dan 8 regels (alleen bij een extreem lange naam op een heel etiket), dan eindigt de
+  achtste regel op `…`.
 - Tekens die het lettertype niet heeft (zoals een emoji in een naam) vallen weg; een letter met een accent die
   ontbreekt, wordt de letter zonder accent.
 
 ## Nog te bepalen
 
+- Of delen van verschillende opdrachten of klanten op één etiket mogen (bijvoorbeeld flessen van één aanbieding
+  voor twee klanten). Dat scheelt etiketten: nu krijgt elke opdracht van één fles een heel etiket.
 - Of de maat van een fles invloed moet hebben (bijvoorbeeld een heel etiket voor 75cl).
 - Of blikken per maat en dan per klant beter werkt dan per klant en dan per maat.
 - Of de voornaam apart in de picklijst moet komen, zodat een voornaam van meer woorden de korte vorm van de bot

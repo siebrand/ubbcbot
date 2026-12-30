@@ -37,8 +37,14 @@ HOLDER_4 = 4
 HOLDER_2 = 2
 BOX_FROM = 9
 
-# Offer lines on one can label; more continue on the next label
-MAX_OFFER_LINES = 5
+# All text is 7 pt bold: the smallest size that reads well on the printed label. A label is torn into at most
+# MAX_COLUMNS parts, side by side (a short tear line); a part has at most as many lines as fit the label's height.
+FONT_SIZE = 7.0
+LINE_HEIGHT = FONT_SIZE * 1.15
+MAX_COLUMNS = 3
+POINTS_PER_MM = 72 / 25.4
+MAX_LINES = int((LABEL_HEIGHT_MM - 2 * MARGIN_MM) * POINTS_PER_MM // LINE_HEIGHT)
+COUNTER_GAP = 2.0  # points between a line and its counter
 
 # A shortened offer name has at least this many characters; a name with … counts ELLIPSIS_COST more, so the first
 # words alone win unless … saves more than that
@@ -79,13 +85,12 @@ class Row:
 @dataclass
 class Line:
     text: str
-    style: str  # "name", "main" or "small"
     right: str = ""  # a counter at the right of the line (2/5)
 
 
 @dataclass
 class Block:
-    """What one strip of a label says; a label torn in 2 or 3 has 2 or 3 blocks"""
+    """What one part of a label says; a label torn in 2 or 3 has 2 or 3 blocks, side by side"""
 
     lines: list[Line]
 
@@ -93,7 +98,7 @@ class Block:
 @dataclass
 class Label:
     kind: str  # "bottle" or "can"
-    blocks: list[Block]
+    blocks: list[Block]  # side by side, each as wide as the label divided by their number
 
 
 @dataclass
@@ -320,135 +325,24 @@ def customer_names(customers) -> dict[str, str]:
             return names
 
 
-# --- Planning ------------------------------------------------------------------------------------------------------
+# --- Typesetting -------------------------------------------------------------------------------------------------
+
+FONT_FILES = ["/System/Library/Fonts/Supplemental/Arial Narrow Bold.ttf", "/Library/Fonts/Arial Narrow Bold.ttf"]
+STANDARD_FONT = "Helvetica-Bold"
 
 
-def split_bottles(bottles: int) -> list[int]:
-    """Strips per label for the bottles of one order: labels of 3 strips, the rest in labels of 2, never a strip
-    left over (4 = 2 + 2); one bottle is one whole label"""
-    if bottles <= 1:
-        return [1] if bottles == 1 else []
-    threes, rest = divmod(bottles, 3)
-    if rest == 0:
-        return [3] * threes
-    if rest == 2:
-        return [3] * threes + [2]
-    return [3] * (threes - 1) + [2, 2]
-
-
-def pack_cans(cans: int) -> list[tuple[int, int]]:
-    """The containers for the cans of one customer of one size: (capacity, cans in it), the largest first"""
-    boxes, rest = divmod(cans, BOX)
-    containers = [(BOX, BOX)] * boxes
-    if rest >= BOX_FROM:
-        return containers + [(BOX, rest)]
-    fours, rest = divmod(rest, HOLDER_4)
-    containers += [(HOLDER_4, HOLDER_4)] * fours
-    if rest == 3:
-        containers.append((HOLDER_4, 3))
-    elif rest:
-        containers.append((HOLDER_2, rest))
-    return containers
-
-
-def container_text(capacity: int, cans: int, size: float | None) -> str:
-    kind = "Doos" if capacity == BOX else "Houder"
-    return f"{kind} {capacity}: {cans} × {size_text(size)}"
-
-
-def _bottle_labels(rows: list[Row], plan: Plan) -> None:
-    """Per offer, then per customer: a strip per bottle, on labels of 3 or 2 strips"""
-    units = Counter((row.product, row.customer) for row in rows if row.bottle)
-    for (product, customer), count in sorted(units.items(), key=lambda kv: (kv[0][0].casefold(), kv[0][1].casefold())):
-        bottles = count * sum(number for number, _ in parse_sizes(product))
-        plan.bottles += bottles
-        plan.bottle_orders += 1
-        number = 0
-        for strips in split_bottles(bottles):
-            blocks = []
-            for _ in range(strips):
-                number += 1
-                counter = f"{number}/{bottles}" if bottles > 1 else ""
-                name = plan.customers[customer]
-                blocks.append(Block([Line(name, "name", counter), Line(plan.names[product], "main")]))
-            plan.labels.append(Label("bottle", blocks))
-
-
-def _can_labels(rows: list[Row], plan: Plan) -> None:
-    """Per customer, then per size: the cans of all offers together, in boxes and holders, a label per container"""
-    per_group: dict[tuple[str, float | None], Counter] = defaultdict(Counter)
-    for row in rows:
-        if not row.bottle:
-            for count, size in parse_sizes(row.product):
-                per_group[(row.customer, size)][row.product] += count
-
-    def group_order(item):
-        (customer, size), _ = item
-        return customer.casefold(), size is None, size or 0
-
-    for (customer, size), offers in sorted(per_group.items(), key=group_order):
-        # The offer with the most cans first, so an offer stays in as few containers as possible
-        cans = [
-            product
-            for product, count in sorted(offers.items(), key=lambda kv: (-kv[1], plan.names[kv[0]].casefold()))
-            for _ in range(count)
-        ]
-        plan.cans += len(cans)
-        containers = pack_cans(len(cans))
-        start = 0
-        for index, (capacity, number) in enumerate(containers, start=1):
-            plan.containers[capacity] += 1
-            content = Counter(cans[start : start + number])
-            start += number
-            offer_lines = [Line(f"{count}× {plan.names[product]}", "main") for product, count in content.items()]
-            for part in range(0, len(offer_lines), MAX_OFFER_LINES):
-                header = container_text(capacity, number, size) + (" (vervolg)" if part else "")
-                lines = [
-                    Line(plan.customers[customer], "name", f"{index}/{len(containers)}"),
-                    Line(header, "small"),
-                    *offer_lines[part : part + MAX_OFFER_LINES],
-                ]
-                plan.labels.append(Label("can", [Block(lines)]))
-
-
-def plan_labels(rows: list[Row]) -> Plan:
-    """All labels in print order: the bottles, then the cans"""
-    plan = Plan()
-    plan.names, plan.warnings = label_names(dict.fromkeys(row.product for row in rows))
-    plan.customers = customer_names(dict.fromkeys(row.customer for row in rows))
-    _bottle_labels(rows, plan)
-    _can_labels(rows, plan)
-    return plan
-
-
-# --- PDF -----------------------------------------------------------------------------------------------------------
-
-FONT_SIZES = {"name": 10.0, "main": 8.0, "small": 7.0}
-MIN_FONT_SIZE = 5.0
-MAX_SCALE = 1.6  # a label with little text gets larger letters, up to this factor
-LINE_SPACING = 1.15
-FONT_FILES = {
-    "bold": ["/System/Library/Fonts/Supplemental/Arial Narrow Bold.ttf", "/Library/Fonts/Arial Narrow Bold.ttf"],
-    "regular": ["/System/Library/Fonts/Supplemental/Arial Narrow.ttf", "/Library/Fonts/Arial Narrow.ttf"],
-}
-STANDARD_FONTS = {"bold": "Helvetica-Bold", "regular": "Helvetica"}
-
-
-def _register_fonts() -> dict[str, str]:
-    """Arial Narrow (narrow, so more text fits) when the Mac has it, else Helvetica"""
+def _register_font() -> str:
+    """Arial Narrow Bold (narrow, so more text fits) when the Mac has it, else Helvetica Bold"""
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
 
-    fonts = {}
-    for role, paths in FONT_FILES.items():
-        path = next((p for p in paths if Path(p).exists()), None)
-        if path is None:
-            return dict(STANDARD_FONTS)
-        name = f"Label-{role}"
-        if name not in pdfmetrics.getRegisteredFontNames():
-            pdfmetrics.registerFont(TTFont(name, path))
-        fonts[role] = name
-    return fonts
+    path = next((p for p in FONT_FILES if Path(p).exists()), None)
+    if path is None:
+        return STANDARD_FONT
+    name = "Label-bold"
+    if name not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont(name, path))
+    return name
 
 
 def _printable(text: str, font: str) -> str:
@@ -474,49 +368,240 @@ def _printable(text: str, font: str) -> str:
     return "".join(out)
 
 
-def render_pdf(labels: list[Label], path: Path) -> None:
-    from reportlab.lib.units import mm
-    from reportlab.pdfbase.pdfmetrics import stringWidth
+class Typesetter:
+    """How the text of a block falls into rows at 7 pt bold in a part of 1/columns of the label width: words wrap to
+    the next row, a word longer than the row is cut"""
+
+    def __init__(self):
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+
+        self.font = _register_font()
+        self._string_width = stringWidth
+
+    def width(self, text: str) -> float:
+        return self._string_width(text, self.font, FONT_SIZE)
+
+    def clean(self, text: str) -> str:
+        return _printable(text, self.font)
+
+    @staticmethod
+    def room(columns: int) -> float:
+        """The width for text in one of ``columns`` parts"""
+        return (LABEL_WIDTH_MM / columns - 2 * MARGIN_MM) * POINTS_PER_MM
+
+    def wrap(self, text: str, first_room: float, room: float) -> list[str]:
+        rows: list[str] = []
+        current = ""
+        for word in text.split():
+            candidate = f"{current} {word}" if current else word
+            if self.width(candidate) <= (room if rows else first_room):
+                current = candidate
+                continue
+            if current:
+                rows.append(current)
+            while self.width(word) > (room if rows else first_room):
+                cut = len(word) - 1
+                while cut > 1 and self.width(word[:cut]) > (room if rows else first_room):
+                    cut -= 1
+                rows.append(word[:cut])
+                word = word[cut:]
+            current = word
+        if current or not rows:
+            rows.append(current)
+        return rows
+
+    def rows(self, block: Block, columns: int) -> list[tuple[str, str]]:
+        """(text, counter) per row of the block"""
+        room = self.room(columns)
+        out = []
+        for line in block.lines:
+            right = self.clean(line.right)
+            first_room = room - (self.width(right) + COUNTER_GAP if right else 0)
+            for index, part in enumerate(self.wrap(self.clean(line.text), first_room, room)):
+                out.append((part, right if index == 0 else ""))
+        return out
+
+    def fits(self, block: Block, columns: int) -> bool:
+        return len(self.rows(block, columns)) <= MAX_LINES
+
+
+# --- Planning ------------------------------------------------------------------------------------------------------
+
+
+def spread(blocks: int, columns: int) -> list[int]:
+    """Blocks per label for the bottles of one order: as few labels as possible with at most ``columns`` parts, the
+    parts spread evenly over them (7 at 3 = 3 + 2 + 2, never a label with one part left over when it can be avoided)"""
+    if blocks <= 0:
+        return []
+    labels = -(-blocks // columns)
+    base, extra = divmod(blocks, labels)
+    return [base + 1] * extra + [base] * (labels - extra)
+
+
+def pack_cans(cans: int) -> list[tuple[int, int]]:
+    """The containers for the cans of one customer of one size: (capacity, cans in it), the largest first"""
+    boxes, rest = divmod(cans, BOX)
+    containers = [(BOX, BOX)] * boxes
+    if rest >= BOX_FROM:
+        return containers + [(BOX, rest)]
+    fours, rest = divmod(rest, HOLDER_4)
+    containers += [(HOLDER_4, HOLDER_4)] * fours
+    if rest == 3:
+        containers.append((HOLDER_4, 3))
+    elif rest:
+        containers.append((HOLDER_2, rest))
+    return containers
+
+
+def container_text(capacity: int, cans: int, size: float | None) -> str:
+    kind = "Doos" if capacity == BOX else "Houder"
+    return f"{kind} {capacity}: {cans} × {size_text(size)}"
+
+
+def _columns(blocks: list[Block], typesetter: Typesetter) -> int:
+    """The most parts per label at which every block fits"""
+    for columns in range(MAX_COLUMNS, 1, -1):
+        if all(typesetter.fits(block, columns) for block in blocks):
+            return columns
+    return 1
+
+
+def _side_by_side(blocks: list[Block], typesetter: Typesetter) -> list[list[Block]]:
+    """The blocks in order on labels: a block joins the label before it when all its blocks still fit"""
+    labels: list[list[Block]] = []
+    for block in blocks:
+        if labels:
+            trial = labels[-1] + [block]
+            if len(trial) <= MAX_COLUMNS and all(typesetter.fits(b, len(trial)) for b in trial):
+                labels[-1] = trial
+                continue
+        labels.append([block])
+    return labels
+
+
+def _bottle_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
+    """Per offer, then per customer: a part per bottle, side by side on as few labels as fit"""
+    units = Counter((row.product, row.customer) for row in rows if row.bottle)
+    for (product, customer), count in sorted(units.items(), key=lambda kv: (kv[0][0].casefold(), kv[0][1].casefold())):
+        bottles = count * sum(number for number, _ in parse_sizes(product))
+        plan.bottles += bottles
+        plan.bottle_orders += 1
+        name = plan.customers[customer]
+        blocks = [
+            Block([Line(name, f"{number}/{bottles}" if bottles > 1 else ""), Line(plan.names[product])])
+            for number in range(1, bottles + 1)
+        ]
+        start = 0
+        for parts in spread(bottles, min(_columns(blocks, typesetter), bottles)):
+            plan.labels.append(Label("bottle", blocks[start : start + parts]))
+            start += parts
+
+
+def _container_blocks(name: str, counter: str, header: str, offers: list[str], typesetter: Typesetter) -> list[Block]:
+    """The block of one container; the offers that do not fit a whole label continue in a next block"""
+    blocks: list[Block] = []
+    lines: list[Line] = []
+    for offer in offers:
+        if lines and not typesetter.fits(Block([*lines, Line(offer)]), 1):
+            blocks.append(Block(lines))
+            lines = []
+        if not lines:
+            lines = [Line(name, counter), Line(header + (" (vervolg)" if blocks else ""))]
+        lines.append(Line(offer))
+    blocks.append(Block(lines))
+    return blocks
+
+
+def _can_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
+    """Per customer, then per size: the cans of all offers together, in boxes and holders, a block per container;
+    the blocks of one customer side by side"""
+    per_customer: dict[str, dict[float | None, Counter]] = defaultdict(lambda: defaultdict(Counter))
+    for row in rows:
+        if not row.bottle:
+            for count, size in parse_sizes(row.product):
+                per_customer[row.customer][size][row.product] += count
+
+    for customer in sorted(per_customer, key=str.casefold):
+        sizes = per_customer[customer]
+        containers = []
+        for size in sorted(sizes, key=lambda s: (s is None, s or 0)):
+            offers = sizes[size]
+            # The offer with the most cans first, so an offer stays in as few containers as possible
+            cans = [
+                product
+                for product, count in sorted(offers.items(), key=lambda kv: (-kv[1], plan.names[kv[0]].casefold()))
+                for _ in range(count)
+            ]
+            plan.cans += len(cans)
+            start = 0
+            for capacity, number in pack_cans(len(cans)):
+                plan.containers[capacity] += 1
+                containers.append((capacity, number, size, Counter(cans[start : start + number])))
+                start += number
+        blocks = []
+        for index, (capacity, number, size, content) in enumerate(containers, start=1):
+            blocks += _container_blocks(
+                plan.customers[customer],
+                f"{index}/{len(containers)}" if len(containers) > 1 else "",
+                container_text(capacity, number, size),
+                [f"{count}× {plan.names[product]}" for product, count in content.items()],
+                typesetter,
+            )
+        plan.labels += [Label("can", label) for label in _side_by_side(blocks, typesetter)]
+
+
+def plan_labels(rows: list[Row], typesetter: Typesetter | None = None) -> Plan:
+    """All labels in print order: the bottles, then the cans"""
+    typesetter = typesetter or Typesetter()
+    plan = Plan()
+    plan.names, plan.warnings = label_names(dict.fromkeys(row.product for row in rows))
+    plan.customers = customer_names(dict.fromkeys(row.customer for row in rows))
+    _bottle_labels(rows, plan, typesetter)
+    _can_labels(rows, plan, typesetter)
+    return plan
+
+
+# --- PDF -----------------------------------------------------------------------------------------------------------
+
+
+def _shorten(text: str, room: float, typesetter: Typesetter) -> str:
+    """The last row of a block with more rows than fit: cut, with …"""
+    while text and typesetter.width(text + "…") > room:
+        text = text[:-1]
+    return text + "…"
+
+
+def render_pdf(labels: list[Label], path: Path, typesetter: Typesetter | None = None) -> None:
     from reportlab.pdfgen import canvas
 
-    fonts = _register_fonts()
-    width, height = LABEL_WIDTH_MM * mm, LABEL_HEIGHT_MM * mm
-    margin = MARGIN_MM * mm
+    typesetter = typesetter or Typesetter()
+    width, height = LABEL_WIDTH_MM * POINTS_PER_MM, LABEL_HEIGHT_MM * POINTS_PER_MM
+    margin = MARGIN_MM * POINTS_PER_MM
     pdf = canvas.Canvas(str(path), pagesize=(width, height))
     pdf.setTitle("UBBC leveretiketten")
 
     for label in labels:
-        strip_height = height / len(label.blocks)
+        columns = len(label.blocks)
+        column_width = width / columns
         for number, block in enumerate(label.blocks):
-            top = height - number * strip_height
+            left = number * column_width
             if number:
+                # The tear line: short, because the parts are side by side
                 pdf.setDash(1.5, 1.5)
                 pdf.setLineWidth(0.4)
-                pdf.line(0, top, width, top)
+                pdf.line(left, 0, left, height)
                 pdf.setDash()
-            available = strip_height - 2 * margin
-            needed = sum(FONT_SIZES[line.style] * LINE_SPACING for line in block.lines)
-            scale = min(MAX_SCALE, available / needed)
-            y = top - margin - (available - needed * scale) / 2
-            for line in block.lines:
-                font = fonts["bold" if line.style == "name" else "regular"]
-                size = max(MIN_FONT_SIZE, FONT_SIZES[line.style] * scale)
-                text = _printable(line.text, font)
-                right = _printable(line.right, fonts["regular"])
-                right_size = min(size, FONT_SIZES["small"])
-                room = width - 2 * margin - (stringWidth(right, fonts["regular"], right_size) + 2 if right else 0)
-                text_width = stringWidth(text, font, size)
-                if text_width > room:
-                    size = max(MIN_FONT_SIZE, size * room / text_width)
-                    while text and stringWidth(text, font, size) > room:
-                        text = text[:-2] + "…"
-                y -= FONT_SIZES[line.style] * scale * LINE_SPACING
-                baseline = y + FONT_SIZES[line.style] * scale * (LINE_SPACING - 1) + 0.2 * size
-                pdf.setFont(font, size)
-                pdf.drawString(margin, baseline, text)
+            rows = typesetter.rows(block, columns)
+            if len(rows) > MAX_LINES:
+                text, right = rows[MAX_LINES - 1]
+                room = typesetter.room(columns) - (typesetter.width(right) + COUNTER_GAP if right else 0)
+                rows = rows[: MAX_LINES - 1] + [(_shorten(text, room, typesetter), right)]
+            pdf.setFont(typesetter.font, FONT_SIZE)
+            for index, (text, right) in enumerate(rows):
+                baseline = height - margin - 0.8 * FONT_SIZE - index * LINE_HEIGHT
+                pdf.drawString(left + margin, baseline, text)
                 if right:
-                    pdf.setFont(fonts["regular"], right_size)
-                    pdf.drawRightString(width - margin, baseline, right)
+                    pdf.drawRightString(left + column_width - margin, baseline, right)
         pdf.showPage()
     pdf.save()
 

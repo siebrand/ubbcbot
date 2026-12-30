@@ -4,10 +4,11 @@ This directory contains utility scripts for analyzing and managing the UBBC Bot 
 
 ## picklist_labels.py
 
-Delivery labels (50x25 mm, one PDF page per label) from a pick list of the order export: the bottles first (per
-offer and customer, a strip per bottle on labels torn in 3 or 2), then the cans per customer and size (a label per
-box of 12 or holder of 4 or 2). Customers and offers get short names that are unique within the pick list. The rules
-are in [docs/picklist-labels.md](../docs/picklist-labels.md).
+Delivery labels (50x25 mm, one PDF page per label, all text 7 pt bold) from a pick list of the order export: the
+bottles first (per offer and customer, a part per bottle, up to 3 parts side by side on a label), then the cans per
+customer and size (a part per box of 12 or holder of 4 or 2, the parts of one customer side by side). Customers and
+offers get short names that are unique within the pick list. The rules are in
+[docs/picklist-labels.md](../docs/picklist-labels.md).
 
 ```bash
 test_env/bin/python scripts/picklist_labels.py ~/Downloads/orders_prod_active_….csv --list-names
