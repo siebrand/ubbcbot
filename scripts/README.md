@@ -10,12 +10,12 @@ box of 12 or holder of 4 or 2). Customers and offers get short names that are un
 are in [docs/picklist-labels.md](../docs/picklist-labels.md).
 
 ```bash
-pip install -r scripts/labels-requirements.txt   # once: reportlab, for the PDF only
-python3 scripts/picklist_labels.py ~/Downloads/orders_prod_active_….csv --list-names
+test_env/bin/python scripts/picklist_labels.py ~/Downloads/orders_prod_active_….csv --list-names
 ```
 
-The PDF is written next to the pick list, never in the repository (it has customer names). Printing (`--print`) is
-switched off until `PRINTING_ENABLED` is set in the script.
+It runs in `test_env`: its dependency (reportlab, for the PDF) is in `tests/requirements.txt`, so Dependabot keeps it
+up to date and `scripts/sync-venv.sh` installs it. The PDF is written next to the pick list, never in the repository
+(it has customer names). Printing (`--print`) is switched off until `PRINTING_ENABLED` is set in the script.
 
 ## rename_supplier.py
 

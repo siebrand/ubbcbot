@@ -266,7 +266,6 @@ class TestMain:
         assert not (tmp_path / "picklist_etiketten.pdf").exists()
 
     def test_the_pdf_has_a_50x25_page_per_label(self, tmp_path, capsys):
-        pytest.importorskip("reportlab")
         path = tmp_path / "picklist.csv"
         path.write_text(
             "Naam,Product,Verpakking\nAnna Smit,De Meester BA Series 3x33cl,fles\nAnna Smit,Azvex Lolling 44cl,blik\n",

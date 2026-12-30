@@ -3,13 +3,13 @@
 
 The rules that decide the order and the grouping are in docs/picklist-labels.md; keep the two in step.
 
-    python scripts/picklist_labels.py PICKLIST.csv [-o LABELS.pdf] [--list-names] [--print]
+    test_env/bin/python scripts/picklist_labels.py PICKLIST.csv [-o LABELS.pdf] [--list-names] [--print]
 
 The input is the pick list of the order export (columns Naam, Product, Prijs, Locatie, Verpakking; one row per unit
 ordered). The output is a PDF with one 50x25 mm page per label, next to the pick list unless -o says otherwise.
 Printing is switched off (PRINTING_ENABLED) until it is explicitly switched on.
 
-Only the PDF needs reportlab (pip install -r scripts/labels-requirements.txt); the planning does not.
+It runs in test_env: the PDF needs reportlab, which tests/requirements.txt pins (scripts/sync-venv.sh installs it).
 """
 
 import argparse
@@ -567,6 +567,15 @@ def main(argv: list[str] | None = None) -> int:
             "Afdrukken staat uit (PRINTING_ENABLED in scripts/picklist_labels.py); er is niets gemaakt", file=sys.stderr
         )
         return 2
+
+    try:
+        import reportlab  # noqa: F401
+    except ImportError:
+        print(
+            "reportlab ontbreekt: start het script met test_env/bin/python (scripts/sync-venv.sh installeert het)",
+            file=sys.stderr,
+        )
+        return 1
 
     rows, warnings = read_picklist(args.picklist)
     if not rows:

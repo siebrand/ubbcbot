@@ -8,6 +8,8 @@ pytest-mock==3.17.0
 moto==5.2.7
 ruff==0.17.8
 pre-commit==4.7.0
+# The label PDF of scripts/picklist_labels.py (run with test_env, see docs/picklist-labels.md)
+reportlab==5.2.0
 # Static analysis (see docs/static-analysis.md)
 mypy==2.5.0
 bandit==1.9.4
