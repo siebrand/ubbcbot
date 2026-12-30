@@ -105,6 +105,11 @@ def list_users_arguments(c: CommandContext) -> tuple:
     return (c.private_chat, 1, status_filter, search_string)
 
 
+def export_ready_for_labeling(c: CommandContext) -> tuple:
+    """/erl: /export_orders ready_for_labeling (other words are ignored)"""
+    return (c.private_chat, ["ready_for_labeling"])
+
+
 def customer_command(handler: str | None, method: str, arguments: ArgumentBuilder) -> Route:
     return Route(handler, method, arguments, admin_only=False)
 
@@ -215,4 +220,10 @@ COMMAND_ROUTES: dict[str, Route] = {
     "/report_top_customers": admin_command("report", "handle_report_top_customers", private_rest),
     "/report_sales_by_period": admin_command("report", "handle_report_sales_by_period", private_rest),
     "/report_customer": admin_command("report", "handle_report_customer", private_rest),
+    # Short names for admin commands used often: at most 3 lower case letters. Each is admin only, like the command.
+    "/erl": admin_command("admin_order", "handle_export_orders", export_ready_for_labeling),
+    "/luo": admin_command("admin_order", "handle_list_user_orders", private_rest),
+    "/loo": admin_command("admin_order", "handle_list_offer_orders", private_rest),
+    "/co": admin_command("admin_order", "handle_cancel_order", private_rest),
+    "/uu": admin_command("user", "handle_update_user", private_rest),
 }

@@ -237,10 +237,10 @@ has every admin command.
   every new report or idea; the admin's own are not announced, and the admin is not told when closing their own
 - `/bin_test <offer_id>` - Which BIN rules match an offer and how many each customer would buy, without ordering (any
   offer status; a customer who is not approved is marked: nothing is bought for them)
-- `/cancel_order <order_id>` - Cancel customer order (button confirmation)
-- `/list_user_orders <username>` - View orders for specific user
-- `/list_offer_orders <offer_id>` - View all orders for specific offer
-- `/export_orders [active|cancelled|ordered|ready_for_labeling|labeling_completed|awaiting_payment|completed|all|full]` - Download CSV of all orders (default: active, full exports all fields). The file is always sent to the admin's private chat, also when requested in a group, and is deleted from the chat one hour after it was sent (see "Export expiry" below)
+- `/cancel_order <order_id>` - Cancel customer order (button confirmation; alias: /co)
+- `/list_user_orders <username>` - View orders for specific user (alias: /luo)
+- `/list_offer_orders <offer_id>` - View all orders for specific offer (alias: /loo)
+- `/export_orders [active|cancelled|ordered|ready_for_labeling|labeling_completed|awaiting_payment|completed|all|full]` - Download CSV of all orders (default: active, full exports all fields). The file is always sent to the admin's private chat, also when requested in a group, and is deleted from the chat one hour after it was sent (see "Export expiry" below). `/erl` is short for `/export_orders ready_for_labeling`
 - `/list_pending` - View users awaiting approval (paginated with approve/reject buttons)
 - `/list_users` - View all customers (paginated with status filtering)
 - `/create_guest <first_name> [last_name] [contact]` - Add guest user (non-Telegram)
@@ -252,7 +252,7 @@ has every admin command.
 - `/approve_user <name_or_username>` - Approve user
 - `/reject_user <name_or_username>` - Reject user
 - `/user_status <name_or_username>` - Check user status
-- `/update_user <username|customer_id> <new_first_name> [new_last_name]` - Update customer name (customer_id may be a partial UUID of 8+ characters, like order IDs). The edit screen also changes the status (approved, pending, rejected), so a rejected customer can be approved again. Taking the approval from a customer with orders that are not paid or cancelled (also with `/reject_user`) first shows a warning and needs a confirmation: without approval those orders get no delivery overview, payment or reminder. Without open orders no confirmation is asked
+- `/update_user <username|customer_id> <new_first_name> [new_last_name]` - Update customer name (customer_id may be a partial UUID of 8+ characters, like order IDs). The edit screen also changes the status (approved, pending, rejected), so a rejected customer can be approved again. Taking the approval from a customer with orders that are not paid or cancelled (also with `/reject_user`) first shows a warning and needs a confirmation: without approval those orders get no delivery overview, payment or reminder. Without open orders no confirmation is asked (alias: /uu)
 - `/update_user_first_name <customer_id> <new_first_name>` - Update customer first name
 - `/update_user_last_name <customer_id> <new_last_name>` - Update customer last name
 - `/delete_user <username|customer_id>` - Delete a customer record (right to be forgotten), and the customer's BIN rules, bug reports and ideas. Refused while the customer has orders that are not completed or cancelled (not yet delivered and/or unpaid) or a non-zero credit balance. Orders, credit transactions and purchase history are kept

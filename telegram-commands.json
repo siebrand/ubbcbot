@@ -46,6 +46,7 @@
     {"command": "cancel_order", "description": "Cancel a customer order"},
     {"command": "changelog", "description": "View bot updates and changes"},
     {"command": "clear_data_export", "description": "Reset the monthly data export limit of a customer"},
+    {"command": "co", "description": "Short for /cancel_order: cancel a customer order"},
     {"command": "confirm_order", "description": "Confirm duplicate order"},
     {"command": "confirm_process_wholesale", "description": "Confirm wholesale ordering: <offer_id> <boxes>"},
     {"command": "create_box", "description": "Add a box to an offer: <offer_id>"},
@@ -61,6 +62,7 @@
     {"command": "delete_old_orders", "description": "Delete cancelled and completed orders older than 7 days"},
     {"command": "delete_user", "description": "Delete a customer record (right to be forgotten)"},
     {"command": "edit_order", "description": "Edit an order: box, price or status"},
+    {"command": "erl", "description": "Short for /export_orders ready_for_labeling: CSV of orders to label"},
     {"command": "export_orders", "description": "Download a CSV of orders: [status|all|full]"},
     {"command": "export_user_data", "description": "Build the personal data export of a customer"},
     {"command": "failed_notifications", "description": "Labeled orders without a delivery overview yet"},
@@ -82,6 +84,8 @@
     {"command": "list_suppliers", "description": "View suppliers: [active|retired|all]"},
     {"command": "list_user_orders", "description": "View the orders of a customer: <customer>"},
     {"command": "list_users", "description": "View customers: [status] [search]"},
+    {"command": "loo", "description": "Short for /list_offer_orders: the orders of an offer: <offer_id>"},
+    {"command": "luo", "description": "Short for /list_user_orders: the orders of a customer: <customer>"},
     {"command": "move_boxes", "description": "Move the last ordered boxes to a copy (not all delivered): <offer_id> <count>"},
     {"command": "my_data", "description": "Download all data we have about you"},
     {"command": "my_orders", "description": "View your orders"},
@@ -122,6 +126,7 @@
     {"command": "update_user_first_name", "description": "Update first name: <customer_id> <first_name>"},
     {"command": "update_user_last_name", "description": "Update last name: <customer_id> <last_name>"},
     {"command": "user_status", "description": "Check the status of a user: <name or username>"},
+    {"command": "uu", "description": "Short for /update_user: <customer> <first_name> [last_name]"},
     {"command": "view_offer", "description": "View offer details"}
   ]
 }

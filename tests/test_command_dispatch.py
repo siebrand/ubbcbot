@@ -237,6 +237,12 @@ ADMIN_COMMANDS = [
     admin_row("/list_user_orders jan", "admin_order", "handle_list_user_orders", AD, ARGS),
     admin_row("/list_offer_orders 7", "admin_order", "handle_list_offer_orders", AD, ARGS),
     admin_row("/export_orders all", "admin_order", "handle_export_orders", AD, ARGS),
+    # The short names: the same handler, with the same arguments (/erl: always ready_for_labeling)
+    admin_row("/erl", "admin_order", "handle_export_orders", AD, ["ready_for_labeling"]),
+    admin_row("/luo jan", "admin_order", "handle_list_user_orders", AD, ARGS),
+    admin_row("/loo 7", "admin_order", "handle_list_offer_orders", AD, ARGS),
+    admin_row("/co abc12345", "admin_order", "handle_cancel_order", AD, ARGS),
+    admin_row("/uu jan Jan Jansen", "user", "handle_update_user", AD, ARGS),
     admin_row("/list_pending", "user", "handle_list_pending", AD),
     admin_row("/approve_user jan", "user", "handle_approve_user", AD, ARGS),
     admin_row("/reject_user jan", "user", "handle_reject_user", AD, ARGS),
