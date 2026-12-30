@@ -132,3 +132,7 @@ dezelfde picklijst.
   achtste regel op `…`.
 - Tekens die het lettertype niet heeft (zoals een emoji in een naam) vallen weg; een letter met een accent die
   ontbreekt, wordt de letter zonder accent.
+- **Het UBBC-logo** (`scripts/assets/ubbc-logo.png`) komt in elk deel waar ruimte is: rechtsonder, in het grootste
+  vierkant dat 0,5 mm van de tekst blijft. Is dat vierkant kleiner dan 8 mm, dan komt er geen logo (kleiner is het
+  op het etiket niet herkenbaar). Een heel etiket met weinig tekst krijgt dus een groot logo; een deel met veel
+  regels geen. In een gedraaid deel staat het logo mee gedraaid, net als de tekst.

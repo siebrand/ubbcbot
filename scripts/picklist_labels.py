@@ -54,6 +54,13 @@ SAMPLE_SIZE = 10  # labels in a test print (--sample)
 COUNTER_GAP = 2.0  # points between a line and its counter
 HEAD_LINES = 2  # the lines of a block in text columns that run over the whole width
 
+# The UBBC logo goes in the bottom right corner of every part where a square of at least LOGO_MIN_MM is free of text
+# (smaller, it does not print recognisably); it takes the largest square that is free, LOGO_GAP_MM away from the text
+LOGO_FILE = Path(__file__).resolve().parent / "assets" / "ubbc-logo.png"
+LOGO_MIN_MM = 8.0
+LOGO_GAP_MM = 0.5
+LOGO_STEP_MM = 0.25
+
 # A shortened offer name has at least this many characters; a name with … counts ELLIPSIS_COST more, so the first
 # words alone win unless … saves more than that
 MIN_NAME_CHARS = 12
@@ -629,6 +636,28 @@ class Part:
     rotated: bool
     frame: tuple[float, float]  # (width, height) of the frame the text is set in: turned, the label height is its width
     texts: list[tuple[float, float, str, str]]  # (x, baseline from the bottom of the frame, text, "left" or "right")
+    logo: tuple[float, float, float] | None = None  # (x, y from the bottom of the frame, size) of the logo, if any
+
+
+def logo_spot(
+    frame: tuple[float, float], texts: list[tuple[float, float, str, str]], typesetter: Typesetter
+) -> tuple[float, float, float] | None:
+    """The largest square in the bottom right corner of the frame (inside the margin) that stays LOGO_GAP_MM away from
+    every text; None when it is smaller than LOGO_MIN_MM"""
+    frame_width, frame_height = frame
+    margin, gap, step = (value * POINTS_PER_MM for value in (MARGIN_MM, LOGO_GAP_MM, LOGO_STEP_MM))
+    boxes = []
+    for x, baseline, text, align in texts:
+        text_width = typesetter.width(text)
+        left = x if align == "left" else x - text_width
+        boxes.append((left + text_width, baseline - 0.25 * FONT_SIZE))  # (right edge, bottom of the descenders)
+    size = min(frame_width, frame_height) - 2 * margin
+    while size >= LOGO_MIN_MM * POINTS_PER_MM:
+        left, top = frame_width - margin - size, margin + size
+        if all(right + gap <= left or bottom - gap >= top for right, bottom in boxes):
+            return left, margin, size
+        size -= step
+    return None
 
 
 def _shorten(text: str, room: float, typesetter: Typesetter) -> str:
@@ -663,7 +692,9 @@ def label_parts(label: Label, typesetter: Typesetter) -> list[Part]:
             texts.append((margin + column * step, baseline, text, "left"))
             if right:
                 texts.append((frame_width - margin, baseline, right, "right"))
-        parts.append(Part(number * column_width, column_width, turned, (frame_width, frame_height), texts))
+        frame = (frame_width, frame_height)
+        logo = logo_spot(frame, texts, typesetter)
+        parts.append(Part(number * column_width, column_width, turned, frame, texts, logo))
     return parts
 
 
@@ -693,6 +724,9 @@ def render_pdf(labels: list[Label], path: Path, typesetter: Typesetter | None = 
             pdf.setFont(typesetter.font, FONT_SIZE)
             for x, baseline, text, align in part.texts:
                 (pdf.drawRightString if align == "right" else pdf.drawString)(x, baseline, text)
+            if part.logo:
+                x, y, size = part.logo
+                pdf.drawImage(str(LOGO_FILE), x, y, size, size)
             pdf.restoreState()
         pdf.showPage()
     pdf.save()
@@ -722,6 +756,11 @@ def label_bitmap(label: Label, typesetter: Typesetter):
         for x, baseline, text, align in part.texts:
             anchor = "rs" if align == "right" else "ls"
             frame_draw.text((x * scale, (part.frame[1] - baseline) * scale), text, font=font, fill=0, anchor=anchor)
+        if part.logo:
+            x, y, side = part.logo
+            dots = round(side * scale)
+            logo = Image.open(LOGO_FILE).convert("L").resize((dots, dots), Image.Resampling.LANCZOS)
+            frame.paste(logo, (round(x * scale), round((part.frame[1] - y - side) * scale)))
         if part.rotated:
             # Turned a quarter to the right: the text runs down, as in the PDF
             frame = frame.rotate(-90, expand=True)

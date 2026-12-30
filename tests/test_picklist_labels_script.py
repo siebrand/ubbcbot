@@ -425,6 +425,60 @@ class TestMain:
         assert printed == [tmp_path / "picklist_etiketten.pdf"]
 
 
+class TestLogo:
+    @staticmethod
+    def parts(rows):
+        typesetter = pl.Typesetter()
+        return [part for label in pl.plan_labels(rows, typesetter).labels for part in pl.label_parts(label, typesetter)]
+
+    def test_the_logo_file_is_there(self):
+        assert pl.LOGO_FILE.is_file()
+
+    def test_a_whole_label_with_little_text_gets_a_large_logo_in_the_bottom_right_corner(self):
+        (part,) = self.parts([can("Piet Jansen", "Birbant Whisper (DBIPA) 50cl")] * 4)
+
+        x, y, size = part.logo
+        margin = pl.MARGIN_MM * pl.POINTS_PER_MM
+        assert size >= 15 * pl.POINTS_PER_MM
+        assert y == margin
+        assert x + size == pytest.approx(part.frame[0] - margin)
+
+    def test_the_logo_stays_clear_of_the_text(self):
+        typesetter = pl.Typesetter()
+        for part in self.parts([can("Piet Jansen", "Birbant Whisper (DBIPA) 50cl")] * 4):
+            x, y, size = part.logo
+            for left, baseline, text, align in part.texts:
+                right = left + typesetter.width(text) if align == "left" else left
+                assert right <= x or baseline - 0.25 * pl.FONT_SIZE >= y + size
+
+    def test_no_logo_where_the_text_leaves_no_room(self):
+        rows = [can("Lisa Vos", "Brouwerij Onbekend Mysterie 44cl")] * 2 + [
+            can("Lisa Vos", "Track Beamer 44cl"),
+            can("Henk Jan Ensing", "Azvex Lolling (CUSTARDALE) 44cl"),
+        ]
+
+        assert [part.logo for part in self.parts(rows)] == [None, None, None]
+
+    def test_the_logo_is_printed(self):
+        typesetter = pl.Typesetter()
+        plan = pl.plan_labels([can("Piet Jansen", "Birbant Whisper (DBIPA) 50cl")] * 4, typesetter)
+
+        image = pl.label_bitmap(plan.labels[0], typesetter)
+
+        corner = image.crop((240, 40, 392, 192))  # the bottom right, below the text
+        colors = {color: count for count, color in corner.getcolors()}
+        assert colors[0] > 1000  # black dots of the logo
+
+    def test_the_pdf_has_the_logo(self, tmp_path):
+        typesetter = pl.Typesetter()
+        plan = pl.plan_labels([can("Piet Jansen", "Birbant Whisper (DBIPA) 50cl")] * 4, typesetter)
+        path = tmp_path / "logo.pdf"
+
+        pl.render_pdf(plan.labels, path, typesetter)
+
+        assert b"/Subtype /Image" in path.read_bytes()
+
+
 class TestPrinterBitmap:
     def test_a_label_is_400_by_200_dots_black_on_white(self):
         typesetter = pl.Typesetter()
