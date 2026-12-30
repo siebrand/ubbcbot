@@ -243,15 +243,3 @@ def test_error_response_handling():
     assert status_codes["success"] == 200
     assert status_codes["unauthorized"] == 401
     print("✅ Status code mapping works")
-
-
-if __name__ == "__main__":
-    test_callback_data_parsing()
-    test_webhook_validation()
-    test_command_extraction()
-    test_chat_type_detection()
-    test_user_registration()
-    test_keyboard_removal()
-    test_deep_link_handling()
-    test_error_response_handling()
-    print("\n🎉 All webhook and callback tests passed!")

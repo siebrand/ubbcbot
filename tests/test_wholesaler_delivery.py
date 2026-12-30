@@ -179,7 +179,3 @@ class TestWholesalerDelivery(unittest.TestCase):
         handler._send_message.assert_called_once()
         call_args = handler._send_message.call_args
         self.assertIn("reply_markup", call_args[1])
-
-
-if __name__ == "__main__":
-    unittest.main()

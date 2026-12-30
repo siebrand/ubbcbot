@@ -89,7 +89,3 @@ class TestCSVParser(unittest.TestCase):
 
         self.assertTrue(result["success"])
         self.assertEqual(len(result["rows"]), 2)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -294,7 +294,3 @@ def test_missing_entity_fields():
         assert order.status == OrderStatus.PENDING.value  # Default value
     except Exception as e:
         pytest.fail(f"Order creation failed: {e}")
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

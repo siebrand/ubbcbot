@@ -69,7 +69,3 @@ class TestEditOrderCallbackDispatch(unittest.TestCase):
         self.tap("edit_order_nonsense_oid-123")
         self.handler._send_message.assert_called_once()
         self.assertEqual(self.editing.mock_calls, [])
-
-
-if __name__ == "__main__":
-    unittest.main()

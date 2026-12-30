@@ -175,13 +175,3 @@ def test_new_user_notification():
     username_fallback = user_data_no_username.get("username") or "no_username"
     assert username_fallback == "no_username"
     print("✅ Username fallback works")
-
-
-if __name__ == "__main__":
-    test_user_authorization()
-    test_user_search_logic()
-    test_subscription_management()
-    test_user_name_updates()
-    test_user_status_filtering()
-    test_new_user_notification()
-    print("\n🎉 All user management tests passed!")

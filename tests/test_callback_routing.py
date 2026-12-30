@@ -643,7 +643,3 @@ class TestCallbackRouting:
         callback_handler.handle_callback_query(self._create_callback_query(callback_data))
 
         getattr(mock_handlers[handler], method).assert_called_once()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

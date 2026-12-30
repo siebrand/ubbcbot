@@ -216,7 +216,3 @@ class TestImportHandler(unittest.TestCase):
 
             mock_send.assert_called_once()
             self.db.update_offer.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

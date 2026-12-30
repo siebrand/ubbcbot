@@ -60,8 +60,3 @@ class TestOfferManagement(unittest.TestCase):
         # Test all status values are strings
         for status in OfferStatus:
             self.assertIsInstance(status.value, str)
-
-
-if __name__ == "__main__":
-    print("🧪 Testing Enhanced Offer Management")
-    unittest.main(verbosity=2)

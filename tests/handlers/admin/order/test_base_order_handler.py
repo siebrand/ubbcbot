@@ -47,7 +47,3 @@ class TestBaseOrderHandler(unittest.TestCase):
         self.handler.box_status_manager.update_offer_status_after_change.return_value = "active"
         self.handler._check_offer_status_after_change(1)
         self.mock_db.delete_notification_message.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

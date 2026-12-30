@@ -263,7 +263,3 @@ class TestOrderViewing(unittest.TestCase):
         message = call_args[1]
         self.assertIn("3x", message)  # Aggregated quantity
         self.assertIn("€30.00", message)  # Aggregated total
-
-
-if __name__ == "__main__":
-    unittest.main()

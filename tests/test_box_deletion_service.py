@@ -2,8 +2,6 @@
 
 from unittest.mock import Mock
 
-import pytest
-
 from models.entities import Box, BoxStatus
 from services.box_deletion_service import BoxDeletionService
 
@@ -113,7 +111,3 @@ class TestBoxDeletionService:
         # Verify
         assert count == 0
         self.mock_db.delete_box.assert_not_called()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

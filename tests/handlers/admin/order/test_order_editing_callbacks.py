@@ -152,7 +152,3 @@ class TestOrderEditingCallbacks(unittest.TestCase):
         callbacks = [btn["callback_data"] for row in last_keyboard for btn in row]
         self.assertTrue(any(c.startswith("edit_order_box_") for c in callbacks))
         self.assertTrue(any(c.startswith("edit_order_status_") for c in callbacks))
-
-
-if __name__ == "__main__":
-    unittest.main()

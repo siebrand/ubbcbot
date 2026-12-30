@@ -221,14 +221,3 @@ def test_audit_orders():
     assert new_order.update_date is not None
     assert new_order.created_at is not None
     print("✅ New orders automatically get update_date")
-
-
-if __name__ == "__main__":
-    test_fulfillment_calculations()
-    test_offer_cancellation()
-    test_order_cancellation()
-    test_notification_cleanup()
-    test_box_management()
-    test_status_validations()
-    test_audit_orders()
-    print("\n🎉 All admin operation tests passed!")

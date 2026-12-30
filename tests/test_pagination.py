@@ -83,8 +83,3 @@ class TestPagination(unittest.TestCase):
         page_items = items[start_idx:end_idx]
 
         self.assertEqual(page_items, [])
-
-
-if __name__ == "__main__":
-    print("🧪 Testing Pagination")
-    unittest.main(verbosity=2)

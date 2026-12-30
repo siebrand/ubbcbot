@@ -166,14 +166,3 @@ def test_duplicate_supplier_prevention():
     is_duplicate = any(s.name.lower() == new_name.lower() for s in existing_suppliers)
     assert not is_duplicate
     print("✅ Non-duplicate detection works")
-
-
-if __name__ == "__main__":
-    test_supplier_creation()
-    test_supplier_status_management()
-    test_supplier_filtering()
-    test_supplier_search()
-    test_supplier_contact_info()
-    test_supplier_sorting()
-    test_duplicate_supplier_prevention()
-    print("\n🎉 All supplier management tests passed!")

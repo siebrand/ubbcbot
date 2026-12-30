@@ -215,7 +215,3 @@ class TestDeliveredBoxAvailabilityIntegration(unittest.TestCase):
         3. Verify availability shows 0 (box current_quantity = 10, max = 10 received)
         """
         pass
-
-
-if __name__ == "__main__":
-    unittest.main()

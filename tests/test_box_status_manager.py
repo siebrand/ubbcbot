@@ -2,8 +2,6 @@
 
 from unittest.mock import Mock
 
-import pytest
-
 from models.entities import Box, BoxStatus, Offer, OfferStatus
 from services.box_status_manager import BoxStatusManager
 
@@ -260,7 +258,3 @@ class TestBoxStatusManager:
         # Verify
         assert new_status is None
         self.mock_db.update_offer.assert_not_called()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

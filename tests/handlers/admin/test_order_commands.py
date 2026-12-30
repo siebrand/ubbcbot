@@ -115,7 +115,3 @@ class TestAdminOrderCommands(unittest.TestCase):
             result = self.order_commands.handle_list_user_orders(123, ["test"])
             mock_view.assert_called_once_with(123, ["test"])
             self.assertEqual(result["status"], "success")
-
-
-if __name__ == "__main__":
-    unittest.main()

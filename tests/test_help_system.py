@@ -183,14 +183,3 @@ def test_error_handling():
         show_section_list = True
         assert show_section_list
         print("✅ Empty parameter handling works")
-
-
-if __name__ == "__main__":
-    test_help_sections()
-    test_deep_link_generation()
-    test_command_descriptions()
-    test_help_message_formatting()
-    test_pagination_support()
-    test_keyboard_generation()
-    test_error_handling()
-    print("\n🎉 All help system tests passed!")

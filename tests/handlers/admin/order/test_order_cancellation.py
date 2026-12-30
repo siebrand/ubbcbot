@@ -168,7 +168,3 @@ class TestOrderCancellation(unittest.TestCase):
             self.handler._execute_cancel(mock_order, mock_box, 123)
 
         self.mock_db.cancel_order_with_box.assert_called_once_with(mock_order)
-
-
-if __name__ == "__main__":
-    unittest.main()

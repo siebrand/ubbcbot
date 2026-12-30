@@ -67,7 +67,3 @@ class TestBatchOrderUpdate(unittest.TestCase):
 
         # Should process all orders
         self.assertEqual(self.repo.table.update_item.call_count, 25)
-
-
-if __name__ == "__main__":
-    unittest.main()

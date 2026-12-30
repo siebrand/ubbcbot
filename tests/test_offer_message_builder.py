@@ -91,7 +91,3 @@ class TestOfferMessageBuilder(unittest.TestCase):
         self.assertNotIn("<b>bold</b>", text)
         self.assertIn("&lt;b&gt;bold&lt;/b&gt;", text)
         self.assertIn("&amp;", text)
-
-
-if __name__ == "__main__":
-    unittest.main()

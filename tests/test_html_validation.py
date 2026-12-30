@@ -63,7 +63,3 @@ class TestHtmlValidation(unittest.TestCase):
 
         self.assertEqual(result["status"], "invalid_description")
         self.handler.db.update_offer.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

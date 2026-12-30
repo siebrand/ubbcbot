@@ -66,7 +66,3 @@ def test_add_box_logic():
     print("✅ Test 2 passed\n")
 
     print("All tests passed! ✅")
-
-
-if __name__ == "__main__":
-    test_add_box_logic()

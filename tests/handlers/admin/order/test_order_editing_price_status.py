@@ -101,7 +101,3 @@ class TestOrderEditingPriceStatus(unittest.TestCase):
         self.assertFalse(ok)
         self.assertEqual(key, "edit_order_bad_status")
         self.mock_db.batch_update_order_status.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -149,7 +149,3 @@ class TestCallbackRouter:
         context = {"chat_id": 123}
         result = router.dispatch("test_456", context)
         assert result is True
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

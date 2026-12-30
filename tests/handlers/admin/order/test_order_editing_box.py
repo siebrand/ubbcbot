@@ -121,7 +121,3 @@ class TestOrderEditingBox(unittest.TestCase):
         # nothing to roll back: no other write was made
         self.handler.box_status_manager.update_box_status_after_change.assert_not_called()
         self.mock_db.update_order.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

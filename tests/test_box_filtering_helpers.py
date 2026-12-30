@@ -102,7 +102,3 @@ class TestBoxFilteringHelpers(unittest.TestCase):
 
         self.assertTrue(self.manager.get_available_capacity_in_delivered(boxes_with_space) > 0)
         self.assertFalse(self.manager.get_available_capacity_in_delivered(boxes_full) > 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

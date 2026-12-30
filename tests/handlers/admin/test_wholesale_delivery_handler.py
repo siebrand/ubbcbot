@@ -115,7 +115,3 @@ class TestHandleBackNavigation(WholesaleDeliveryHandlerTestBase):
             with self.subTest(target), patch.object(self.handler, "_edit_message"):
                 result = self.handler.handle_back_navigation(CHAT_ID, target)
                 self.assertEqual(result, {"status": "unknown_target"})
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -325,7 +325,3 @@ class TestCommandRouting:
         """Test that old command names are rejected and return unknown_command"""
         result = router.route_command(12345, ADMIN_ID, old_command)
         assert result["status"] == "unknown_command"
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

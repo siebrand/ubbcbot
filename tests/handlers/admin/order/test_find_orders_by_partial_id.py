@@ -66,7 +66,3 @@ class TestFindOrdersByPartialId(unittest.TestCase):
     def test_scans_only_approved_customers(self):
         self.handler.find_orders_by_partial_id("abc12345")
         self.mock_db.get_customers_by_status.assert_called_once_with(AuthorizationStatus.APPROVED.value)
-
-
-if __name__ == "__main__":
-    unittest.main()

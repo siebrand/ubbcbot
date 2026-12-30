@@ -213,7 +213,3 @@ class TestOrderMaintenance(unittest.TestCase):
         mock_send.assert_called_once()
         # Verify error was logged
         mock_logger.return_value.error.assert_called_once()
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -166,13 +166,3 @@ def test_validation_failures():
     is_valid_length = len(name) <= 100
     assert not is_valid_length
     print("✅ Long name rejected")
-
-
-if __name__ == "__main__":
-    test_add_box()
-    test_order_placement_restrictions()
-    test_box_status_transitions()
-    test_offer_status_transitions()
-    test_order_limits()
-    test_validation_failures()
-    print("\n🎉 All tests passed!")

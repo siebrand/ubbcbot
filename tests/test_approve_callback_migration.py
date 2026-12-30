@@ -126,7 +126,3 @@ class TestApproveUserCallbackMigration:
 
         assert result is False
         mock_user_handler.handle_approve_user_by_id.assert_not_called()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

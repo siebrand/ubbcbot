@@ -208,7 +208,3 @@ class TestBaseOrderListDisplayName(CustomerDisplayNameTestBase):
 
     def test_nameless_customer_shows_unknown(self):
         self.assert_falls_back_to_unknown(self.show)
-
-
-if __name__ == "__main__":
-    unittest.main()

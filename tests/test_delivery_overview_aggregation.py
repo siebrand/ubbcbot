@@ -58,7 +58,3 @@ class TestDeliveryOverviewAggregation(unittest.TestCase):
         name, offer_id, quantity, total = self.handler._aggregate_order_lines(orders)[0]
         line = f"- {quantity}x [{offer_id}] {name} — €{total:.2f}"
         self.assertEqual(line, "- 2x [724] Fermentaria Local Reserva Local (WILD) 75cl — €23.00")
-
-
-if __name__ == "__main__":
-    unittest.main()

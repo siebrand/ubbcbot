@@ -4,8 +4,6 @@ import time
 from decimal import Decimal
 from unittest.mock import Mock
 
-import pytest
-
 from models.entities import Offer
 from services.offer_cache import OfferCache
 
@@ -126,7 +124,3 @@ class TestOfferCache:
         offers = OfferCache.get_offers(self.mock_db)
         assert offers == self.test_offers
         assert self.mock_db._list_offers_uncached.call_count == 2
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

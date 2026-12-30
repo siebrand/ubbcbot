@@ -98,10 +98,3 @@ def test_translation_keys_exist():
     assert "{username}" in en_message
     assert "{telegram_user_id}" in en_message
     print("✅ Translation placeholders are correct")
-
-
-if __name__ == "__main__":
-    test_notification_message_format()
-    test_notification_edge_cases()
-    test_translation_keys_exist()
-    print("\n🎉 All new user notification tests passed!")

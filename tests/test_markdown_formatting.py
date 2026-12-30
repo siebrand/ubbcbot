@@ -48,7 +48,3 @@ class TestMarkdownFormatting(unittest.TestCase):
         # Verify the safe approach works
         expected = "[1](https://t.me/test_bot?start=view_offer_1)"
         self.assertEqual(safe_link, expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

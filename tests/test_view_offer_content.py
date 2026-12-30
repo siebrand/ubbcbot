@@ -75,7 +75,3 @@ class TestViewOfferContent(unittest.TestCase):
 
         self.assertIn("<b>This product can no longer be ordered.</b>", message)
         self.assertIn("Sold Out Beer", message)
-
-
-if __name__ == "__main__":
-    unittest.main()
