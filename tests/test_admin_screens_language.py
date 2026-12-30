@@ -11,8 +11,8 @@ from handlers.admin.import_handler import ImportHandler
 from handlers.admin.labeling_completion_handler import LabelingCompletionHandler
 from handlers.admin.test_commands import TestCommands as AdminTestCommands  # not a test class
 from models.entities import Box, Customer, Offer, OfferStatus, Order, OrderStatus
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 CUSTOMER = Customer(customer_id="c1", telegram_user_id=101, first_name="Jan", language="nl")
 GUEST = Customer(customer_id="g1", telegram_user_id=-2, first_name="Gast", is_guest=True)
 BOX_ID = "abcdef12-0000-4000-8000-000000000000"

@@ -12,8 +12,8 @@ import pytest
 
 from handlers.admin.test_commands import TestCommands as SetupDataCommands
 from models.entities import AuthorizationStatus, Customer
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 CHAT_ID = ADMIN_ID
 
 SIEBRAND = Customer(

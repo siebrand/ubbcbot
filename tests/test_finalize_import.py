@@ -10,8 +10,7 @@ from handlers.admin.import_handler import ImportHandler
 from handlers.admin.offer.editing import OfferEditingHandler
 from models.entities import Box, Offer, OfferStatus
 from services.database import DynamoDBService
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 @pytest.fixture

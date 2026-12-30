@@ -5,8 +5,8 @@ import unittest
 from unittest.mock import Mock
 
 from services.callback_handler import CallbackHandler
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 CHAT_ID = 123
 
 

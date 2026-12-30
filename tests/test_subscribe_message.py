@@ -10,8 +10,8 @@ import pytest
 from handlers.customer.info_commands import InfoCommands
 from models.entities import AuthorizationStatus, Customer
 from services.routing.command_table import COMMAND_ROUTES
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 USER_ID = 4242
 CHAT_ID = 4242
 

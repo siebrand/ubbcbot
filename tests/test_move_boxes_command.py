@@ -12,8 +12,7 @@ from services.database import DynamoDBService
 from services.offer_cache import OfferCache
 from services.offer_split import SplitWrite
 from services.user_cache import UserCache
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 @pytest.fixture

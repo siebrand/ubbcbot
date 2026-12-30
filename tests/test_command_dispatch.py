@@ -47,9 +47,9 @@ from services.bot_service import BotService
 from services.command_router import CommandRouter
 from services.routing.command_table import COMMAND_ROUTES
 from services.routing.edit_reply_table import ANSWER_ROUTES
+from tests.constants import ADMIN_ID
 
 ROOT = Path(__file__).resolve().parent.parent
-ADMIN_ID = 15005473
 APPROVED_ID = 4242
 UNAUTHORIZED_ID = 5151
 REJECTED_ID = 6161

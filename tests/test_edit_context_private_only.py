@@ -13,8 +13,8 @@ from models.entities import EditContext
 from services.callback_handler import CallbackHandler
 from services.command_router import CommandRouter
 from services.database import DynamoDBService
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 GROUP_ID = -1003399818858
 CUSTOMER_ID = 4242
 

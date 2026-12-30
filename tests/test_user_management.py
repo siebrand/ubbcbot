@@ -121,24 +121,6 @@ def test_user_name_updates():
     print("✅ Name length validation works")
 
 
-def test_admin_permissions():
-    """Test admin permission checks"""
-    print("\n=== Testing admin permissions ===")
-
-    admin_user_id = 15005473
-    regular_user_id = 12345
-
-    # Admin check
-    is_admin = admin_user_id == 15005473
-    assert is_admin
-    print("✅ Admin user identified")
-
-    # Regular user check
-    is_admin = regular_user_id == 15005473
-    assert not is_admin
-    print("✅ Regular user identified")
-
-
 def test_user_status_filtering():
     """Test user status filtering"""
     print("\n=== Testing user status filtering ===")
@@ -194,18 +176,12 @@ def test_new_user_notification():
     assert username_fallback == "no_username"
     print("✅ Username fallback works")
 
-    # Test admin user ID
-    admin_user_id = 15005473
-    assert admin_user_id == 15005473
-    print("✅ Admin user ID correct")
-
 
 if __name__ == "__main__":
     test_user_authorization()
     test_user_search_logic()
     test_subscription_management()
     test_user_name_updates()
-    test_admin_permissions()
     test_user_status_filtering()
     test_new_user_notification()
     print("\n🎉 All user management tests passed!")

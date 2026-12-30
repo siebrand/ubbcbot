@@ -9,6 +9,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from tests.constants import ADMIN_ID
+
 # Add src to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../src"))
 
@@ -22,7 +24,7 @@ BOX_ID = "abcdef12-0000-0000-0000-000000000000"
 class WholesaleDeliveryHandlerTestBase(unittest.TestCase):
     def setUp(self):
         self.db = Mock()
-        self.handler = WholesaleDeliveryHandler(self.db, 15005473, "test", "test_token")
+        self.handler = WholesaleDeliveryHandler(self.db, ADMIN_ID, "test", "test_token")
         self.box = SimpleNamespace(box_id=BOX_ID)
         self.db.get_boxes_by_offer_with_orders.return_value = [self.box]
 

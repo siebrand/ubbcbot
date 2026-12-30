@@ -10,8 +10,7 @@ from handlers.admin.credit_commands import CreditCommands
 from models.entities import AuthorizationStatus, Customer, CustomerCredit
 from services.database import DynamoDBService
 from services.user_cache import UserCache
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 @pytest.fixture

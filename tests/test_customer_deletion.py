@@ -21,9 +21,9 @@ from services.command_router import CommandRouter
 from services.customer_deletion import CustomerDeletionService
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
-CHAT_ID = 15005473
+CHAT_ID = ADMIN_ID
 
 OPEN_STATUSES = [
     OrderStatus.PENDING,

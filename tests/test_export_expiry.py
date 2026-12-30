@@ -22,8 +22,8 @@ from services.export_expiry import (
     ExportExpiryService,
 )
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 GROUP_ID = -1003399818858
 NOW = 1_800_000_000
 OK = {"success": True, "gone": False}

@@ -10,8 +10,8 @@ from handlers.admin.order.order_status import OrderStatusManagement
 from models.entities import AuthorizationStatus, Customer, Order
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 NOW = datetime.now(UTC)
 
 

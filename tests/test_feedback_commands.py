@@ -13,8 +13,8 @@ from services.customer_deletion import CustomerDeletionService
 from services.data_export import DataExportService
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 JAN = 101
 
 

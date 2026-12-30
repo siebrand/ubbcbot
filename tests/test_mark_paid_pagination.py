@@ -5,6 +5,7 @@ import pytest
 
 from handlers.admin.order.order_status import OrderStatusManagement
 from models.entities import AuthorizationStatus, Customer, Order, OrderStatus
+from tests.constants import ADMIN_ID
 
 
 class TestMarkPaidPagination:
@@ -30,7 +31,7 @@ class TestMarkPaidPagination:
     @pytest.fixture
     def handler(self, mock_db):
         handler = OrderStatusManagement(
-            db=mock_db, admin_user_id=15005473, environment="test", telegram_token="test_token"
+            db=mock_db, admin_user_id=ADMIN_ID, environment="test", telegram_token="test_token"
         )
         handler._send_message = Mock()
 

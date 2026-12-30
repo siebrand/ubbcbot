@@ -69,21 +69,6 @@ def test_notification_edge_cases():
     print("✅ Minimal user data handled correctly")
 
 
-def test_admin_user_id():
-    """Test admin user ID constant"""
-    print("\n=== Testing admin user ID ===")
-
-    ADMIN_USER_ID = 15005473
-
-    # Test admin identification
-    test_user_ids = [15005473, 12345, 67890, 15005473]
-    admin_checks = [uid == ADMIN_USER_ID for uid in test_user_ids]
-
-    expected = [True, False, False, True]
-    assert admin_checks == expected
-    print("✅ Admin user ID identification works correctly")
-
-
 def test_translation_keys_exist():
     """Test that required translation keys exist"""
     print("\n=== Testing translation keys ===")
@@ -118,6 +103,5 @@ def test_translation_keys_exist():
 if __name__ == "__main__":
     test_notification_message_format()
     test_notification_edge_cases()
-    test_admin_user_id()
     test_translation_keys_exist()
     print("\n🎉 All new user notification tests passed!")

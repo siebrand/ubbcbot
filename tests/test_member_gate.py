@@ -15,8 +15,8 @@ from services.database import DynamoDBService
 from services.member_gate import CHECK_DELAY_SECONDS, MemberGate, callback_data
 from services.telegram_client import TelegramResponse
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 GROUP = -1001234567890
 OTHER_GROUP = -1009999999999
 BOT_ID = 1234567890  # the id in the fake token of conftest

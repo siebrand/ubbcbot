@@ -3,6 +3,8 @@ import sys
 import unittest
 from unittest.mock import Mock
 
+from tests.constants import ADMIN_ID
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../../src"))
 
 from handlers.admin.order.base_order_handler import BaseOrderHandler
@@ -24,7 +26,7 @@ class _Customer:
 class TestFindOrdersByPartialId(unittest.TestCase):
     def setUp(self):
         self.mock_db = Mock()
-        self.handler = BaseOrderHandler(self.mock_db, 15005473, "test", "token")
+        self.handler = BaseOrderHandler(self.mock_db, ADMIN_ID, "test", "token")
 
         self.cust_a = _Customer("cust-a")
         self.cust_b = _Customer("cust-b")

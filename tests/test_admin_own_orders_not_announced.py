@@ -11,8 +11,8 @@ from handlers.customer.order_commands import CustomerOrderCommands
 from models.entities import AuthorizationStatus, Customer, Offer
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 CUSTOMER_ID = 101
 GROUP_ID = -100777
 

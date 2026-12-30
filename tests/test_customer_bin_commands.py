@@ -12,9 +12,9 @@ from models.entities import BinRule, Customer, Offer, OfferStatus
 from services.database import DynamoDBService
 from services.offer_cache import OfferCache
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 from tests.test_bin_rule_parser import ERRORS
 
-ADMIN_ID = 15005473
 JAN = 101
 PIET = 102
 

@@ -11,8 +11,7 @@ from handlers.base_handler import BaseHandler
 from models.entities import AuthorizationStatus, Box, BoxStatus, Customer, Offer, Order
 from services.database import DynamoDBService
 from services.user_cache import UserCache
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 @pytest.fixture

@@ -4,6 +4,8 @@ import unittest
 from decimal import Decimal
 from unittest.mock import Mock
 
+from tests.constants import ADMIN_ID
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../../src"))
 
 from handlers.admin.order.order_editing import OrderEditing
@@ -13,7 +15,7 @@ from models.entities import Order
 class TestOrderEditingPriceStatus(unittest.TestCase):
     def setUp(self):
         self.mock_db = Mock()
-        self.handler = OrderEditing(self.mock_db, 15005473, "test", "token")
+        self.handler = OrderEditing(self.mock_db, ADMIN_ID, "test", "token")
 
     def _order(self, **kw):
         defaults = {
@@ -83,7 +85,7 @@ class TestOrderEditingPriceStatus(unittest.TestCase):
         self.assertEqual(key, "edit_order_status_success")
         # only while the order still has the status it was read with
         self.mock_db.batch_update_order_status.assert_called_once_with(
-            [order.order_id], "ready_for_labeling", 15005473, "ordered"
+            [order.order_id], "ready_for_labeling", ADMIN_ID, "ordered"
         )
 
     def test_apply_status_change_rejects_a_status_not_offered(self):

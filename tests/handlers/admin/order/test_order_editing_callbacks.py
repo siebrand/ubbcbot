@@ -3,6 +3,8 @@ import sys
 import unittest
 from unittest.mock import Mock, patch
 
+from tests.constants import ADMIN_ID
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../../src"))
 
 from handlers.admin.order.order_editing import OrderEditing
@@ -12,7 +14,7 @@ from models.entities import Box, BoxStatus, Order
 class TestOrderEditingCallbacks(unittest.TestCase):
     def setUp(self):
         self.mock_db = Mock()
-        self.handler = OrderEditing(self.mock_db, 15005473, "test", "token")
+        self.handler = OrderEditing(self.mock_db, ADMIN_ID, "test", "token")
         self.handler.box_status_manager = Mock()
         self.handler.box_status_manager.update_offer_status_after_change.return_value = None
         self.order = Order(order_id="abc12345-1111", customer_id="c1", offer_id=724, box_id="box-old", quantity=2)

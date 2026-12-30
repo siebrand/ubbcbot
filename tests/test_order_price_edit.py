@@ -16,8 +16,7 @@ from handlers.admin.order.order_editing import OrderEditing
 from models.entities import AuthorizationStatus, Customer, CustomerCredit, Order
 from services.database import DynamoDBService
 from services.user_cache import UserCache
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 @pytest.fixture

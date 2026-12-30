@@ -6,8 +6,7 @@ from unittest.mock import Mock, patch
 
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
 from models.entities import AuthorizationStatus, Customer, Order, OrderStatus
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 def test_the_amount_received_is_that_of_the_orders_that_were_marked_paid():

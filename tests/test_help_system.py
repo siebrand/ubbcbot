@@ -35,27 +35,6 @@ def test_help_sections():
     print("✅ Invalid section rejected")
 
 
-def test_help_access_control():
-    """Test help access control for admin sections"""
-    print("\n=== Testing help access control ===")
-
-    admin_user_id = 15005473
-    regular_user_id = 12345
-    admin_only_sections = ["suppliers", "offers", "users"]
-
-    # Admin can access admin sections
-    is_admin = admin_user_id == 15005473
-    can_access_suppliers = is_admin or "suppliers" not in admin_only_sections
-    assert can_access_suppliers
-    print("✅ Admin can access admin sections")
-
-    # Regular user cannot access admin sections
-    is_admin = regular_user_id == 15005473
-    can_access_suppliers = is_admin or "suppliers" not in admin_only_sections
-    assert not can_access_suppliers
-    print("✅ Regular user blocked from admin sections")
-
-
 def test_deep_link_generation():
     """Test deep link generation for help sections"""
     print("\n=== Testing deep link generation ===")
@@ -208,7 +187,6 @@ def test_error_handling():
 
 if __name__ == "__main__":
     test_help_sections()
-    test_help_access_control()
     test_deep_link_generation()
     test_command_descriptions()
     test_help_message_formatting()

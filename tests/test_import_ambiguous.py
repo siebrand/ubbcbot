@@ -9,9 +9,9 @@ import pytest
 
 from handlers.admin.import_handler import ImportHandler
 from models.entities import AuthorizationStatus, Customer, Offer, OfferStatus
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
-CHAT_ID = 15005473
+CHAT_ID = ADMIN_ID
 
 ALICE_A = Customer(
     customer_id="aaaaaaaa-1111-4111-8111-111111111111",

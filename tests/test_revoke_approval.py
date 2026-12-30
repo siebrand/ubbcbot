@@ -9,8 +9,7 @@ from handlers.admin.user_commands import UserCommands
 from models.entities import AuthorizationStatus, Customer, Order
 from services.database import DynamoDBService
 from services.user_cache import UserCache
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 @pytest.fixture

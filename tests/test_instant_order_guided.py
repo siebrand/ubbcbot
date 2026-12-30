@@ -12,8 +12,8 @@ from services.bot_service import BotService
 from services.offer_cache import OfferCache
 from services.telegram_client import TelegramClient
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 CUSTOMER_ID = 4242
 
 

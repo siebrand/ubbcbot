@@ -14,8 +14,8 @@ from handlers.admin.wholesale_delivery_handler import WholesaleDeliveryHandler
 from models.entities import AuthorizationStatus, Box, Customer, DeliveryAction, Offer, OfferStatus, Order, Supplier
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 BOX_ID = "abcdef12-0000-4000-8000-000000000000"
 OTHER_BOX_ID = "12345678-0000-4000-8000-000000000000"
 

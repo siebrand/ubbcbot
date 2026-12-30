@@ -8,6 +8,8 @@ This establishes baseline before any refactoring.
 import os
 import sys
 
+from tests.constants import ADMIN_ID
+
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from unittest.mock import Mock
@@ -61,7 +63,7 @@ class TestCommandRouting:
     @pytest.fixture
     def router(self, mock_db, mock_handlers):
         """Create actual CommandRouter instance"""
-        return CommandRouter(db=mock_db, admin_user_id=15005473, environment="test", handlers=mock_handlers)
+        return CommandRouter(db=mock_db, admin_user_id=ADMIN_ID, environment="test", handlers=mock_handlers)
 
     # Test 1: Command Parsing - Bot Mention Removal
     def test_bot_mention_stripped(self, router, mock_handlers):
@@ -96,7 +98,7 @@ class TestCommandRouting:
         """Test that admin can access commands without customer record"""
         mock_db.get_customer_by_telegram_id.return_value = None
 
-        router.route_command(12345, 15005473, "/create_supplier Test")
+        router.route_command(12345, ADMIN_ID, "/create_supplier Test")
         mock_handlers["supplier"].handle_create_supplier.assert_called_once()
 
     # Test 5: Authorization - Non-Admin Blocked from Admin Commands
@@ -150,35 +152,35 @@ class TestCommandRouting:
     # Test 12: Admin Command - Supplier Filter Parameter
     def test_list_suppliers_filter_parsing(self, router, mock_handlers):
         """Test that list_suppliers correctly parses status filter"""
-        router.route_command(12345, 15005473, "/list_suppliers retired")
+        router.route_command(12345, ADMIN_ID, "/list_suppliers retired")
         call_args = mock_handlers["supplier"].handle_list_suppliers.call_args[0]
         assert call_args[2] == "retired"
 
     # Test 13: Admin Command - Default Filter
     def test_list_suppliers_default_filter(self, router, mock_handlers):
         """Test that list_suppliers defaults to 'active' filter"""
-        router.route_command(12345, 15005473, "/list_suppliers")
+        router.route_command(12345, ADMIN_ID, "/list_suppliers")
         call_args = mock_handlers["supplier"].handle_list_suppliers.call_args[0]
         assert call_args[2] == "active"
 
     # Test 14: Admin Command - User List with Status Filter
     def test_list_users_status_filter(self, router, mock_handlers):
         """Test that list_users correctly parses status filter"""
-        router.route_command(12345, 15005473, "/list_users approved")
+        router.route_command(12345, ADMIN_ID, "/list_users approved")
         call_args = mock_handlers["user"].handle_list_users.call_args[0]
         assert call_args[2] == "approved"
 
     # Test 15: Admin Command - User List with Search String
     def test_list_users_search_string(self, router, mock_handlers):
         """Test that list_users correctly parses search string"""
-        router.route_command(12345, 15005473, "/list_users John Doe")
+        router.route_command(12345, ADMIN_ID, "/list_users John Doe")
         call_args = mock_handlers["user"].handle_list_users.call_args[0]
         assert call_args[3] == "John Doe"
 
     # Test 16: Admin Command - User List with Status and Search
     def test_list_users_status_and_search(self, router, mock_handlers):
         """Test that list_users parses both status filter and search string"""
-        router.route_command(12345, 15005473, "/list_users approved John Doe")
+        router.route_command(12345, ADMIN_ID, "/list_users approved John Doe")
         call_args = mock_handlers["user"].handle_list_users.call_args[0]
         assert call_args[2] == "approved"
         assert call_args[3] == "John Doe"
@@ -287,7 +289,7 @@ class TestCommandRouting:
     )
     def test_admin_command_routing(self, router, mock_handlers, command, handler, method):
         """Test that admin commands route to correct handlers"""
-        router.route_command(12345, 15005473, command)
+        router.route_command(12345, ADMIN_ID, command)
         getattr(mock_handlers[handler], method).assert_called_once()
 
     # Test 20: Permanent Aliases Route Correctly
@@ -296,7 +298,7 @@ class TestCommandRouting:
         [
             ("/order 1 2", "/create_order", "customer_order", "handle_create_order", 12345),
             ("/my_orders", "/list_my_orders", "info", "handle_list_my_orders", 12345),
-            ("/order_for user 1 2", "/create_order_for", "admin_order", "handle_create_order_for", 15005473),
+            ("/order_for user 1 2", "/create_order_for", "admin_order", "handle_create_order_for", ADMIN_ID),
         ],
     )
     def test_permanent_aliases(self, router, mock_handlers, alias, canonical, handler, method, user_id):
@@ -321,7 +323,7 @@ class TestCommandRouting:
     )
     def test_old_commands_rejected(self, router, old_command):
         """Test that old command names are rejected and return unknown_command"""
-        result = router.route_command(12345, 15005473, old_command)
+        result = router.route_command(12345, ADMIN_ID, old_command)
         assert result["status"] == "unknown_command"
 
 

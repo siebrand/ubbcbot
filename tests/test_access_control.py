@@ -8,6 +8,8 @@ import json
 import os
 import sys
 
+from tests.constants import ADMIN_ID
+
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from unittest.mock import Mock, patch
@@ -19,7 +21,6 @@ from handlers.customer.order_commands import CustomerOrderCommands
 from models.entities import OfferStatus
 from services.bot_service import BotService
 
-ADMIN_ID = 15005473
 SECRET = "a" * 64
 
 

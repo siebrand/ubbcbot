@@ -8,6 +8,8 @@ Complements test_command_routing.py for comprehensive coverage.
 import os
 import sys
 
+from tests.constants import ADMIN_ID
+
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from unittest.mock import Mock
@@ -61,7 +63,7 @@ class TestCallbackRouting:
         (Some routes reach the Bot API by another way than the methods mocked here, hence telegram_api.)"""
         handler = CallbackHandler(
             db=mock_db,
-            admin_user_id=15005473,
+            admin_user_id=ADMIN_ID,
             environment="test",
             telegram_token="test_token",
             handlers=mock_handlers,
@@ -97,7 +99,7 @@ class TestCallbackRouting:
     )
     def test_admin_panel_callbacks(self, callback_handler, mock_handlers, callback_data, expected_method):
         """Test admin panel navigation callbacks route correctly"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         getattr(mock_handlers["admin_commands"], expected_method).assert_called_once()
 
@@ -125,7 +127,7 @@ class TestCallbackRouting:
     )
     def test_command_callbacks_new_names(self, callback_handler, mock_handlers, callback_data, handler, method):
         """Test command callbacks with new command names route correctly"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
 
         if method == "_start_user_orders_input" or method == "_send_usage_message":
@@ -144,7 +146,7 @@ class TestCallbackRouting:
     )
     def test_pagination_process_payment(self, callback_handler, mock_handlers, callback_data, expected_page):
         """Test pagination for process_payment (new 2-word command)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         mock_handlers["admin_order"].handle_process_payment.assert_called_once()
         call_args = mock_handlers["admin_order"].handle_process_payment.call_args[0]
@@ -160,7 +162,7 @@ class TestCallbackRouting:
     )
     def test_pagination_mark_paid_legacy(self, callback_handler, mock_handlers, callback_data, expected_page):
         """Test pagination for process_payment (updated from mark_paid)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         mock_handlers["admin_order"].handle_process_payment.assert_called_once()
         call_args = mock_handlers["admin_order"].handle_process_payment.call_args[0]
@@ -181,7 +183,7 @@ class TestCallbackRouting:
         self, callback_handler, mock_handlers, callback_data, handler, method, expected_page
     ):
         """Test pagination for standard single-word commands"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
 
         if handler == "changelog":
@@ -256,7 +258,7 @@ class TestCallbackRouting:
     )
     def test_cancel_patterns(self, callback_handler, mock_handlers, callback_data, handler, method):
         """Test cancel patterns route correctly (Phase 2)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
 
         if handler and method:
@@ -273,7 +275,7 @@ class TestCallbackRouting:
     )
     def test_confirm_patterns(self, callback_handler, mock_handlers, callback_data, handler, method):
         """Test confirm patterns route correctly (Phase 2)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         getattr(mock_handlers[handler], method).assert_called_once()
 
@@ -288,7 +290,7 @@ class TestCallbackRouting:
     )
     def test_wholesale_delivery_callbacks(self, callback_handler, mock_handlers, callback_data):
         """Test wholesale delivery callbacks route correctly"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         # Verify wholesale_delivery handler was called
         assert (
@@ -308,7 +310,7 @@ class TestCallbackRouting:
     )
     def test_labeling_completion_callbacks(self, callback_handler, mock_handlers, callback_data):
         """Test labeling completion callbacks route correctly"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         # Verify labeling handler was called
         assert (
@@ -329,7 +331,7 @@ class TestCallbackRouting:
     )
     def test_export_orders_callbacks(self, callback_handler, mock_handlers, callback_data, expected_filter):
         """Test export orders callbacks with status filters"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         mock_handlers["admin_order"].handle_export_orders_callback.assert_called_once()
         call_args = mock_handlers["admin_order"].handle_export_orders_callback.call_args[0]
@@ -346,7 +348,7 @@ class TestCallbackRouting:
     )
     def test_user_approval_callbacks(self, callback_handler, mock_handlers, callback_data):
         """Test user approval/rejection callbacks (Phase 1 & 2)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
 
         if "approve_user_select" in callback_data:
@@ -359,12 +361,12 @@ class TestCallbackRouting:
     # Test 12: Offer Details Callbacks
     def test_view_offer_callback(self, callback_handler, mock_handlers):
         """Test offer details callbacks"""
-        query = self._create_callback_query("view_offer_123", user_id=15005473)
+        query = self._create_callback_query("view_offer_123", user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         mock_handlers["info"].handle_view_offer.assert_called_once()
 
     def test_the_edit_button_opens_the_admin_edit_screen(self, callback_handler, mock_handlers):
-        query = self._create_callback_query("view_offer_456_edit", user_id=15005473)
+        query = self._create_callback_query("view_offer_456_edit", user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         mock_handlers["offer"].handle_edit_offer_interface.assert_called_once()
         mock_handlers["info"].handle_view_offer.assert_not_called()
@@ -394,7 +396,7 @@ class TestCallbackRouting:
     )
     def test_keyboard_removal_logic(self, callback_handler, callback_data, should_keep_keyboard):
         """Test that keyboard removal logic works correctly"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         # Mock the _edit_message_remove_keyboard method to track calls
         callback_handler._edit_message_remove_keyboard = Mock(return_value=True)
 
@@ -415,7 +417,7 @@ class TestCallbackRouting:
     )
     def test_edit_select_patterns(self, callback_handler, mock_handlers, callback_data, handler, method):
         """Test edit select patterns route correctly (Phase 3 Batch A)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         getattr(mock_handlers[handler], method).assert_called_once()
 
@@ -434,7 +436,7 @@ class TestCallbackRouting:
     )
     def test_order_patterns(self, callback_handler, mock_handlers, callback_data, handler, method):
         """Test order patterns route correctly (Phase 3 Batch B)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         getattr(mock_handlers[handler], method).assert_called_once()
 
@@ -452,7 +454,7 @@ class TestCallbackRouting:
     )
     def test_offer_supplier_patterns(self, callback_handler, mock_handlers, callback_data, handler, method):
         """Test offer/supplier patterns route correctly (Phase 3 Batch C)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         getattr(mock_handlers[handler], method).assert_called_once()
 
@@ -467,7 +469,7 @@ class TestCallbackRouting:
     )
     def test_user_status_patterns(self, callback_handler, mock_handlers, callback_data, handler, method):
         """Test user/status patterns route correctly (Phase 3 Batch D)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         getattr(mock_handlers[handler], method).assert_called_once()
 
@@ -485,7 +487,7 @@ class TestCallbackRouting:
     )
     def test_audit_patterns(self, callback_handler, mock_handlers, callback_data, method):
         """Test audit patterns route correctly (Phase 3 Batch E)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         getattr(mock_handlers["offer"], method).assert_called_once()
 
@@ -501,7 +503,7 @@ class TestCallbackRouting:
     )
     def test_delivery_export_patterns(self, callback_handler, mock_handlers, callback_data, handler, method):
         """Test delivery/export patterns route correctly (Phase 3 Batch F)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         getattr(mock_handlers[handler], method).assert_called_once()
 
@@ -510,7 +512,7 @@ class TestCallbackRouting:
         callback_handler._delete_message = Mock(return_value=True)
         callback_handler._edit_message_remove_keyboard = Mock(return_value=True)
 
-        query = self._create_callback_query("process_payment_cust456_1", user_id=15005473)
+        query = self._create_callback_query("process_payment_cust456_1", user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
 
         # Original list message is deleted, not just stripped of its keyboard
@@ -522,7 +524,7 @@ class TestCallbackRouting:
         callback_handler._delete_message = Mock(return_value=True)
         callback_handler._edit_message_remove_keyboard = Mock(return_value=True)
 
-        query = self._create_callback_query("cmd:process_payment", user_id=15005473)
+        query = self._create_callback_query("cmd:process_payment", user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
 
         callback_handler._edit_message_remove_keyboard.assert_called_once_with(12345, 456)
@@ -538,14 +540,14 @@ class TestCallbackRouting:
     )
     def test_navigation_patterns(self, callback_handler, mock_handlers, callback_data, handler, method):
         """Test navigation patterns route correctly (Phase 3 Batch G)"""
-        query = self._create_callback_query(callback_data, user_id=15005473)
+        query = self._create_callback_query(callback_data, user_id=ADMIN_ID)
         callback_handler.handle_callback_query(query)
         getattr(mock_handlers[handler], method).assert_called_once()
 
     # Test 23: Unknown Callback Handling
     def test_unknown_callback_returns_status(self, callback_handler):
         """Test that unknown callbacks return unknown_callback status"""
-        query = self._create_callback_query("unknown_callback_xyz", user_id=15005473)
+        query = self._create_callback_query("unknown_callback_xyz", user_id=ADMIN_ID)
         result = callback_handler.handle_callback_query(query)
         assert result["status"] == "unknown_callback"
 

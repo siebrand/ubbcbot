@@ -18,9 +18,9 @@ import pytest
 from handler_classes import handler_mock_spec
 
 from services.callback_handler import CallbackHandler
+from tests.constants import ADMIN_ID
 from utils.pagination import PaginationUtils
 
-ADMIN_ID = 15005473
 CUSTOMER_ID = 4242
 OTHER_USER_ID = 999
 CHAT = ADMIN_ID  # the admin taps in the private chat

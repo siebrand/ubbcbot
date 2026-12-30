@@ -60,6 +60,7 @@ client for messages sent from the admin's own Telegram account.
 - Message a customer through `_notify_customer` (it skips guests and translates for the customer), never
   `_send_message(customer.telegram_user_id, ...)`: guests have negative ids (-1, -2, ...) like groups, so
   `_send_message` cannot tell them apart.
+- Tests import the admin's Telegram ID (`from tests.constants import ADMIN_ID`, a fake ID); never a literal ID.
 - Use `logger`, not `print`. Never log tokens, contact info or free-text user input.
 - Resource naming `ubbc-bot-{env}-{type}`; secrets only in SSM under `/ubbc-bot/{env}/`
   (`telegram-bot-token`, `telegram-webhook-secret`, `telegram-api-id`, `telegram-api-hash`, `telegram-session`).

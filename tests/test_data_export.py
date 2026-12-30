@@ -31,8 +31,8 @@ from services.data_export import DATA_EXPORT_MIN_INTERVAL_SECONDS, DataExportSer
 from services.database import DynamoDBService
 from services.export_expiry import EXPORT_KIND, EXPORT_LIFETIME_SECONDS, EXPORT_OFFER_ID, ExportExpiryService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 USER_ID = 4242
 GROUP_ID = -1003399818858
 MONTH = DATA_EXPORT_MIN_INTERVAL_SECONDS

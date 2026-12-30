@@ -9,8 +9,8 @@ from handlers.admin.offer.boxes import BoxManagementHandler
 from models.entities import AuthorizationStatus, Box, Customer, Offer, OfferStatus, Order
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 PRICE = Decimal("2.50")
 
 

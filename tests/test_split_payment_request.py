@@ -9,8 +9,7 @@ import pytest
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
 from models.entities import Customer, Offer, Order
 from services.database import DynamoDBService
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 def order(order_id, offer_id, quantity=1, received=1):

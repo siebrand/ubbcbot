@@ -3,6 +3,8 @@ import sys
 import unittest
 from unittest.mock import Mock
 
+from tests.constants import ADMIN_ID
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../../src"))
 
 from handlers.admin.order.order_editing import OrderEditing
@@ -13,7 +15,7 @@ class TestOrderEditingBox(unittest.TestCase):
     def setUp(self):
         self.mock_db = Mock()
         self.mock_db.get_boxes_by_offer.return_value = []  # no delivered stock to show
-        self.handler = OrderEditing(self.mock_db, 15005473, "test", "token")
+        self.handler = OrderEditing(self.mock_db, ADMIN_ID, "test", "token")
         self.handler.box_status_manager = Mock()
         self.handler.box_status_manager.update_offer_status_after_change.return_value = None
 

@@ -11,8 +11,7 @@ from models.entities import Customer, Offer, Order
 from services.database import DynamoDBService
 from services.offer_split import build_split_copy
 from services.user_cache import UserCache
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 @pytest.fixture

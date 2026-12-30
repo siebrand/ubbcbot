@@ -12,8 +12,8 @@ from models.entities import AuthorizationStatus, Customer, Offer, Order
 from services.database import DynamoDBService
 from services.payment_matching import MAX_MATCH_ORDERS, selection_token
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 START = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
 

@@ -9,8 +9,7 @@ from handlers.admin.order.order_placement import OrderPlacement
 from handlers.base_handler import BaseHandler
 from models.entities import Customer
 from services.callback_handler import CallbackHandler
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 @pytest.fixture

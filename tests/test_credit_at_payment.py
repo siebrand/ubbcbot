@@ -12,8 +12,8 @@ from models.entities import AuthorizationStatus, Box, Customer, Offer, Order, Or
 from services.credit_service import CreditService
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 BOX_ID = "abcdef12-0000-4000-8000-000000000000"
 LINK = "https://pay.example/abc"
 

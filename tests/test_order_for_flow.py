@@ -10,8 +10,8 @@ from handlers.admin.order.order_placement import OrderPlacement
 from models.entities import AuthorizationStatus, Box, Customer, Offer, OfferStatus
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 GROUP_ID = -100777
 
 

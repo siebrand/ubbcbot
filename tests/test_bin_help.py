@@ -12,6 +12,7 @@ from handlers.customer.bin_commands import CustomerBinCommands
 from models.entities import Customer
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
 URL = "https://abc123.execute-api.eu-north-1.amazonaws.com/test/bin-help"
 
@@ -96,7 +97,6 @@ class TestUrl:
         assert os.environ["BIN_HELP_URL"] == URL
 
 
-ADMIN_ID = 15005473
 JAN = 101
 
 

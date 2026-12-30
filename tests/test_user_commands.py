@@ -8,9 +8,9 @@ from handlers.admin.user_commands import UserCommands
 from models.entities import AuthorizationStatus, Customer
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
-CHAT_ID = 15005473
+CHAT_ID = ADMIN_ID
 USER_ID = 4242
 
 

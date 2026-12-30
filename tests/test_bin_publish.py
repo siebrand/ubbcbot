@@ -15,8 +15,8 @@ from models.entities import BinRule, Customer, Offer, OfferStatus
 from services.database import DynamoDBService
 from services.offer_cache import OfferCache
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 GROUP_ID = -100777
 
 

@@ -10,6 +10,8 @@ import sys
 import unittest
 from unittest.mock import MagicMock
 
+from tests.constants import ADMIN_ID
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../src"))
 
 from handlers.admin.offer.editing import OfferEditingHandler
@@ -17,7 +19,7 @@ from handlers.admin.offer.editing import OfferEditingHandler
 
 class TestHtmlValidation(unittest.TestCase):
     def setUp(self):
-        self.handler = OfferEditingHandler(MagicMock(), 15005473, "test", "token")
+        self.handler = OfferEditingHandler(MagicMock(), ADMIN_ID, "test", "token")
 
     def test_plain_text_is_valid(self):
         ok, key = self.handler._validate_html_content("Gewoon tekst zonder tags")

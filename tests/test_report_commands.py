@@ -12,8 +12,8 @@ import pytest
 from handlers.admin.report_commands import MESSAGE_LIMIT, NAME_WIDTH, ReportCommands
 from models.entities import Customer, Order
 from services.reporting import ANON_NAMES, EXCLUDED_CUSTOMER_IDS, TOP_CUSTOMERS_LIMIT
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 THIS_YEAR = datetime.now(UTC).year
 EXCLUDED = EXCLUDED_CUSTOMER_IDS[0]
 

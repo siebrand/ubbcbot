@@ -16,8 +16,8 @@ from services.box_status_manager import BoxStatusManager
 from services.database import DynamoDBService
 from services.user_cache import UserCache
 from services.wholesaler_delivery import WholesalerDeliveryService
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 BOX_ID = "abcdef12-0000-4000-8000-000000000000"
 
 

@@ -8,8 +8,7 @@ import pytest
 from handlers.bin_messages import BinMessages
 from models.entities import BinRule
 from services.bin_rule_parser import parse
-
-ADMIN_ID = 15005473
+from tests.constants import ADMIN_ID
 
 
 @pytest.mark.parametrize(

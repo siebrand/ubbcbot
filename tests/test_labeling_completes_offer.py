@@ -6,8 +6,8 @@ import pytest
 
 from handlers.admin.labeling_completion_handler import LabelingCompletionHandler
 from models.entities import Box, BoxStatus, Offer, OfferStatus, Order, OrderStatus
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 BOX_ID = "abcdef12-0000-4000-8000-000000000000"
 
 

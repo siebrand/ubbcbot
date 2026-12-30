@@ -18,8 +18,8 @@ from handlers.base_handler import BaseHandler
 from handlers.customer.info_commands import InfoCommands
 from handlers.customer.order_commands import CustomerOrderCommands
 from models.entities import Customer, Offer, OfferStatus
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 EVIL = '<b>Bob</b> <a href="https://evil.example">click</a> & "co"'
 ESCAPED_FRAGMENTS = ("&lt;b&gt;Bob&lt;/b&gt;", "&lt;a href=&quot;https://evil.example&quot;&gt;", "&amp;")
 

@@ -7,9 +7,9 @@ import pytest
 from models.entities import CustomerCredit, Order, OrderStatus
 from services.credit_service import CreditService
 from services.database import DynamoDBService
+from tests.constants import ADMIN_ID
 
 CUSTOMER_ID = "c1"
-ADMIN_ID = 15005473
 
 
 @pytest.fixture

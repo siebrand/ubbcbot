@@ -15,8 +15,8 @@ from handlers.customer.order_commands import CustomerOrderCommands
 from models.entities import AuthorizationStatus, Box, BoxStatus, Customer, NotificationMessage, Offer, Order
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 GROUP_ID = -100777
 PRICE = Decimal("3.00")
 

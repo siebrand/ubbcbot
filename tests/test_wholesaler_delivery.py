@@ -4,6 +4,8 @@ import unittest
 from decimal import Decimal
 from unittest.mock import Mock
 
+from tests.constants import ADMIN_ID
+
 # Add src directory to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
@@ -130,7 +132,7 @@ class TestWholesalerDelivery(unittest.TestCase):
 
         # Mock handler setup
         mock_db = Mock()
-        handler = WholesaleDeliveryHandler(mock_db, 15005473, "test", "test_token")
+        handler = WholesaleDeliveryHandler(mock_db, ADMIN_ID, "test", "test_token")
         handler._t = Mock(side_effect=lambda key, **kwargs: f"TRANSLATED_{key}")
 
         # Create test boxes
@@ -159,7 +161,7 @@ class TestWholesalerDelivery(unittest.TestCase):
 
         # Mock handler setup
         mock_db = Mock()
-        handler = WholesaleDeliveryHandler(mock_db, 15005473, "test", "test_token")
+        handler = WholesaleDeliveryHandler(mock_db, ADMIN_ID, "test", "test_token")
         handler._t = Mock(side_effect=lambda key, user_id=None, **kwargs: f"TRANSLATED_{key}_{kwargs}")
         handler._send_message = Mock(return_value={"status": "sent"})
 

@@ -3,6 +3,8 @@ import sys
 import unittest
 from unittest.mock import Mock, patch
 
+from tests.constants import ADMIN_ID
+
 # Add src to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../src"))
 
@@ -15,7 +17,7 @@ class TestAdminOrderCommands(unittest.TestCase):
     def setUp(self):
         """Set up test fixtures"""
         self.mock_db = Mock()
-        self.admin_user_id = 15005473
+        self.admin_user_id = ADMIN_ID
         self.environment = "test"
         self.telegram_token = "test_token"
 

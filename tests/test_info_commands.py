@@ -15,8 +15,8 @@ import pytest
 from handlers.admin.offer_commands import OfferCommands
 from handlers.customer.info_commands import InfoCommands
 from models.entities import Box, Customer, Offer, OfferStatus, Order
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 CUSTOMER_ID = 4242
 CHAT = 99
 

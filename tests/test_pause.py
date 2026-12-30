@@ -12,8 +12,8 @@ from handlers.customer.pause_commands import DAY_SECONDS, MAX_PAUSE_DAYS, PauseC
 from models.entities import BinRule, Customer, Offer, OfferStatus
 from services.database import DynamoDBService
 from services.user_cache import UserCache
+from tests.constants import ADMIN_ID
 
-ADMIN_ID = 15005473
 JAN = 101
 PIET = 102
 
