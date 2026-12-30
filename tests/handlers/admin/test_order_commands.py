@@ -1,7 +1,6 @@
 import unittest
 from unittest.mock import Mock, patch
 
-# Add src to path for imports
 from handlers.admin.order_commands import AdminOrderCommands
 from tests.constants import ADMIN_ID
 

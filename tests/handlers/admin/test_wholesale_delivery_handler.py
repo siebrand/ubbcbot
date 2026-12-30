@@ -7,7 +7,6 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-# Add src to path for imports
 from handlers.admin.wholesale_delivery_handler import WholesaleDeliveryHandler
 from models.entities import DeliveryAction
 from tests.constants import ADMIN_ID

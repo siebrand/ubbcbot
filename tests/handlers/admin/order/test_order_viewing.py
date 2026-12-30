@@ -2,7 +2,6 @@ import unittest
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
-# Add src to path for imports
 import pytest
 
 from handlers.admin.order.order_viewing import OrderViewing

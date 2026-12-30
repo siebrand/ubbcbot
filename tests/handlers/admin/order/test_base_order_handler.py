@@ -1,7 +1,6 @@
 import unittest
 from unittest.mock import Mock
 
-# Add src to path for imports
 from handlers.admin.order.base_order_handler import BaseOrderHandler
 from tests.constants import ADMIN_ID
 

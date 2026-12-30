@@ -1,7 +1,6 @@
 import unittest
 from unittest.mock import MagicMock
 
-# Add src to path
 from handlers.customer.info_commands import InfoCommands
 from models.entities import Offer, OfferStatus
 
