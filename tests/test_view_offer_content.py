@@ -1,11 +1,7 @@
-import os
-import sys
 import unittest
 from unittest.mock import MagicMock
 
 # Add src to path
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
-
 from handlers.customer.info_commands import InfoCommands
 from models.entities import Offer, OfferStatus
 

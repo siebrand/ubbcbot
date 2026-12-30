@@ -3,19 +3,14 @@
 Every handler must return a result dict.
 """
 
-import os
-import sys
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from tests.constants import ADMIN_ID
-
 # Add src to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../src"))
-
 from handlers.admin.wholesale_delivery_handler import WholesaleDeliveryHandler
 from models.entities import DeliveryAction
+from tests.constants import ADMIN_ID
 
 CHAT_ID = 1
 BOX_ID = "abcdef12-0000-0000-0000-000000000000"

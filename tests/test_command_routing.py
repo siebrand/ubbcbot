@@ -5,19 +5,13 @@ Tests the ACTUAL CommandRouter code - command parsing, authorization logic, and 
 This establishes baseline before any refactoring.
 """
 
-import os
-import sys
-
-from tests.constants import ADMIN_ID
-
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
-
 from unittest.mock import Mock
 
 import pytest
 
 from models.entities import AuthorizationStatus, Customer
 from services.command_router import CommandRouter
+from tests.constants import ADMIN_ID
 
 
 class TestCommandRouting:

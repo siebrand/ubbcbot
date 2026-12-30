@@ -1,9 +1,5 @@
-import os
-import sys
 import unittest
 from unittest.mock import Mock
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from models.entities import Box, BoxStatus, Offer, OfferStatus
 from services.box_status_manager import BoxStatusManager

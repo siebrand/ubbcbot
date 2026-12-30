@@ -5,13 +5,6 @@ order authorization outside the command router.
 """
 
 import json
-import os
-import sys
-
-from tests.constants import ADMIN_ID
-
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
-
 from unittest.mock import Mock, patch
 
 import pytest
@@ -20,6 +13,7 @@ import handlers.webhook as webhook
 from handlers.customer.order_commands import CustomerOrderCommands
 from models.entities import OfferStatus
 from services.bot_service import BotService
+from tests.constants import ADMIN_ID
 
 SECRET = "a" * 64
 

@@ -5,16 +5,11 @@ Telegram's parse_mode=HTML supports only a small tag set. Unsupported tags
 before the content is stored.
 """
 
-import os
-import sys
 import unittest
 from unittest.mock import MagicMock
 
-from tests.constants import ADMIN_ID
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../src"))
-
 from handlers.admin.offer.editing import OfferEditingHandler
+from tests.constants import ADMIN_ID
 
 
 class TestHtmlValidation(unittest.TestCase):

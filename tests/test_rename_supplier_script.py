@@ -1,13 +1,8 @@
 """scripts/rename_supplier.py renames a supplier and the offers that point to it by name (mocked DynamoDB)."""
 
-import os
-import sys
 from decimal import Decimal
 
 import pytest
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
-
 import rename_supplier  # noqa: E402
 
 from models.entities import Offer, Supplier  # noqa: E402

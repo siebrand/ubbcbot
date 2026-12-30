@@ -1,10 +1,6 @@
 """Tests for the --show-unapproved logic in scripts/group_customer_analysis.py (no network)."""
 
-import os
-import sys
 from types import SimpleNamespace
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
 from group_customer_analysis import GroupCustomerAnalyzer
 

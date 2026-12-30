@@ -11,8 +11,6 @@ import sys
 from collections import Counter
 
 # Add src to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-
 from utils.language import detect_user_language
 
 

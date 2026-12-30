@@ -1,14 +1,9 @@
-import os
-import sys
 import unittest
 from unittest.mock import Mock, patch
 
-from tests.constants import ADMIN_ID
-
 # Add src to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../src"))
-
 from handlers.admin.order_commands import AdminOrderCommands
+from tests.constants import ADMIN_ID
 
 
 class TestAdminOrderCommands(unittest.TestCase):

@@ -1,10 +1,6 @@
-import os
-import sys
 import unittest
 from decimal import Decimal
 from unittest.mock import Mock
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
 from models.entities import Offer, Order

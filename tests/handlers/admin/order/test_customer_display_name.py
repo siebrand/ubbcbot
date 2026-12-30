@@ -5,23 +5,18 @@ last name). The handlers must fall back to "Unknown" for a nameless customer
 and must never render a missing part as the text "None".
 """
 
-import os
-import sys
 import unittest
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from tests.constants import ADMIN_ID
-
 # Add src to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../../src"))
-
 from handlers.admin.order.base_order_handler import BaseOrderHandler
 from handlers.admin.order.order_cancellation import OrderCancellation
 from handlers.admin.order.order_placement import OrderPlacement
 from models.entities import Customer, OfferStatus, Order
+from tests.constants import ADMIN_ID
 
 # (label, first_name, last_name)
 MISSING_NAME_CASES = [

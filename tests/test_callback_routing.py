@@ -5,18 +5,12 @@ Tests the ACTUAL CallbackHandler code - callback parsing, authorization, and rou
 Complements test_command_routing.py for comprehensive coverage.
 """
 
-import os
-import sys
-
-from tests.constants import ADMIN_ID
-
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
-
 from unittest.mock import Mock
 
 import pytest
 
 from services.callback_handler import CallbackHandler
+from tests.constants import ADMIN_ID
 
 
 class TestCallbackRouting:

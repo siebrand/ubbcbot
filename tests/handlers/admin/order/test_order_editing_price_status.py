@@ -1,15 +1,10 @@
-import os
-import sys
 import unittest
 from decimal import Decimal
 from unittest.mock import Mock
 
-from tests.constants import ADMIN_ID
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../../src"))
-
 from handlers.admin.order.order_editing import OrderEditing
 from models.entities import Order
+from tests.constants import ADMIN_ID
 
 
 class TestOrderEditingPriceStatus(unittest.TestCase):

@@ -1,18 +1,13 @@
-import os
-import sys
 import unittest
 from decimal import Decimal
 from unittest.mock import Mock
 
-from tests.constants import ADMIN_ID
-
 # Add src directory to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-
 from models.entities import Box, BoxStatus, Order, OrderStatus
 from services.box_status_manager import BoxStatusManager
 from services.database import DynamoDBService
 from services.wholesaler_delivery import WholesalerDeliveryService
+from tests.constants import ADMIN_ID
 
 
 class TestWholesalerDelivery(unittest.TestCase):

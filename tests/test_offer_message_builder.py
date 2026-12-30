@@ -1,9 +1,5 @@
-import os
-import sys
 import unittest
 from decimal import Decimal
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../src"))
 
 from models.entities import Offer, OfferStatus
 from services.offer_message_builder import OfferMessageBuilder

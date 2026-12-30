@@ -1,14 +1,9 @@
-import os
-import sys
 import unittest
 from unittest.mock import Mock
 
-from tests.constants import ADMIN_ID
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../../../src"))
-
 from handlers.admin.order.base_order_handler import BaseOrderHandler
 from models.entities import AuthorizationStatus
+from tests.constants import ADMIN_ID
 
 
 class _Order:

@@ -1,15 +1,8 @@
-import os
 import socket
-import sys
 
 import boto3
 import pytest
 from moto import mock_aws
-
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
-sys.path.append(
-    os.path.abspath(os.path.dirname(__file__))
-)  # helper modules next to the tests (after src: tests/handlers must not shadow it)
 
 # Shaped like a real token (digits:30+ chars) so redaction tests work, but
 # does not match GitHub's Telegram secret pattern (which requires the AA prefix).
