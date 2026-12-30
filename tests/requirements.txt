@@ -10,6 +10,8 @@ ruff==0.17.8
 pre-commit==4.7.0
 # The label PDF of scripts/picklist_labels.py (run with test_env, see docs/picklist-labels.md)
 reportlab==5.2.0
+# Printing those labels over Bluetooth (--print bluetooth); only on the Mac the printer stands next to
+bleak==3.1.0; sys_platform == "darwin"
 # Static analysis (see docs/static-analysis.md)
 mypy==2.5.0
 bandit==1.9.4

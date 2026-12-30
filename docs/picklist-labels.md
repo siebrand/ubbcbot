@@ -6,15 +6,16 @@ die de volgorde, de groepering en de tekst op de etiketten bepalen. Alle logica 
 er niet door. Wie een regel in het script verandert, past dit document mee aan.
 
 ```bash
-test_env/bin/python scripts/picklist_labels.py ~/Downloads/orders_prod_active_….csv [--list-names] [-o etiketten.pdf]
+test_env/bin/python scripts/picklist_labels.py ~/Downloads/orders_prod_active_….csv --print bluetooth
 ```
 
-Het script draait in `test_env`. Wat het nodig heeft (reportlab, voor de PDF) staat in `tests/requirements.txt`:
-Dependabot houdt het bij en `scripts/sync-venv.sh` installeert het.
+Het script draait in `test_env`. Wat het nodig heeft (reportlab voor de PDF, bleak voor Bluetooth) staat in
+`tests/requirements.txt`: Dependabot houdt het bij en `scripts/sync-venv.sh` installeert het.
 
-De PDF komt naast de picklijst (`…_etiketten.pdf`), niet in de repository: hij bevat klantnamen. `--list-names` geeft
-per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_Printer_0`) staat uit tot
-`PRINTING_ENABLED` in het script expliciet op `True` wordt gezet.
+De PDF komt naast de picklijst (`…_etiketten.pdf`), niet in de repository: hij bevat klantnamen. `--print bluetooth`
+drukt af via Bluetooth, `--print` via USB (`Munbyn_Printer_0`); `--sample` maakt een proefdruk met van elke opmaak
+het eerste etiket (hoogstens 10). De opdrachten en wat Bluetooth nodig heeft, staan in
+[scripts/README.md](../scripts/README.md). `--list-names` geeft per aanbieding de naam op de etiketten weer.
 
 ## Invoer
 

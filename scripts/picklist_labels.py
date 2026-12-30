@@ -3,13 +3,15 @@
 
 The rules that decide the order and the grouping are in docs/picklist-labels.md; keep the two in step.
 
-    test_env/bin/python scripts/picklist_labels.py PICKLIST.csv [-o LABELS.pdf] [--list-names] [--print]
+    test_env/bin/python scripts/picklist_labels.py PICKLIST.csv [-o LABELS.pdf] [--list-names] [--sample]
+        [--print [usb|bluetooth]]
 
 The input is the pick list of the order export (columns Naam, Product, Prijs, Locatie, Verpakking; one row per unit
 ordered). The output is a PDF with one 50x25 mm page per label, next to the pick list unless -o says otherwise.
-Printing is switched off (PRINTING_ENABLED) until it is explicitly switched on.
+--print sends the labels to the printer: the PDF over USB, or a TSPL bitmap per label over Bluetooth LE.
 
-It runs in test_env: the PDF needs reportlab, which tests/requirements.txt pins (scripts/sync-venv.sh installs it).
+It runs in test_env: the PDF needs reportlab and Bluetooth bleak, which tests/requirements.txt pins
+(scripts/sync-venv.sh installs them).
 """
 
 import argparse
@@ -22,8 +24,8 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Printing stays off until we switch it on explicitly; until then only the PDF is made
-PRINTING_ENABLED = False
+# Printing (--print) is on; set this to False to make only the PDF
+PRINTING_ENABLED = True
 PRINTER = "Munbyn_Printer_0"
 
 LABEL_WIDTH_MM = 50
@@ -48,6 +50,7 @@ MAX_LINES = int((LABEL_HEIGHT_MM - 2 * MARGIN_MM) * POINTS_PER_MM // LINE_HEIGHT
 # A label torn in parts has its text turned a quarter: the lines run along the height of the label (23 mm), so a part
 # of 3 has longer lines than its width (14,7 mm), and every part reads the same way
 ROTATE_FROM = 2
+SAMPLE_SIZE = 10  # labels in a test print (--sample)
 COUNTER_GAP = 2.0  # points between a line and its counter
 HEAD_LINES = 2  # the lines of a block in text columns that run over the whole width
 
@@ -596,7 +599,18 @@ def plan_labels(rows: list[Row], typesetter: Typesetter | None = None) -> Plan:
     return plan
 
 
-# --- PDF -----------------------------------------------------------------------------------------------------------
+# --- Drawing -------------------------------------------------------------------------------------------------------
+
+
+@dataclass
+class Part:
+    """One part of a label as it is drawn: a frame (turned a quarter when ``rotated``) with text at points in it"""
+
+    left: float  # points from the left edge of the label
+    width: float  # the width of the part on the label
+    rotated: bool
+    frame: tuple[float, float]  # (width, height) of the frame the text is set in: turned, the label height is its width
+    texts: list[tuple[float, float, str, str]]  # (x, baseline from the bottom of the frame, text, "left" or "right")
 
 
 def _shorten(text: str, room: float, typesetter: Typesetter) -> str:
@@ -606,68 +620,178 @@ def _shorten(text: str, room: float, typesetter: Typesetter) -> str:
     return text + "…"
 
 
+def label_parts(label: Label, typesetter: Typesetter) -> list[Part]:
+    """Where the text of a label goes: the same for the PDF and for the printer"""
+    width, height = LABEL_WIDTH_MM * POINTS_PER_MM, LABEL_HEIGHT_MM * POINTS_PER_MM
+    margin = MARGIN_MM * POINTS_PER_MM
+    columns = len(label.blocks)
+    column_width = width / columns
+    parts = []
+    for number, block in enumerate(label.blocks):
+        placed, _ = typesetter.place(block, columns)
+        max_lines = typesetter.max_lines(columns)
+        if block.split == 1 and len(placed) > max_lines:
+            _, _, text, right = placed[max_lines - 1]
+            room = typesetter.room(columns) - (typesetter.width(right) + COUNTER_GAP if right else 0)
+            placed = placed[: max_lines - 1] + [(max_lines - 1, 0, _shorten(text, room, typesetter), right)]
+        turned = rotated(columns)
+        frame_width, frame_height = (height, column_width) if turned else (column_width, height)
+        step = typesetter.column_room(block, columns) + 2 * margin
+        texts = []
+        for row, column, text, right in placed:
+            if row >= max_lines or column >= block.split:
+                continue
+            baseline = frame_height - margin - 0.8 * FONT_SIZE - row * LINE_HEIGHT
+            texts.append((margin + column * step, baseline, text, "left"))
+            if right:
+                texts.append((frame_width - margin, baseline, right, "right"))
+        parts.append(Part(number * column_width, column_width, turned, (frame_width, frame_height), texts))
+    return parts
+
+
 def render_pdf(labels: list[Label], path: Path, typesetter: Typesetter | None = None) -> None:
     from reportlab.pdfgen import canvas
 
     typesetter = typesetter or Typesetter()
     width, height = LABEL_WIDTH_MM * POINTS_PER_MM, LABEL_HEIGHT_MM * POINTS_PER_MM
-    margin = MARGIN_MM * POINTS_PER_MM
     pdf = canvas.Canvas(str(path), pagesize=(width, height))
     pdf.setTitle("UBBC leveretiketten")
 
     for label in labels:
-        columns = len(label.blocks)
-        column_width = width / columns
-        for number, block in enumerate(label.blocks):
-            left = number * column_width
-            if number:
+        for part in label_parts(label, typesetter):
+            if part.left:
                 # The tear line: short, because the parts are side by side
                 pdf.setDash(1.5, 1.5)
                 pdf.setLineWidth(0.4)
-                pdf.line(left, 0, left, height)
+                pdf.line(part.left, 0, part.left, height)
                 pdf.setDash()
-            placed, _ = typesetter.place(block, columns)
-            max_lines = typesetter.max_lines(columns)
-            if block.split == 1 and len(placed) > max_lines:
-                _, _, text, right = placed[max_lines - 1]
-                room = typesetter.room(columns) - (typesetter.width(right) + COUNTER_GAP if right else 0)
-                placed = placed[: max_lines - 1] + [(max_lines - 1, 0, _shorten(text, room, typesetter), right)]
-            step = typesetter.column_room(block, columns) + 2 * margin
             pdf.saveState()
-            if rotated(columns):
+            if part.rotated:
                 # The text runs down the part; turn the part a quarter to the left to read it
-                pdf.translate(left, height)
+                pdf.translate(part.left, height)
                 pdf.rotate(-90)
-                frame_width, frame_height = height, column_width
             else:
-                pdf.translate(left, 0)
-                frame_width, frame_height = column_width, height
+                pdf.translate(part.left, 0)
             pdf.setFont(typesetter.font, FONT_SIZE)
-            for row, column, text, right in placed:
-                if row >= max_lines or column >= block.split:
-                    continue
-                baseline = frame_height - margin - 0.8 * FONT_SIZE - row * LINE_HEIGHT
-                pdf.drawString(margin + column * step, baseline, text)
-                if right:
-                    pdf.drawRightString(frame_width - margin, baseline, right)
+            for x, baseline, text, align in part.texts:
+                (pdf.drawRightString if align == "right" else pdf.drawString)(x, baseline, text)
             pdf.restoreState()
         pdf.showPage()
     pdf.save()
 
 
+# --- Printer bitmap (Bluetooth) ------------------------------------------------------------------------------------
+
+# The printer prints 203 dpi: 8 dots per mm, a label is 400 x 200 dots
+DOTS_PER_MM = 8
+DASH_DOTS = 4  # a dash of the tear line, and the gap after it
+
+
+def label_bitmap(label: Label, typesetter: Typesetter):
+    """The label as a black-and-white image of 400 x 200 dots (Pillow, mode "1": 0 is black)"""
+    from PIL import Image, ImageDraw, ImageFont
+
+    scale = DOTS_PER_MM / POINTS_PER_MM
+    size = (LABEL_WIDTH_MM * DOTS_PER_MM, LABEL_HEIGHT_MM * DOTS_PER_MM)
+    font_path = next((p for p in FONT_FILES if Path(p).exists()), None)
+    font = ImageFont.truetype(font_path, FONT_SIZE * scale) if font_path else ImageFont.load_default(FONT_SIZE * scale)
+    image = Image.new("L", size, 255)
+    draw = ImageDraw.Draw(image)
+    for part in label_parts(label, typesetter):
+        left = round(part.left * scale)
+        frame = Image.new("L", (round(part.frame[0] * scale), round(part.frame[1] * scale)), 255)
+        frame_draw = ImageDraw.Draw(frame)
+        for x, baseline, text, align in part.texts:
+            anchor = "rs" if align == "right" else "ls"
+            frame_draw.text((x * scale, (part.frame[1] - baseline) * scale), text, font=font, fill=0, anchor=anchor)
+        if part.rotated:
+            # Turned a quarter to the right: the text runs down, as in the PDF
+            frame = frame.rotate(-90, expand=True)
+        image.paste(frame, (left, 0))
+        if left:
+            # The tear line, over the edge of the part
+            for y in range(0, size[1], 2 * DASH_DOTS):
+                draw.line([(left, y), (left, y + DASH_DOTS - 1)], fill=0)
+    return image.point(lambda value: 255 if value >= 128 else 0, "1")
+
+
+def tspl_job(labels: list[Label], typesetter: Typesetter) -> bytes:
+    """The labels in TSPL, the printer's language: one BITMAP per label"""
+    job = bytearray(f"SIZE {LABEL_WIDTH_MM} mm,{LABEL_HEIGHT_MM} mm\r\nDIRECTION 1\r\n".encode())
+    for label in labels:
+        bitmap = label_bitmap(label, typesetter)
+        width_bytes = bitmap.width // 8
+        job += f"CLS\r\nBITMAP 0,0,{width_bytes},{bitmap.height},0,".encode()
+        job += bitmap.tobytes()
+        job += b"\r\nPRINT 1,1\r\n"
+    return bytes(job)
+
+
 # --- Output --------------------------------------------------------------------------------------------------------
+
+# Bluetooth: the printer is a Bluetooth LE device (ITPP941BT-…-LE) with a serial service; macOS cannot add it as a
+# printer, so the script sends TSPL itself
+BLUETOOTH_NAME = "ITPP941"
+BLUETOOTH_WRITE = "49535343-8841-43f4-a8d4-ecbe34729bb3"
+
+
+def _printing_off() -> SystemExit:
+    return SystemExit("Afdrukken staat uit (PRINTING_ENABLED in scripts/picklist_labels.py); alleen de PDF is gemaakt")
 
 
 def send_to_printer(path: Path) -> None:
+    """The PDF to the printer over USB (CUPS)"""
     if not PRINTING_ENABLED:
-        raise SystemExit(
-            "Afdrukken staat uit (PRINTING_ENABLED in scripts/picklist_labels.py); alleen de PDF is gemaakt"
-        )
+        raise _printing_off()
     page_size = f"PageSize=Custom.{LABEL_WIDTH_MM}x{LABEL_HEIGHT_MM}mm"
     subprocess.run(["lp", "-d", PRINTER, "-o", page_size, "-o", "fit-to-page=false", str(path)], check=True)
 
 
-def summary(plan: Plan, rows: list[Row], path: Path, list_names: bool) -> str:
+def send_over_bluetooth(job: bytes) -> None:
+    """The TSPL job to the printer over Bluetooth LE, in pieces of what one write takes; every write waits for the
+    printer, so its buffer never overflows"""
+    if not PRINTING_ENABLED:
+        raise _printing_off()
+    import asyncio
+
+    from bleak import BleakClient, BleakScanner
+
+    async def send():
+        device = await BleakScanner.find_device_by_filter(
+            lambda d, adv: (d.name or adv.local_name or "").startswith(BLUETOOTH_NAME), timeout=15
+        )
+        if device is None:
+            raise SystemExit(
+                "Printer niet gevonden via Bluetooth: staat hij aan, en is hij niet met een ander apparaat verbonden?"
+            )
+        async with BleakClient(device) as client:
+            piece = client.services.get_characteristic(BLUETOOTH_WRITE).max_write_without_response_size
+            for start in range(0, len(job), piece):
+                await client.write_gatt_char(BLUETOOTH_WRITE, job[start : start + piece], response=True)
+
+    asyncio.run(send())
+
+
+def sample_labels(labels: list[Label]) -> list[Label]:
+    """A test print: the first label of every layout (bottle or can, how many parts, text columns, holders, a
+    continuation), at most SAMPLE_SIZE"""
+    seen, sample = set(), []
+    for label in labels:
+        headers = tuple(block.lines[1].text.split(":")[0] if label.kind == "can" else "" for block in label.blocks)
+        layout = (
+            label.kind,
+            len(label.blocks),
+            max(block.split for block in label.blocks),
+            any("(vervolg)" in block.lines[1].text for block in label.blocks if label.kind == "can"),
+            tuple(sorted(set(headers))),
+        )
+        if layout not in seen:
+            seen.add(layout)
+            sample.append(label)
+    return sample[:SAMPLE_SIZE]
+
+
+def summary(plan: Plan, rows: list[Row], path: Path, list_names: bool, sample: int | None = None) -> str:
     bottle_labels = sum(1 for label in plan.labels if label.kind == "bottle")
     can_labels = len(plan.labels) - bottle_labels
     containers = ", ".join(
@@ -678,7 +802,8 @@ def summary(plan: Plan, rows: list[Row], path: Path, list_names: bool) -> str:
         f"Picklijst: {len(rows)} regels, {len({r.customer for r in rows})} klanten, {len(plan.names)} aanbiedingen",
         f"Flessen: {plan.bottles} in {plan.bottle_orders} opdrachten: {bottle_labels} etiketten",
         f"Blikken: {plan.cans} in {containers or 'geen houders'}: {can_labels} etiketten",
-        f"Totaal: {len(plan.labels)} etiketten in {path}",
+        f"Totaal: {len(plan.labels)} etiketten",
+        f"PDF: {path}" + (f" (proefdruk: {sample} etiketten, één per opmaak)" if sample is not None else ""),
     ]
     if list_names:
         lines.append("Namen op de etiketten:")
@@ -691,10 +816,21 @@ def summary(plan: Plan, rows: list[Row], path: Path, list_names: bool) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Leveretiketten (50x25 mm) uit een picklijst")
-    parser.add_argument("picklist", type=Path, help="de picklijst (CSV) uit de orderexport")
+    parser.add_argument("picklist", type=Path, help="de picklijst (CSV) uit de orderexport (/erl)")
     parser.add_argument("-o", "--output", type=Path, help="de PDF (standaard: naast de picklijst)")
     parser.add_argument("--list-names", action="store_true", help="de naam per aanbieding op de etiketten weergeven")
-    parser.add_argument("--print", action="store_true", help=f"naar {PRINTER} sturen (staat uit)")
+    parser.add_argument(
+        "--print",
+        nargs="?",
+        const="usb",
+        choices=["usb", "bluetooth"],
+        help=f"afdrukken op {PRINTER}: via usb (standaard) of bluetooth",
+    )
+    parser.add_argument(
+        "--sample",
+        action="store_true",
+        help=f"proefdruk: van elke opmaak alleen het eerste etiket (hoogstens {SAMPLE_SIZE})",
+    )
     args = parser.parse_args(argv)
 
     if args.print and not PRINTING_ENABLED:
@@ -716,13 +852,20 @@ def main(argv: list[str] | None = None) -> int:
     if not rows:
         print("De picklijst is leeg", file=sys.stderr)
         return 1
-    plan = plan_labels(rows)
+    typesetter = Typesetter()
+    plan = plan_labels(rows, typesetter)
     plan.warnings = warnings + plan.warnings
-    output = args.output or args.picklist.with_name(f"{args.picklist.stem}_etiketten.pdf")
-    render_pdf(plan.labels, output)
-    print(summary(plan, rows, output, args.list_names))
-    if args.print:
+    labels = sample_labels(plan.labels) if args.sample else plan.labels
+    suffix = "_proefdruk" if args.sample else ""
+    output = args.output or args.picklist.with_name(f"{args.picklist.stem}_etiketten{suffix}.pdf")
+    render_pdf(labels, output, typesetter)
+    print(summary(plan, rows, output, args.list_names, len(labels) if args.sample else None))
+    if args.print == "usb":
         send_to_printer(output)
+    elif args.print == "bluetooth":
+        send_over_bluetooth(tspl_job(labels, typesetter))
+    if args.print:
+        print(f"Afgedrukt via {args.print}: {len(labels)} etiketten")
     return 0
 
 

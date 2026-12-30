@@ -331,7 +331,8 @@ class TestReading:
 
 
 class TestMain:
-    def test_printing_is_off(self, tmp_path, capsys):
+    def test_printing_can_be_switched_off(self, tmp_path, capsys, monkeypatch):
+        monkeypatch.setattr(pl, "PRINTING_ENABLED", False)
         path = tmp_path / "picklist.csv"
         path.write_text("Naam,Product,Verpakking\nAnna Smit,Azvex Lolling 44cl,blik\n", encoding="utf-8")
 
@@ -352,3 +353,78 @@ class TestMain:
         assert pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") == 2
         assert b"/MediaBox [ 0 0 141.7323 70.86614 ]" in pdf
         assert "Totaal: 2 etiketten" in capsys.readouterr().out
+
+    def test_a_sample_over_bluetooth(self, tmp_path, capsys, monkeypatch):
+        sent = []
+        monkeypatch.setattr(pl, "send_over_bluetooth", sent.append)
+        path = tmp_path / "picklist.csv"
+        path.write_text(
+            "Naam,Product,Verpakking\nAnna Smit,De Meester BA Series 3x33cl,fles\nAnna Smit,Azvex Lolling 44cl,blik\n",
+            encoding="utf-8",
+        )
+
+        assert pl.main([str(path), "--sample", "--print", "bluetooth"]) == 0
+
+        assert (tmp_path / "picklist_etiketten_proefdruk.pdf").exists()
+        assert len(sent) == 1
+        assert sent[0].count(b"PRINT 1,1") == 2
+        assert "Afgedrukt via bluetooth: 2 etiketten" in capsys.readouterr().out
+
+    def test_print_without_a_choice_is_usb(self, tmp_path, monkeypatch):
+        printed = []
+        monkeypatch.setattr(pl, "send_to_printer", printed.append)
+        path = tmp_path / "picklist.csv"
+        path.write_text("Naam,Product,Verpakking\nAnna Smit,Azvex Lolling 44cl,blik\n", encoding="utf-8")
+
+        assert pl.main([str(path), "--print"]) == 0
+
+        assert printed == [tmp_path / "picklist_etiketten.pdf"]
+
+
+class TestPrinterBitmap:
+    def test_a_label_is_400_by_200_dots_black_on_white(self):
+        typesetter = pl.Typesetter()
+        plan = pl.plan_labels([bottle("Anna Smit", "De Meester BA Series 3x33cl")], typesetter)
+
+        image = pl.label_bitmap(plan.labels[0], typesetter)
+
+        assert image.size == (400, 200)
+        assert image.mode == "1"
+        colors = {color: count for count, color in image.getcolors()}
+        assert 0 < colors[0] < colors[255]  # some text, mostly white
+
+    def test_the_tear_lines_are_printed(self):
+        typesetter = pl.Typesetter()
+        plan = pl.plan_labels([bottle("Anna Smit", "De Meester BA Series 3x33cl")], typesetter)
+
+        image = pl.label_bitmap(plan.labels[0], typesetter)
+
+        for x in (133, 267):
+            assert sum(image.getpixel((x, y)) == 0 for y in range(200)) >= 90
+
+    def test_the_tspl_job_has_a_bitmap_per_label(self):
+        typesetter = pl.Typesetter()
+        plan = pl.plan_labels([bottle("Anna Smit", "De Meester BA Series 3x33cl")] * 2, typesetter)
+
+        job = pl.tspl_job(plan.labels, typesetter)
+
+        assert job.startswith(b"SIZE 50 mm,25 mm\r\n")
+        assert job.count(b"BITMAP 0,0,50,200,0,") == len(plan.labels) == 2
+        assert job.count(b"PRINT 1,1\r\n") == 2
+
+    def test_the_sample_has_one_label_per_layout(self):
+        rows = (
+            [bottle("Anna Smit", "De Meester BA Series 3x33cl")] * 3
+            + [bottle("Kees Bakker", "Mogwaï Never Again (WILD) 33cl")]
+            + [can("Anna Smit", f"Brouwerij Nummer{n} (IPA) 44cl") for n in range(12)]
+            + [can("Kees Bakker", "Azvex Lolling 44cl")] * 7
+        )
+        labels = pl.plan_labels(rows).labels
+
+        sample = pl.sample_labels(labels)
+
+        assert sample[0] is labels[0]
+        assert len(sample) < len(labels)
+        assert len(sample) <= pl.SAMPLE_SIZE
+        assert {label.kind for label in sample} == {"bottle", "can"}
+        assert any(block.split == 2 for label in sample for block in label.blocks)

@@ -4,19 +4,38 @@ This directory contains utility scripts for analyzing and managing the UBBC Bot 
 
 ## picklist_labels.py
 
-Delivery labels (50x25 mm, one PDF page per label, all text 7 pt bold) from a pick list of the order export: the
-bottles first (per offer and customer, a part per bottle, up to 3 parts side by side on a label), then the cans per
-customer and size (a part per box of 12 or holder of 4 or 2, the parts of one customer side by side). Customers and
-offers get short names that are unique within the pick list. The rules are in
-[docs/picklist-labels.md](../docs/picklist-labels.md).
+Delivery labels (50x25 mm, all text 7 pt bold) from the pick list that `/erl` exports: the bottles first (a part per
+bottle, up to 3 parts side by side on a label), then the cans per customer and size (a part per box of 12, full
+holder of 4 or 2, or single can). Customers and offers get short names that are unique within the pick list. The
+rules are in [docs/picklist-labels.md](../docs/picklist-labels.md).
 
 ```bash
-test_env/bin/python scripts/picklist_labels.py ~/Downloads/orders_prod_active_….csv --list-names
+# Only the PDF, next to the pick list
+test_env/bin/python scripts/picklist_labels.py ~/Downloads/orders_prod_ready_for_labeling_….csv
+
+# Print over Bluetooth (the MUNBYN label printer, from the Mac, no cable)
+test_env/bin/python scripts/picklist_labels.py ~/Downloads/orders_prod_ready_for_labeling_….csv --print bluetooth
+
+# Print over USB (the printer queue Munbyn_Printer_0)
+test_env/bin/python scripts/picklist_labels.py ~/Downloads/orders_prod_ready_for_labeling_….csv --print
+
+# Test print: the first label of every layout (at most 10), over Bluetooth
+test_env/bin/python scripts/picklist_labels.py ~/Downloads/orders_prod_ready_for_labeling_….csv --sample --print bluetooth
 ```
 
-It runs in `test_env`: its dependency (reportlab, for the PDF) is in `tests/requirements.txt`, so Dependabot keeps it
-up to date and `scripts/sync-venv.sh` installs it. The PDF is written next to the pick list, never in the repository
-(it has customer names). Printing (`--print`) is switched off until `PRINTING_ENABLED` is set in the script.
+`--list-names` adds the name per offer on the labels to the summary. With `--sample` only the test labels go in the
+PDF (`…_etiketten_proefdruk.pdf`) and to the printer.
+
+Bluetooth: the printer (`ITPP941BT-…-LE`) is a Bluetooth LE device, which macOS cannot add as a printer. The script
+finds it by that name, connects, and sends every label as a 400 x 200 dot bitmap in TSPL, the printer's language;
+it does not need to be paired. The printer must be on and not connected to another device (a phone with the MUNBYN
+app, for example). The first time macOS asks whether the terminal (or the IDE) may use Bluetooth: allow it. Ten
+labels take about 20 seconds.
+
+It runs in `test_env`: its dependencies (reportlab for the PDF, bleak for Bluetooth, only on macOS) are in
+`tests/requirements.txt`, so Dependabot keeps them up to date and `scripts/sync-venv.sh` installs them. The PDF is
+written next to the pick list, never in the repository (it has customer names). `PRINTING_ENABLED = False` in the
+script switches printing off.
 
 ## rename_supplier.py
 
