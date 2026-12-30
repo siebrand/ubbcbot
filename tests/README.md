@@ -1,87 +1,66 @@
-# UBBC Bot Test Suite
+# UBBC Bot test suite
 
-Comprehensive tests covering all commands and use cases including failure scenarios.
+About 5,700 tests, run with pytest. No test needs AWS, Telegram or the network.
 
-## Test Structure
+## Running
+
+```bash
+python3 -m venv test_env && source test_env/bin/activate
+pip install -r src/requirements.txt -r tests/requirements.txt
+
+# All tests, in parallel (pytest.ini: -n auto --dist=loadscope)
+AWS_DEFAULT_REGION=eu-north-1 AWS_ACCESS_KEY_ID=testing AWS_SECRET_ACCESS_KEY=testing pytest
+
+# One file, in this process (easier to debug)
+pytest tests/test_create_box_flow.py -n0
+
+# With coverage; fails below `fail_under` in pyproject.toml (CI does this)
+pytest --cov
+```
+
+`pytest.ini` puts `src`, `tests` and `scripts` on `sys.path`, so a test imports `from services.database import ...` and
+`from tests.constants import ADMIN_ID` without any path code. The fake AWS variables only keep a forgotten mock off real
+AWS. `python3 tests/run_tests.py` runs the same command; `deploy.sh` uses it before a production deploy.
+
+## Layout
 
 ```
 tests/
-├── __init__.py                 # Package marker
-├── run_tests.py               # Test runner
-├── test_add_box.py           # Add box command tests
-├── test_commands.py          # General command tests
-├── test_customer_orders.py   # Customer order scenarios
-└── test_admin_operations.py  # Admin operation tests
+├── conftest.py          # fixtures: network guard, telegram_api, aws_credentials, dynamodb (moto)
+├── constants.py         # shared values (ADMIN_ID), never copy them into a test
+├── handler_classes.py   # the real handler classes behind the keys of the handlers dict
+├── handlers/            # tests that follow src/handlers: admin/ (offer/, order/) and customer/
+└── test_*.py            # everything else, named after the feature (test_credit_command.py, test_bin_*.py, ...)
 ```
 
-## Running Tests
+## Fixtures (`conftest.py`)
 
-```bash
-# Run all tests
-python3 tests/run_tests.py
+| Fixture | What it does |
+|---|---|
+| `network_attempts` (autouse) | Refuses every connection to another host than localhost and fails the test that tried one, also when the code swallowed the error. A test of the guard itself clears the list. |
+| `telegram_api` | Answers every Bot API call with success and records the calls (`method`, payload). |
+| `dynamodb` | The DynamoDB tables of `template.yaml` in moto (`mock_aws`), with their indexes. Use it with `DynamoDBService()`. |
+| `aws_credentials` | Fake credentials, set with `monkeypatch` so they are restored after the test. |
 
-# Run individual test files
-python3 tests/test_commands.py
-python3 tests/test_customer_orders.py
-python3 tests/test_admin_operations.py
-python3 tests/test_add_box.py
-```
+## How to write a test
 
-## Test Coverage
+1. **Call the real code.** Import the handler or service and assert on what it does: the message sent, the rows
+   written, the status returned. A test that repeats the rule inline (`if offer.status == ...: offer.status = ...`) can
+   not fail when `src/` breaks. Check that a new test fails when you break the behavior it covers.
+2. **Database:** prefer the `dynamodb` fixture (moto) when the test is about what is stored. Otherwise use
+   `create_autospec(DynamoDBService, instance=True)`, never a bare `Mock()`: a bare mock accepts a method that was
+   renamed or removed, an autospec does not.
+3. **Telegram:** replace the handler's `_send_message` with a `Mock` and assert on `call_args`, or use `telegram_api`.
+4. **State and time:** change class attributes, environment variables and clocks with `monkeypatch`, never by
+   assigning and restoring by hand. Do not call `time.sleep`; pass a fake clock (see `test_offer_cache.py`,
+   `test_export_expiry.py`).
+5. **No `print`, no `__main__` block, no `sys.path` edits.** Ruff enforces `print` and the pytest style rules (`PT`).
+6. **Names say the behavior:** `test_a_second_confirm_changes_nothing`, not `test_confirm`.
+7. **Access control and routing** are table driven: `test_command_dispatch.py` and `test_callback_dispatch.py` fail
+   for a command or button that is not in the tables. Change those rows together with `COMMAND_ROUTES`.
 
-### 1. Add Box Command (`test_add_box.py`)
-- ✅ Sold out offer becomes active
-- ✅ Active offer remains active
+## Static analysis of the tests
 
-### 2. General Commands (`test_commands.py`)
-- ✅ Order placement restrictions for ordered/completed/delivered offers
-- ✅ Box status transitions (open → minimum → full)
-- ✅ Offer status transitions (active ↔ sold out)
-- ✅ Order limits (customer: 5 units, admin: 10 units)
-- ✅ Validation failures (invalid box sizes, negative quantities, empty/long names)
-
-### 3. Customer Orders (`test_customer_orders.py`)
-- ✅ Order execution and total calculation
-- ✅ Capacity checking and box fitting
-- ✅ Duplicate order handling and confirmation
-- ✅ Order status updates (pending → ordered/cancelled)
-- ✅ Notification scenarios (private vs group chat)
-- ✅ Sold out detection
-
-### 4. Admin Operations (`test_admin_operations.py`)
-- ✅ Fulfillment calculations and partial fulfillment
-- ✅ Offer cancellation with order cleanup
-- ✅ Individual order cancellation and inventory correction
-- ✅ Notification message cleanup (48-hour rule)
-- ✅ Box management (creation/deletion)
-- ✅ Status validations
-
-## Failure Scenarios Tested
-
-### Validation Failures
-- Invalid box sizes (not in [1,2,6,8,10,12,15,16,18,20,24])
-- Negative quantities
-- Empty offer names
-- Names exceeding 100 characters
-
-### Business Logic Failures
-- Order exceeds customer limit (5 units)
-- Insufficient capacity
-- Box creation blocked for ordered/completed/delivered offers
-- Fulfillment of inactive offers
-- Cancellation of non-active offers
-
-### System State Failures
-- Orders when all boxes are ordered/delivered
-- Capacity calculations with mixed box statuses
-- Notification cleanup for old vs recent offers
-
-## Test Philosophy
-
-Tests focus on:
-1. **Business logic validation** - Core rules and constraints
-2. **State transitions** - Status changes and their effects  
-3. **Edge cases** - Boundary conditions and error scenarios
-4. **Data integrity** - Calculations and inventory management
-
-Each test is minimal, focused, and tests one specific behavior or failure mode.
+`scripts/static-analysis.sh` (and CI) runs `ruff check`, `ruff format --check` and `mypy src tests`. Without
+`mypy_path`, mypy sees the imports from `src` as `Any` in the tests, so it checks the tests themselves, not their calls
+into `src`.
