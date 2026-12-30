@@ -1,100 +1,67 @@
-#!/usr/bin/env python3
+"""The admin's notification of a new customer awaiting approval: text, buttons and the translations it needs."""
 
-import os
-import sys
+from unittest.mock import Mock
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
+import pytest
+
+from handlers.base_handler import BaseHandler
+from services.bot_service import BotService
+from services.translator import text
+from tests.constants import ADMIN_ID
+
+CUSTOMER_ID = "c-1"
 
 
-def test_notification_message_format():
-    """Test that notification message is properly formatted"""
-    print("=== Testing new user notification message format ===")
+@pytest.fixture
+def bot():
+    service = BotService.__new__(BotService)
+    service.admin_user_id = ADMIN_ID
+    service.environment = "test"
+    service.db = Mock()
+    service.db.get_customer_by_telegram_id.return_value = Mock(language="en")
+    service.base_handler = BaseHandler(service.db, ADMIN_ID, "test", "token")
+    service.base_handler._send_message = Mock(return_value={"success": True})
+    return service
 
-    # Mock user data
+
+def sent(bot):
+    """(chat, text, keyboard) of the one message the admin got"""
+    bot.base_handler._send_message.assert_called_once()
+    call = bot.base_handler._send_message.call_args
+    return call.args[0], call.args[1], call.kwargs["reply_markup"]
+
+
+def test_the_admin_gets_the_name_username_and_id_with_approve_and_reject_buttons(bot):
     user_data = {"id": 123456789, "first_name": "John", "last_name": "Doe", "username": "johndoe"}
 
-    # Format display name
-    display_name = user_data["first_name"]
-    if user_data.get("last_name"):
-        display_name += f" {user_data['last_name']}"
+    bot._notify_admin_new_user_pending(user_data, Mock(customer_id=CUSTOMER_ID))
 
-    # Expected message format (without translation system)
-    [
-        "🔔 New user authorization pending:",
-        f"👤 {display_name}",
-        f"📱 @{user_data['username']}",
-        f"🆔 ID: {user_data['id']}",
-        "Use /list_pending to review.",
-    ]
-
-    # Verify all parts are present
-    assert display_name == "John Doe"
-    assert user_data["username"] == "johndoe"
-    assert user_data["id"] == 123456789
-    print("✅ Message formatting works correctly")
+    chat, message, keyboard = sent(bot)
+    assert chat == ADMIN_ID
+    assert "👤 John Doe" in message
+    assert "@johndoe" in message
+    assert "123456789" in message
+    callbacks = [button["callback_data"] for row in keyboard["inline_keyboard"] for button in row]
+    assert callbacks == [f"approve_user_{CUSTOMER_ID}", f"reject_user_{CUSTOMER_ID}"]
 
 
-def test_notification_edge_cases():
-    """Test notification with edge cases"""
-    print("\n=== Testing notification edge cases ===")
+def test_a_user_without_last_name_has_only_the_first_name(bot):
+    bot._notify_admin_new_user_pending({"id": 1, "first_name": "Jane", "username": "jane_user"}, Mock(customer_id="c"))
 
-    # User without last name
-    user_data_no_last = {"id": 987654321, "first_name": "Jane", "username": "jane_user"}
-
-    display_name = user_data_no_last["first_name"]
-    if user_data_no_last.get("last_name"):
-        display_name += f" {user_data_no_last['last_name']}"
-
-    assert display_name == "Jane"
-    print("✅ User without last name handled correctly")
-
-    # User without username
-    user_data_no_username = {"id": 555666777, "first_name": "Bob", "last_name": "Smith"}
-
-    username = user_data_no_username.get("username", "no_username")
-    assert username == "no_username"
-    print("✅ User without username handled correctly")
-
-    # User with only first name
-    user_data_minimal = {"id": 111222333, "first_name": "Alice"}
-
-    display_name = user_data_minimal["first_name"]
-    if user_data_minimal.get("last_name"):
-        display_name += f" {user_data_minimal['last_name']}"
-
-    username = user_data_minimal.get("username", "no_username")
-
-    assert display_name == "Alice"
-    assert username == "no_username"
-    print("✅ Minimal user data handled correctly")
+    assert "👤 Jane\n" in sent(bot)[1]
 
 
-def test_translation_keys_exist():
-    """Test that required translation keys exist"""
-    print("\n=== Testing translation keys ===")
+def test_a_user_without_username_is_shown_as_no_username(bot):
+    bot._notify_admin_new_user_pending({"id": 1, "first_name": "Bob", "last_name": "Smith"}, Mock(customer_id="c"))
 
-    # Load translation files to verify keys exist
-    import json
+    assert "@no_username" in sent(bot)[1]
 
-    # Check English translations
-    en_file = os.path.join(os.path.dirname(__file__), "..", "src", "translations", "en.json")
-    with open(en_file, encoding="utf-8") as f:
-        en_translations = json.load(f)
 
-    assert "new_user_pending_notification" in en_translations
-    print("✅ English translation key exists")
+@pytest.mark.parametrize("lang", ["en", "nl"])
+def test_the_notification_text_fills_in_in_both_languages(lang):
+    message = text(lang, "new_user_pending_notification", name="Name X", username="user_x", telegram_user_id=77)
 
-    # Check Dutch translations
-    nl_file = os.path.join(os.path.dirname(__file__), "..", "src", "translations", "nl.json")
-    with open(nl_file, encoding="utf-8") as f:
-        nl_translations = json.load(f)
-
-    assert "new_user_pending_notification" in nl_translations
-    print("✅ Dutch translation key exists")
-
-    # Verify message format contains expected placeholders
-    en_message = en_translations["new_user_pending_notification"]
-    assert "{name}" in en_message
-    assert "{username}" in en_message
-    assert "{telegram_user_id}" in en_message
-    print("✅ Translation placeholders are correct")
+    assert "Name X" in message
+    assert "@user_x" in message
+    assert "77" in message
+    assert "{" not in message
