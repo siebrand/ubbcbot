@@ -4,7 +4,7 @@
 The rules that decide the order and the grouping are in docs/picklist-labels.md; keep the two in step.
 
     test_env/bin/python scripts/picklist_labels.py PICKLIST.csv [-o LABELS.pdf] [--list-names] [--sample]
-        [--print [usb|bluetooth]]
+        [--print [usb|bluetooth]] [--from N]
 
 The input is the pick list of the order export (columns Naam, Voornaam, Product, Prijs, Locatie, Verpakking; one row
 per unit ordered). The output is a PDF with one 50x25 mm page per label, next to the pick list unless -o says otherwise.
@@ -147,11 +147,19 @@ def read_picklist(path: Path) -> tuple[list[Row], list[str]]:
 
 def rows_from_records(records) -> tuple[list[Row], list[str]]:
     rows, guessed = [], {}
+    skipped = nameless = 0
+    first_names: dict[str, set[str]] = defaultdict(set)
     for record in records:
         product = (record.get("Product") or "").strip()
         if not product:
+            skipped += 1
             continue
-        customer = (record.get("Naam") or "").strip() or "?"
+        customer = (record.get("Naam") or "").strip()
+        if not customer:
+            nameless += 1
+            customer = "?"
+        if first := (record.get("Voornaam") or "").strip():
+            first_names[customer].add(first)
         packaging = (record.get("Verpakking") or "").strip().casefold()
         says_bottle = bool(BOTTLE_SIZE.search(product))
         if packaging in BOTTLE_WORDS:
@@ -168,6 +176,15 @@ def rows_from_records(records) -> tuple[list[Row], list[str]]:
             guessed.setdefault(product, "Geen maat in de naam: één stuk van onbekende maat (?cl)")
         rows.append(Row(customer, product, bottle, (record.get("Voornaam") or "").strip()))
     warnings = [f"{reason}: {product}" for product, reason in sorted(guessed.items())]
+    if skipped:
+        warnings.append(f"{skipped} regels zonder product overgeslagen: daar komt geen etiket voor")
+    if nameless:
+        warnings.append(f"{nameless} regels zonder naam: onder één klant '?' samengevoegd, de blikken delen houders")
+    warnings += [
+        f"Eén naam met verschillende voornamen ({', '.join(sorted(firsts))}): als één klant behandeld, {name}"
+        for name, firsts in sorted(first_names.items())
+        if len(firsts) > 1
+    ]
     return rows, warnings
 
 
@@ -243,12 +260,26 @@ def _readable(prefix: list[str], suffix: list[str], full: bool) -> bool:
     return full or len(" ".join(prefix + suffix)) >= MIN_NAME_CHARS
 
 
+def _fallback_names(product: str, ws: list[str]) -> tuple[str, str]:
+    """The names of a product that is also the start of another: with its sizes, and with its style tag and sizes"""
+    sizes = " / ".join(
+        f"{count}x{size_text(size)}" if count > 1 else size_text(size) for count, size in parse_sizes(product)
+    )
+    base = " ".join(ws)
+    tags = " ".join(
+        match.group(0)
+        for match in PARENTHESIZED.finditer(product)
+        if _is_style_tag(match.group(0)) and not SIZE.search(match.group(0))
+    )
+    return f"{base} {sizes}", " ".join(part for part in (base, tags, sizes) if part)
+
+
 def label_names(products) -> tuple[dict[str, str], list[str]]:
     """The shortest name per product that fits no other product of the pick list: the first words (at least two),
     maybe followed by … and the last words. Returns the names and a warning per product that has none."""
     words = {product: base_words(product) for product in products}
     folded = {product: [word.casefold() for word in ws] for product, ws in words.items()}
-    names, warnings = {}, []
+    names, warnings, fallback = {}, [], []
     for product, ws in words.items():
         own = folded[product]
         others = [f for other, f in folded.items() if other != product]
@@ -267,14 +298,32 @@ def label_names(products) -> tuple[dict[str, str], list[str]]:
                 if best is None or cost < best[0]:
                     best = (cost, text)
         if best is None:
-            # The whole name is also the start of another name: the sizes tell them apart
-            sizes = " / ".join(
-                f"{count}x{size_text(size)}" if count > 1 else size_text(size) for count, size in parse_sizes(product)
-            )
-            names[product] = f"{' '.join(ws)} {sizes}"
-            warnings.append(f"Naam valt samen met een andere, maat toegevoegd: {names[product]}")
+            fallback.append(product)
         else:
             names[product] = best[1]
+    # The whole name is also the start of another name: the sizes tell them apart; when that is not enough, the style
+    # tag too, and then a number, so that no two offers ever have the same name on the labels
+    taken = {name.casefold() for name in names.values()}
+    candidates = {product: _fallback_names(product, words[product]) for product in fallback}
+    open_products = list(fallback)
+    for level in range(2):
+        counts = Counter(candidates[product][level].casefold() for product in open_products)
+        for product in list(open_products):
+            name = candidates[product][level]
+            if counts[name.casefold()] == 1 and name.casefold() not in taken:
+                names[product] = name
+                taken.add(name.casefold())
+                open_products.remove(product)
+                warnings.append(
+                    f"Naam valt samen met een andere, {'maat' if level == 0 else 'stijl en maat'} erbij: {name}"
+                )
+    for product in open_products:
+        number = 2
+        while f"{candidates[product][1]} #{number}".casefold() in taken:
+            number += 1
+        names[product] = f"{candidates[product][1]} #{number}"
+        taken.add(names[product].casefold())
+        warnings.append(f"Naam niet te onderscheiden van een andere aanbieding, nummer erbij: {names[product]}")
     return names, warnings
 
 
@@ -360,12 +409,17 @@ FONT_FILES = ["/System/Library/Fonts/Supplemental/Arial Narrow Bold.ttf", "/Libr
 STANDARD_FONT = "Helvetica-Bold"
 
 
+def _font_path() -> str | None:
+    """The Arial Narrow Bold file of this Mac, if it has one"""
+    return next((p for p in FONT_FILES if Path(p).exists()), None)
+
+
 def _register_font() -> str:
     """Arial Narrow Bold (narrow, so more text fits) when the Mac has it, else Helvetica Bold"""
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
 
-    path = next((p for p in FONT_FILES if Path(p).exists()), None)
+    path = _font_path()
     if path is None:
         return STANDARD_FONT
     name = "Label-bold"
@@ -376,6 +430,11 @@ def _register_font() -> str:
 
 def _printable(text: str, font: str) -> str:
     """The text without characters the font cannot print (an emoji in a name); accents fall back to the letter"""
+    return _convert(text, font)[0]
+
+
+def _convert(text: str, font: str) -> tuple[str, str]:
+    """(the printable text, the characters that were left out because not even their letter without accent exists)"""
     from reportlab.pdfbase import pdfmetrics
 
     face = getattr(pdfmetrics.getFont(font), "face", None)
@@ -386,7 +445,7 @@ def _printable(text: str, font: str) -> str:
             return ord(char) in face.charToGlyph
         return char.encode("cp1252", errors="ignore") != b""
 
-    out = []
+    out, dropped = [], []
     for ch in text:
         if supported(ch):
             out.append(ch)
@@ -394,7 +453,9 @@ def _printable(text: str, font: str) -> str:
             base = unicodedata.normalize("NFKD", ch)[:1]
             if base and base != ch and supported(base):
                 out.append(base)
-    return "".join(out)
+            elif not ch.isspace():
+                dropped.append(ch)
+    return "".join(out), "".join(dropped)
 
 
 def rotated(columns: int) -> bool:
@@ -411,12 +472,15 @@ class Typesetter:
 
         self.font = _register_font()
         self._string_width = stringWidth
+        self.dropped: set[str] = set()  # characters left out of a text because the font has no glyph for them
 
     def width(self, text: str) -> float:
         return self._string_width(text, self.font, FONT_SIZE)
 
     def clean(self, text: str) -> str:
-        return _printable(text, self.font)
+        printable, dropped = _convert(text, self.font)
+        self.dropped.update(dropped)
+        return printable
 
     @staticmethod
     def room(columns: int) -> float:
@@ -478,7 +542,7 @@ class Typesetter:
         head = self.rows(Block(block.lines[:HEAD_LINES]), columns)
         placed = [(i, 0, text, right) for i, (text, right) in enumerate(head)]
         room, max_lines = self.column_room(block, columns), self.max_lines(columns)
-        fits, column, row = columns == 1, 0, len(head)
+        fits, column, row = columns == 1 and len(head) <= max_lines, 0, len(head)
         for line in block.lines[HEAD_LINES:]:
             parts = self.wrap(self.clean(line.text), room, room)
             if row + len(parts) > max_lines and row > len(head):
@@ -621,7 +685,19 @@ def plan_labels(rows: list[Row], typesetter: Typesetter | None = None) -> Plan:
     )
     _bottle_labels(rows, plan, typesetter)
     _can_labels(rows, plan, typesetter)
+    plan.warnings += _clipped(plan.labels, typesetter)
     return plan
+
+
+def _clipped(labels: list[Label], typesetter: Typesetter) -> list[str]:
+    """A warning per part whose text does not fit: the drawing cuts it off (the last row ends on …, rows beyond are left
+    out), so the operator has to check that label"""
+    return [
+        f"Tekst past niet op het etiket en is ingekort: {block.lines[0].text}, {block.lines[1].text}"
+        for label in labels
+        for block in label.blocks
+        if len(block.lines) > 1 and not typesetter.fits(block, len(label.blocks))
+    ]
 
 
 # --- Drawing -------------------------------------------------------------------------------------------------------
@@ -734,6 +810,8 @@ def render_pdf(labels: list[Label], path: Path, typesetter: Typesetter | None = 
 
 # --- Printer bitmap (Bluetooth) ------------------------------------------------------------------------------------
 
+NO_BITMAP_FONT = "Arial Narrow Bold ontbreekt, nodig voor afdrukken via Bluetooth (de tekst moet passen zoals berekend)"
+
 # The printer prints 203 dpi: 8 dots per mm, a label is 400 x 200 dots
 DOTS_PER_MM = 8
 DASH_DOTS = 4  # a dash of the tear line, and the gap after it
@@ -745,8 +823,11 @@ def label_bitmap(label: Label, typesetter: Typesetter):
 
     scale = DOTS_PER_MM / POINTS_PER_MM
     size = (LABEL_WIDTH_MM * DOTS_PER_MM, LABEL_HEIGHT_MM * DOTS_PER_MM)
-    font_path = next((p for p in FONT_FILES if Path(p).exists()), None)
-    font = ImageFont.truetype(font_path, FONT_SIZE * scale) if font_path else ImageFont.load_default(FONT_SIZE * scale)
+    # The layout is measured with the same font (Typesetter); another font would overflow the parts
+    font_path = _font_path()
+    if font_path is None:
+        raise SystemExit(f"{NO_BITMAP_FONT}: {', '.join(FONT_FILES)}")
+    font = ImageFont.truetype(font_path, FONT_SIZE * scale)
     image = Image.new("L", size, 255)
     draw = ImageDraw.Draw(image)
     for part in label_parts(label, typesetter):
@@ -772,16 +853,21 @@ def label_bitmap(label: Label, typesetter: Typesetter):
     return image.point(lambda value: 255 if value >= 128 else 0, "1")
 
 
+TSPL_HEADER = f"SIZE {LABEL_WIDTH_MM} mm,{LABEL_HEIGHT_MM} mm\r\nDIRECTION 1\r\n".encode()
+
+
+def tspl_label(label: Label, typesetter: Typesetter) -> bytes:
+    """One label in TSPL, the printer's language: a BITMAP and a PRINT"""
+    bitmap = label_bitmap(label, typesetter)
+    width_bytes = bitmap.width // 8
+    return b"".join(
+        [f"CLS\r\nBITMAP 0,0,{width_bytes},{bitmap.height},0,".encode(), bitmap.tobytes(), b"\r\nPRINT 1,1\r\n"]
+    )
+
+
 def tspl_job(labels: list[Label], typesetter: Typesetter) -> bytes:
     """The labels in TSPL, the printer's language: one BITMAP per label"""
-    job = bytearray(f"SIZE {LABEL_WIDTH_MM} mm,{LABEL_HEIGHT_MM} mm\r\nDIRECTION 1\r\n".encode())
-    for label in labels:
-        bitmap = label_bitmap(label, typesetter)
-        width_bytes = bitmap.width // 8
-        job += f"CLS\r\nBITMAP 0,0,{width_bytes},{bitmap.height},0,".encode()
-        job += bitmap.tobytes()
-        job += b"\r\nPRINT 1,1\r\n"
-    return bytes(job)
+    return TSPL_HEADER + b"".join(tspl_label(label, typesetter) for label in labels)
 
 
 # --- Output --------------------------------------------------------------------------------------------------------
@@ -796,24 +882,51 @@ def _printing_off() -> SystemExit:
     return SystemExit("Afdrukken staat uit (PRINTING_ENABLED in scripts/picklist_labels.py); alleen de PDF is gemaakt")
 
 
-def send_to_printer(path: Path) -> None:
-    """The PDF to the printer over USB (CUPS)"""
+def send_to_printer(path: Path, first: int = 1) -> None:
+    """The PDF to the printer queue over USB (CUPS), from label ``first``; success means queued, not printed"""
     if not PRINTING_ENABLED:
         raise _printing_off()
-    page_size = f"PageSize=Custom.{LABEL_WIDTH_MM}x{LABEL_HEIGHT_MM}mm"
-    subprocess.run(["lp", "-d", PRINTER, "-o", page_size, "-o", "fit-to-page=false", str(path)], check=True)
+    command = [
+        "lp",
+        "-d",
+        PRINTER,
+        "-o",
+        f"PageSize=Custom.{LABEL_WIDTH_MM}x{LABEL_HEIGHT_MM}mm",
+        "-o",
+        "fit-to-page=false",
+    ]
+    if first > 1:
+        command += ["-o", f"page-ranges={first}-"]
+    try:
+        subprocess.run([*command, str(path)], check=True)
+    except FileNotFoundError as error:
+        raise SystemExit("Afdrukken via USB mislukt: het commando lp ontbreekt") from error
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(
+            f"Afdrukken via USB mislukt: lp gaf code {error.returncode} (printer {PRINTER} bekend?)"
+        ) from error
 
 
-def send_over_bluetooth(job: bytes) -> None:
-    """The TSPL job to the printer over Bluetooth LE, in pieces of what one write takes; every write waits for the
-    printer, so its buffer never overflows"""
+def send_over_bluetooth(header: bytes, labels: list[bytes], first: int = 1) -> None:
+    """The TSPL job to the printer over Bluetooth LE, a label at a time in pieces of what one write takes; every write
+    waits for the printer, so its buffer never overflows. A label is only printed once it is sent whole, so after a
+    failure the labels before ``first`` + the number sent are out and ``--from`` continues after them."""
     if not PRINTING_ENABLED:
         raise _printing_off()
     import asyncio
 
-    from bleak import BleakClient, BleakScanner
+    try:
+        from bleak import BleakClient, BleakScanner
+        from bleak.exc import BleakError
+    except ImportError as error:
+        raise SystemExit(
+            "bleak ontbreekt: start het script met test_env/bin/python (scripts/sync-venv.sh installeert het)"
+        ) from error
+
+    sent = 0
 
     async def send():
+        nonlocal sent
         device = await BleakScanner.find_device_by_filter(
             lambda d, adv: (d.name or adv.local_name or "").startswith(BLUETOOTH_NAME), timeout=15
         )
@@ -822,11 +935,29 @@ def send_over_bluetooth(job: bytes) -> None:
                 "Printer niet gevonden via Bluetooth: staat hij aan, en is hij niet met een ander apparaat verbonden?"
             )
         async with BleakClient(device) as client:
-            piece = client.services.get_characteristic(BLUETOOTH_WRITE).max_write_without_response_size
-            for start in range(0, len(job), piece):
-                await client.write_gatt_char(BLUETOOTH_WRITE, job[start : start + piece], response=True)
+            characteristic = client.services.get_characteristic(BLUETOOTH_WRITE)
+            if characteristic is None:
+                raise SystemExit(
+                    "Dit Bluetooth-apparaat heeft de verwachte schrijfdienst niet: is het de etikettenprinter?"
+                )
+            piece = max(characteristic.max_write_without_response_size, 20)
 
-    asyncio.run(send())
+            async def write(data: bytes) -> None:
+                for start in range(0, len(data), piece):
+                    await client.write_gatt_char(BLUETOOTH_WRITE, data[start : start + piece], response=True)
+
+            await write(header)
+            for label in labels:
+                await write(label)
+                sent += 1
+
+    try:
+        asyncio.run(send())
+    except (BleakError, OSError, TimeoutError) as error:
+        raise SystemExit(
+            f"Bluetooth-verbinding mislukt na {sent} van {len(labels)} etiketten ({type(error).__name__}: {error}). "
+            f"Controleer de printer en ga verder met --from {first + sent}"
+        ) from error
 
 
 def sample_labels(labels: list[Label]) -> list[Label]:
@@ -888,6 +1019,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=f"proefdruk: van elke opmaak alleen het eerste etiket (hoogstens {SAMPLE_SIZE})",
     )
+    parser.add_argument(
+        "--from",
+        dest="first",
+        type=int,
+        default=1,
+        metavar="N",
+        help="afdrukken vanaf etiket N (verder na een mislukte afdruk; de PDF heeft altijd alle etiketten)",
+    )
     args = parser.parse_args(argv)
 
     if args.print and not PRINTING_ENABLED:
@@ -895,6 +1034,10 @@ def main(argv: list[str] | None = None) -> int:
             "Afdrukken staat uit (PRINTING_ENABLED in scripts/picklist_labels.py); er is niets gemaakt", file=sys.stderr
         )
         return 2
+
+    if args.print == "bluetooth" and _font_path() is None:
+        print(f"{NO_BITMAP_FONT}: {', '.join(FONT_FILES)}", file=sys.stderr)
+        return 1
 
     try:
         import reportlab  # noqa: F401
@@ -913,16 +1056,25 @@ def main(argv: list[str] | None = None) -> int:
     plan = plan_labels(rows, typesetter)
     plan.warnings = warnings + plan.warnings
     labels = sample_labels(plan.labels) if args.sample else plan.labels
+    if not 1 <= args.first <= len(labels):
+        print(f"--from {args.first}: er zijn {len(labels)} etiketten", file=sys.stderr)
+        return 1
     suffix = "_proefdruk" if args.sample else ""
     output = args.output or args.picklist.with_name(f"{args.picklist.stem}_etiketten{suffix}.pdf")
     render_pdf(labels, output, typesetter)
+    if typesetter.dropped:
+        plan.warnings.append(
+            f"Tekens zonder glyph in het lettertype weggelaten: {' '.join(sorted(typesetter.dropped))}"
+        )
     print(summary(plan, rows, output, args.list_names, len(labels) if args.sample else None))
     if args.print == "usb":
-        send_to_printer(output)
+        send_to_printer(output, args.first)
+        print(f"In de printerwachtrij (USB): {len(labels) - args.first + 1} etiketten, vanaf etiket {args.first}")
     elif args.print == "bluetooth":
-        send_over_bluetooth(tspl_job(labels, typesetter))
-    if args.print:
-        print(f"Afgedrukt via {args.print}: {len(labels)} etiketten")
+        send_over_bluetooth(
+            TSPL_HEADER, [tspl_label(label, typesetter) for label in labels[args.first - 1 :]], args.first
+        )
+        print(f"Afgedrukt via bluetooth: {len(labels) - args.first + 1} etiketten, vanaf etiket {args.first}")
     return 0
 
 

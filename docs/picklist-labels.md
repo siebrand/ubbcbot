@@ -28,6 +28,8 @@ het eerste etiket (hoogstens 10). De commando's en wat Bluetooth nodig heeft, st
 - **Inhoud van één stuk** komt uit de naam: `44cl` is 1 × 44cl, `2x44cl` is 2 × 44cl, `6x37,5cl` is 6 × 37,5cl en
   `35,5cl / 47,3cl` is 1 × 35,5cl plus 1 × 47,3cl. `??cl` of een naam zonder maat telt als één stuk van onbekende
   maat (`?cl`); het script meldt dat.
+- Het script meldt ook: regels zonder product (er komt geen etiket voor), regels zonder naam (samengevoegd onder
+  `?`) en één `Naam` met verschillende voornamen (als één klant behandeld).
 
 ## Volgorde
 
@@ -118,8 +120,9 @@ dezelfde picklijst.
   - Geen deel begint of eindigt midden tussen haakjes.
   - Het deel na `…` heeft een woord van minstens twee letters (`Cuvee #1`, niet `#1`).
   - `…` telt voor 6 extra tekens: alleen de eerste woorden winnen, tenzij `…` echt korter is.
-- Is de hele naam ook het begin van een andere naam, dan komt de maat erachter (`Track Beamer 44cl`); het script
-  meldt dat.
+- Is de hele naam ook het begin van een andere naam, dan komt de maat erachter (`Track Beamer 44cl`). Is dat nog niet
+  genoeg (twee aanbiedingen die alleen in stijlaanduiding verschillen), dan komt de stijlaanduiding er ook bij, en
+  anders een nummer (`#2`). Zo hebben nooit twee aanbiedingen dezelfde naam; het script meldt elk van deze gevallen.
 
 ## Opmaak
 
@@ -129,9 +132,12 @@ dezelfde picklijst.
 - De tekst staat bovenaan in elk deel (bij gedraaide tekst: bovenaan na het draaien); de teller staat aan het eind
   van de regel van de klantnaam.
 - Heeft een deel toch meer dan 8 regels (alleen bij een extreem lange naam op een heel etiket), dan eindigt de
-  achtste regel op `…`.
-- Tekens die het lettertype niet heeft (zoals een emoji in een naam) vallen weg; een letter met een accent die
-  ontbreekt, wordt de letter zonder accent.
+  achtste regel op `…`; in een doos met twee kolommen vallen de regels die niet passen weg. Het script meldt elk
+  deel dat zo is ingekort, zodat je dat etiket nakijkt.
+- Tekens die het lettertype niet heeft (zoals een emoji in een naam) vallen weg, en het script meldt welke; een letter
+  met een accent die ontbreekt, wordt de letter zonder accent.
+- Afdrukken via Bluetooth tekent de etiketten met Arial Narrow Bold, hetzelfde lettertype waarmee de opmaak is
+  berekend. Ontbreekt dat, dan stopt het script vóór het afdrukken in plaats van met een ander lettertype te tekenen.
 - **Het UBBC-logo** (`scripts/assets/ubbc-logo.png`) komt in elk deel waar ruimte is: rechtsonder, in het grootste
   vierkant dat 0,5 mm van de tekst blijft. Is dat vierkant kleiner dan 8 mm, dan komt er geen logo (kleiner is het
   op het etiket niet herkenbaar). Een heel etiket met weinig tekst krijgt dus een groot logo; een deel met veel

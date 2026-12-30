@@ -30,7 +30,10 @@ Bluetooth: the printer (`ITPP941BT-…-LE`) is a Bluetooth LE device, which macO
 finds it by that name, connects, and sends every label as a 400 x 200 dot bitmap in TSPL, the printer's language;
 it does not need to be paired. The printer must be on and not connected to another device (a phone with the MUNBYN
 app, for example). The first time macOS asks whether the terminal (or the IDE) may use Bluetooth: allow it. Ten
-labels take about 20 seconds.
+labels take about 20 seconds. Needs Arial Narrow Bold (the layout is measured with it); without it the script stops
+before printing. The labels are sent one at a time. If the connection drops, the script says how many were sent and
+which `--from N` continues with the next one; the PDF always has all labels. `--from N` also works over USB
+(`--print`), where success only means the job is in the printer queue.
 
 It runs in `test_env`: its dependencies (reportlab for the PDF, bleak for Bluetooth, only on macOS) are in
 `tests/requirements.txt`, so Dependabot keeps them up to date and `scripts/sync-venv.sh` installs them. The PDF is

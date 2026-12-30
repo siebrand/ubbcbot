@@ -400,7 +400,9 @@ class TestMain:
 
     def test_a_sample_over_bluetooth(self, tmp_path, capsys, monkeypatch):
         sent = []
-        monkeypatch.setattr(pl, "send_over_bluetooth", sent.append)
+        monkeypatch.setattr(
+            pl, "send_over_bluetooth", lambda header, labels, first: sent.append((header, labels, first))
+        )
         path = tmp_path / "picklist.csv"
         path.write_text(
             "Naam,Product,Verpakking\nAnna Smit,De Meester BA Series 3x33cl,fles\nAnna Smit,Azvex Lolling 44cl,blik\n",
@@ -411,12 +413,15 @@ class TestMain:
 
         assert (tmp_path / "picklist_etiketten_proefdruk.pdf").exists()
         assert len(sent) == 1
-        assert sent[0].count(b"PRINT 1,1") == 2
+        header, labels, first = sent[0]
+        assert header == pl.TSPL_HEADER
+        assert [label.count(b"PRINT 1,1") for label in labels] == [1, 1]
+        assert first == 1
         assert "Afgedrukt via bluetooth: 2 etiketten" in capsys.readouterr().out
 
     def test_print_without_a_choice_is_usb(self, tmp_path, monkeypatch):
         printed = []
-        monkeypatch.setattr(pl, "send_to_printer", printed.append)
+        monkeypatch.setattr(pl, "send_to_printer", lambda path, first: printed.append(path))
         path = tmp_path / "picklist.csv"
         path.write_text("Naam,Product,Verpakking\nAnna Smit,Azvex Lolling 44cl,blik\n", encoding="utf-8")
 
@@ -526,3 +531,186 @@ class TestPrinterBitmap:
         assert len(sample) <= pl.SAMPLE_SIZE
         assert {label.kind for label in sample} == {"bottle", "can"}
         assert any(block.split == 2 for label in sample for block in label.blocks)
+
+
+class TestUniqueOfferNames:
+    def test_offers_that_differ_only_in_style_tag_get_the_tag(self):
+        products = ["Azvex Lolling (IPA) 44cl", "Azvex Lolling (STOUT) 44cl"]
+
+        names, warnings = pl.label_names(products)
+
+        assert len(set(names.values())) == 2
+        assert names[products[0]] == "Azvex Lolling (IPA) 44cl"
+        assert len(warnings) == 2
+
+    def test_offers_that_cannot_be_told_apart_are_numbered(self):
+        products = ["Azvex Lolling (IPA) 44cl", "Azvex  Lolling (IPA)  44cl"]
+
+        names, warnings = pl.label_names(products)
+
+        assert len(set(names.values())) == 2
+        assert any("nummer" in warning for warning in warnings)
+
+    def test_a_fallback_name_never_equals_another_name(self):
+        products = ["Track Beamer (IPA) 44cl", "Track Beamer Frames (IPA) 2x44cl", "Track Beamer 44cl Special"]
+
+        names, _ = pl.label_names(products)
+
+        assert len({name.casefold() for name in names.values()}) == 3
+
+
+class TestReadingWarnings:
+    HEADER = "Naam,Voornaam,Product,Prijs,Locatie,Verpakking\n"
+
+    def read(self, tmp_path, body):
+        path = tmp_path / "picklist.csv"
+        path.write_text(self.HEADER + body, encoding="utf-8")
+        return pl.read_picklist(path)
+
+    def test_rows_without_product_are_reported(self, tmp_path):
+        rows, warnings = self.read(tmp_path, 'Anna Smit,Anna,"",€1,,blik\nAnna Smit,Anna,Azvex Lolling 44cl,€1,,blik\n')
+
+        assert len(rows) == 1
+        assert warnings == ["1 regels zonder product overgeslagen: daar komt geen etiket voor"]
+
+    def test_rows_without_name_are_reported(self, tmp_path):
+        rows, warnings = self.read(tmp_path, ",,Azvex Lolling 44cl,€1,,blik\n,,Azvex Lolling 44cl,€1,,blik\n")
+
+        assert {row.customer for row in rows} == {"?"}
+        assert any(warning.startswith("2 regels zonder naam") for warning in warnings)
+
+    def test_one_name_with_different_first_names_is_reported(self, tmp_path):
+        _, warnings = self.read(
+            tmp_path,
+            "Jan Jansen,Jan,Azvex Lolling 44cl,€1,,blik\nJan Jansen,Johan,Azvex Lolling 44cl,€1,,blik\n",
+        )
+
+        assert len(warnings) == 1
+        assert "Jan, Johan" in warnings[0]
+
+
+class TestCharacters:
+    def test_dropped_characters_are_recorded_and_reported(self, tmp_path, capsys):
+        typesetter = pl.Typesetter()
+
+        assert typesetter.clean("Anna 🍺 S") == "Anna  S"
+        assert typesetter.dropped == {"🍺"}
+
+        path = tmp_path / "picklist.csv"
+        path.write_text("Naam,Product,Verpakking\nAnna 🍺 Smit,Azvex Lolling 44cl,blik\n", encoding="utf-8")
+        assert pl.main([str(path)]) == 0
+        assert "🍺" in capsys.readouterr().out
+
+    def test_an_accent_the_font_lacks_is_not_a_dropped_character(self):
+        typesetter = pl.Typesetter()
+
+        assert typesetter.clean("Mogwaï") == "Mogwaï"
+        assert typesetter.dropped == set()
+
+
+class TestClipping:
+    def test_a_part_that_does_not_fit_is_reported(self):
+        long_offer = " ".join(f"Heel{'x' * 30}{n}" for n in range(14))
+        label = pl.Label(
+            "can", [pl.Block([pl.Line("Anna S"), pl.Line("Doos 12: 12 × 44cl"), pl.Line(long_offer)], split=2)]
+        )
+
+        warnings = pl._clipped([label], pl.Typesetter())
+
+        assert warnings == ["Tekst past niet op het etiket en is ingekort: Anna S, Doos 12: 12 × 44cl"]
+
+    def test_a_normal_plan_has_no_such_warning(self):
+        plan = pl.plan_labels([can("Anna Smit", "Azvex Lolling (CUSTARDALE) 44cl")])
+
+        assert plan.warnings == []
+
+
+class TestPrinting:
+    def test_bluetooth_needs_the_font_of_the_layout(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(pl, "FONT_FILES", [])
+        path = tmp_path / "picklist.csv"
+        path.write_text("Naam,Product,Verpakking\nAnna Smit,Azvex Lolling 44cl,blik\n", encoding="utf-8")
+
+        assert pl.main([str(path), "--print", "bluetooth"]) == 1
+        assert "Arial Narrow Bold ontbreekt" in capsys.readouterr().err
+        assert not (tmp_path / "picklist_etiketten.pdf").exists()
+
+    def test_from_must_be_a_label_of_the_job(self, tmp_path, capsys):
+        path = tmp_path / "picklist.csv"
+        path.write_text("Naam,Product,Verpakking\nAnna Smit,Azvex Lolling 44cl,blik\n", encoding="utf-8")
+
+        assert pl.main([str(path), "--from", "2"]) == 1
+        assert "--from 2: er zijn 1 etiketten" in capsys.readouterr().err
+
+    def test_usb_failure_is_a_message_not_a_traceback(self, tmp_path, monkeypatch):
+        def fail(command, check):
+            raise pl.subprocess.CalledProcessError(1, command)
+
+        monkeypatch.setattr(pl.subprocess, "run", fail)
+
+        with pytest.raises(SystemExit, match="Afdrukken via USB mislukt"):
+            pl.send_to_printer(tmp_path / "x.pdf")
+
+    def test_usb_continues_from_a_label(self, tmp_path, monkeypatch):
+        calls = []
+        monkeypatch.setattr(pl.subprocess, "run", lambda command, check: calls.append(command))
+
+        pl.send_to_printer(tmp_path / "x.pdf", first=3)
+
+        assert "page-ranges=3-" in calls[0]
+
+    @staticmethod
+    def fake_bleak(monkeypatch, *, fail_at=None, characteristic=True):
+        import bleak
+
+        written: list[bytes] = []
+
+        class Characteristic:
+            max_write_without_response_size = 100
+
+        class Services:
+            def get_characteristic(self, uuid):
+                return Characteristic() if characteristic else None
+
+        class Client:
+            def __init__(self, device):
+                self.services = Services()
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                return False
+
+            async def write_gatt_char(self, uuid, data, response):
+                if fail_at is not None and len(written) == fail_at:
+                    raise OSError("verbinding weg")
+                written.append(data)
+
+        class Scanner:
+            @staticmethod
+            async def find_device_by_filter(match, timeout):
+                return object()
+
+        monkeypatch.setattr(bleak, "BleakClient", Client)
+        monkeypatch.setattr(bleak, "BleakScanner", Scanner)
+        return written
+
+    def test_bluetooth_sends_the_header_then_every_label(self, monkeypatch):
+        written = self.fake_bleak(monkeypatch)
+
+        pl.send_over_bluetooth(b"H" * 10, [b"a" * 250, b"b" * 50])
+
+        assert [len(piece) for piece in written] == [10, 100, 100, 50, 50]
+
+    def test_bluetooth_failure_says_where_to_continue(self, monkeypatch):
+        self.fake_bleak(monkeypatch, fail_at=3)  # header, label 1 (one piece), label 2 fails on its second piece
+
+        with pytest.raises(SystemExit, match=r"na 1 van 3 etiketten.*--from 5"):
+            pl.send_over_bluetooth(b"H", [b"a" * 50, b"b" * 150, b"c" * 50], first=4)
+
+    def test_bluetooth_without_the_write_service_is_a_message(self, monkeypatch):
+        self.fake_bleak(monkeypatch, characteristic=False)
+
+        with pytest.raises(SystemExit, match="schrijfdienst"):
+            pl.send_over_bluetooth(b"H", [b"a"])
