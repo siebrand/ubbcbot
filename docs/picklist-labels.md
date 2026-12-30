@@ -14,7 +14,7 @@ Het script draait in `test_env`. Wat het nodig heeft (reportlab voor de PDF, ble
 
 De PDF komt naast de picklijst (`…_etiketten.pdf`), niet in de repository: hij bevat klantnamen. `--print bluetooth`
 drukt af via Bluetooth, `--print` via USB (`Munbyn_Printer_0`); `--sample` maakt een proefdruk met van elke opmaak
-het eerste etiket (hoogstens 10). De opdrachten en wat Bluetooth nodig heeft, staan in
+het eerste etiket (hoogstens 10). De commando's en wat Bluetooth nodig heeft, staan in
 [scripts/README.md](../scripts/README.md). `--list-names` geeft per aanbieding de naam op de etiketten weer.
 
 ## Invoer
