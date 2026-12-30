@@ -186,13 +186,10 @@ class OrderViewing(BaseOrderHandler):
                 packaging = self._packaging_name(offer)
                 location_prefix = (customer.location or "")[:5]
 
-                # Prefix name with "-" if location starts with "Weer"
-                display_name = f"-{customer_name}" if (customer.location or "").startswith("Weer") else customer_name
-
                 # Expand order quantity to individual rows
                 for _ in range(int(order.quantity)):
                     csv_content += (
-                        f'"{display_name}","{offer_name}",€{order.unit_price:.2f},"{location_prefix}","{packaging}"\n'
+                        f'"{customer_name}","{offer_name}",€{order.unit_price:.2f},"{location_prefix}","{packaging}"\n'
                     )
 
         return csv_content
