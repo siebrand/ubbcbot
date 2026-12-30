@@ -48,6 +48,7 @@ MAX_LINES = int((LABEL_HEIGHT_MM - 2 * MARGIN_MM) * POINTS_PER_MM // LINE_HEIGHT
 # of 3 has longer lines than its width (14,7 mm), and every part reads the same way
 ROTATE_FROM = 2
 COUNTER_GAP = 2.0  # points between a line and its counter
+HEAD_LINES = 2  # the lines of a block in text columns that run over the whole width
 
 # A shortened offer name has at least this many characters; a name with … counts ELLIPSIS_COST more, so the first
 # words alone win unless … saves more than that
@@ -96,6 +97,9 @@ class Block:
     """What one part of a label says; a label torn in 2 or 3 has 2 or 3 blocks, side by side"""
 
     lines: list[Line]
+    # Text columns: a box with more offers than fit one column fills a whole label, its offers in 2 columns under the
+    # first HEAD_LINES lines (customer and box)
+    split: int = 1
 
 
 @dataclass
@@ -438,8 +442,33 @@ class Typesetter:
                 out.append((part, right if index == 0 else ""))
         return out
 
+    def column_room(self, block: Block, columns: int) -> float:
+        """The length of a row in one text column of the block"""
+        gutter = 2 * MARGIN_MM * POINTS_PER_MM
+        return (self.room(columns) - (block.split - 1) * gutter) / block.split
+
+    def place(self, block: Block, columns: int) -> tuple[list[tuple[int, int, str, str]], bool]:
+        """(row, text column, text, counter) per row of the block, and whether it all fits the part. In text columns
+        the rows of one offer stay together."""
+        if block.split == 1:
+            rows = self.rows(block, columns)
+            return [(i, 0, text, right) for i, (text, right) in enumerate(rows)], len(rows) <= self.max_lines(columns)
+        head = self.rows(Block(block.lines[:HEAD_LINES]), columns)
+        placed = [(i, 0, text, right) for i, (text, right) in enumerate(head)]
+        room, max_lines = self.column_room(block, columns), self.max_lines(columns)
+        fits, column, row = columns == 1, 0, len(head)
+        for line in block.lines[HEAD_LINES:]:
+            parts = self.wrap(self.clean(line.text), room, room)
+            if row + len(parts) > max_lines and row > len(head):
+                column, row = column + 1, len(head)
+            if column >= block.split or row + len(parts) > max_lines:
+                fits = False
+            placed += [(row + i, column, part, "") for i, part in enumerate(parts)]
+            row += len(parts)
+        return placed, fits
+
     def fits(self, block: Block, columns: int) -> bool:
-        return len(self.rows(block, columns)) <= self.max_lines(columns)
+        return self.place(block, columns)[1]
 
 
 # --- Planning ------------------------------------------------------------------------------------------------------
@@ -496,18 +525,22 @@ def _bottle_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
 
 
 def _container_blocks(name: str, counter: str, header: str, offers: list[str], typesetter: Typesetter) -> list[Block]:
-    """The block of one container; the offers that do not fit a whole label continue in a next block"""
+    """The block of one container. When its offers do not fit one column of a whole label, the block fills a whole
+    label with the offers in 2 text columns; the offers that do not fit that either continue in a next block."""
     blocks: list[Block] = []
-    lines: list[Line] = []
-    for offer in offers:
-        if lines and not typesetter.fits(Block([*lines, Line(offer)]), 1):
-            blocks.append(Block(lines))
-            lines = []
-        if not lines:
-            lines = [Line(name, counter), Line(header + (" (vervolg)" if blocks else ""))]
-        lines.append(Line(offer))
-    blocks.append(Block(lines))
-    return blocks
+    while True:
+        head = [Line(name, counter), Line(header + (" (vervolg)" if blocks else ""))]
+        block = Block([*head, *map(Line, offers)])
+        if typesetter.fits(block, 1):
+            blocks.append(block)
+            return blocks
+        taken = len(offers)
+        while taken > 1 and not typesetter.fits(Block([*head, *map(Line, offers[:taken])], split=2), 1):
+            taken -= 1
+        blocks.append(Block([*head, *map(Line, offers[:taken])], split=2))
+        offers = offers[taken:]
+        if not offers:
+            return blocks
 
 
 def _can_labels(rows: list[Row], plan: Plan, typesetter: Typesetter) -> None:
@@ -589,12 +622,13 @@ def render_pdf(labels: list[Label], path: Path, typesetter: Typesetter | None = 
                 pdf.setLineWidth(0.4)
                 pdf.line(left, 0, left, height)
                 pdf.setDash()
-            rows = typesetter.rows(block, columns)
+            placed, _ = typesetter.place(block, columns)
             max_lines = typesetter.max_lines(columns)
-            if len(rows) > max_lines:
-                text, right = rows[max_lines - 1]
+            if block.split == 1 and len(placed) > max_lines:
+                _, _, text, right = placed[max_lines - 1]
                 room = typesetter.room(columns) - (typesetter.width(right) + COUNTER_GAP if right else 0)
-                rows = rows[: max_lines - 1] + [(_shorten(text, room, typesetter), right)]
+                placed = placed[: max_lines - 1] + [(max_lines - 1, 0, _shorten(text, room, typesetter), right)]
+            step = typesetter.column_room(block, columns) + 2 * margin
             pdf.saveState()
             if rotated(columns):
                 # The text runs down the part; turn the part a quarter to the left to read it
@@ -605,9 +639,11 @@ def render_pdf(labels: list[Label], path: Path, typesetter: Typesetter | None = 
                 pdf.translate(left, 0)
                 frame_width, frame_height = column_width, height
             pdf.setFont(typesetter.font, FONT_SIZE)
-            for index, (text, right) in enumerate(rows):
-                baseline = frame_height - margin - 0.8 * FONT_SIZE - index * LINE_HEIGHT
-                pdf.drawString(margin, baseline, text)
+            for row, column, text, right in placed:
+                if row >= max_lines or column >= block.split:
+                    continue
+                baseline = frame_height - margin - 0.8 * FONT_SIZE - row * LINE_HEIGHT
+                pdf.drawString(margin + column * step, baseline, text)
                 if right:
                     pdf.drawRightString(frame_width - margin, baseline, right)
             pdf.restoreState()

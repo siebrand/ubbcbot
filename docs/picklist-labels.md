@@ -71,8 +71,9 @@ per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_
 - De delen komen in de volgorde hierboven naast elkaar op de etiketten: een deel komt naast het vorige als alle delen
   van dat etiket dan nog passen (hoogstens 3). Eén etiket kan dus houders van verschillende klanten hebben; de
   klantnaam staat op elk deel.
-- Past een doos niet op een heel etiket (meer dan 8 regels), dan gaan de overige aanbiedingen verder in een volgend
-  deel met "(vervolg)" achter de houder.
+- Past een doos niet in één kolom op een heel etiket (meer dan 8 regels), dan krijgt de doos een heel etiket met de
+  aanbiedingen in **twee kolommen** onder de klantnaam en de doos. Zo'n etiket wordt niet gescheurd. Past het ook zo
+  niet, dan gaan de overige aanbiedingen verder in een volgend deel met "(vervolg)" achter de doos.
 
 ## Namen op de etiketten
 

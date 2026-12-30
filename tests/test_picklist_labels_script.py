@@ -246,18 +246,36 @@ class TestPlan:
             ("Kees B", ""),
         ]
 
-    def test_a_box_with_many_offers_continues_on_the_next_label(self):
+    def test_a_box_with_many_offers_fills_a_label_in_two_columns(self):
         products = [f"Brouwerij Nummer{n} (IPA) 44cl" for n in range(7)] + ["Brouwerij Nummer7 (IPA) 5x44cl"]
         plan = pl.plan_labels([can("Anna Smit", product) for product in products])
 
+        assert len(plan.labels) == 1
+        (block,) = plan.labels[0].blocks
+        assert block.split == 2
+        assert block.lines[1].text == "Doos 12: 12 × 44cl"
+        assert len(block.lines) == 2 + 8
+        placed, fits = pl.Typesetter().place(block, 1)
+        assert fits
+        assert {column for _, column, _, _ in placed} == {0, 1}
+
+    def test_a_box_that_does_not_fit_two_columns_continues_on_the_next_label(self):
+        products = [f"Brouwerij Met Een Heel Erg Lange Naam Nummer{n} (IPA) 44cl" for n in range(12)]
+        plan = pl.plan_labels([can("Anna Smit", product) for product in products])
         typesetter = pl.Typesetter()
         blocks = [block for label in plan.labels for block in label.blocks]
 
-        assert [block.lines[1].text for block in blocks] == ["Doos 12: 12 × 44cl", "Doos 12: 12 × 44cl (vervolg)"]
-        assert sum(len(block.lines) - 2 for block in blocks) == 8
-        assert len(blocks[0].lines) == pl.MAX_LINES
+        assert blocks[0].lines[1].text == "Doos 12: 12 × 44cl"
+        assert all(block.lines[1].text == "Doos 12: 12 × 44cl (vervolg)" for block in blocks[1:])
+        assert sum(len(block.lines) - 2 for block in blocks) == 12
         for label in plan.labels:
             assert all(typesetter.fits(block, len(label.blocks)) for block in label.blocks)
+
+    def test_a_box_in_two_columns_is_never_torn(self):
+        block = pl.Block([pl.Line("Anna S"), pl.Line("Doos 12: 12 × 44cl"), pl.Line("1× Azvex Lolling")], split=2)
+
+        assert pl.Typesetter().fits(block, 1)
+        assert not pl.Typesetter().fits(block, 2)
 
 
 class TestReading:
