@@ -48,4 +48,5 @@ def test_a_box_without_the_room_any_more_rejects_the_whole_request(db):
 
     assert db.get_box("old").current_quantity == 5
     assert db.get_box("new") is None  # no empty new box left behind
-    assert db.get_order("o1") is None and db.get_order("o2") is None
+    assert db.get_order("o1") is None
+    assert db.get_order("o2") is None

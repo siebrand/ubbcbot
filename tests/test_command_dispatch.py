@@ -526,7 +526,7 @@ class TestSpecialCases:
         assert handler_calls(env) == [("info", "handle_list_offers")]
 
     @pytest.mark.parametrize(
-        "alias, command",
+        ("alias", "command"),
         [("/order", "/create_order"), ("/my_orders", "/list_my_orders"), ("/order_for", "/create_order_for")],
     )
     def test_aliases_run_the_same_handler(self, alias, command):
@@ -562,7 +562,7 @@ class TestSpecialCases:
         env.handlers["info"]._set_message_reaction.assert_not_called()
 
     @pytest.mark.parametrize(
-        "payload, key, method, args",
+        ("payload", "key", "method", "args"),
         [
             ("create_order_7_2", "customer_order", "handle_create_order", (APPROVED_ID, APPROVED_ID, ["7", "2"])),
             ("confirm_7_2", "customer_order", "handle_confirm_order", (APPROVED_ID, APPROVED_ID, ["7", "2"])),
@@ -965,7 +965,8 @@ class TestEditReplyTypes:
         )
 
     @pytest.mark.parametrize(
-        "edit_type,method", [("approve_user_input", "handle_approve_user"), ("user_status_input", "handle_user_status")]
+        ("edit_type", "method"),
+        [("approve_user_input", "handle_approve_user"), ("user_status_input", "handle_user_status")],
     )
     def test_an_unknown_user_goes_back_to_the_users_menu(self, edit_type, method):
         bot = self._bot()
@@ -996,7 +997,8 @@ class TestEditReplyTypes:
             stored |= set(re.findall(r'"context_type": "([a-z_]+)"', source))
 
         answered_otherwise = {"offer_image_upload", "import_csv", "credit_customer_select"}
-        assert "supplier_name" in stored and "payment_link_input" in stored  # the patterns find something
+        assert "supplier_name" in stored
+        assert "payment_link_input" in stored
         assert sorted(stored - set(ANSWER_ROUTES) - answered_otherwise) == []
 
 

@@ -70,7 +70,10 @@ def test_credit_and_negative_balances_in_their_order_without_zero(db, handler):
 
     report = text(handler)
     assert report.index("Piet") < report.index("Jan Jansen (@jan)") < report.index("Schuld") < report.index("Kees")
-    assert "€12.50" in report and "€5.00" in report and "-€7.25" in report and "-€3.00" in report
+    assert "€12.50" in report
+    assert "€5.00" in report
+    assert "-€7.25" in report
+    assert "-€3.00" in report
     assert "Nul" not in report
     assert "€17.50" in report  # the credit, together
     assert "-€10.25" in report  # the negative balances, together
@@ -84,7 +87,8 @@ def test_a_guest_and_a_deleted_customer(db, handler):
     handler.handle_list_credits(ADMIN_ID)
 
     report = text(handler)
-    assert "Onbekend" in report and "GUEST_001" in report
+    assert "Onbekend" in report
+    assert "GUEST_001" in report
     assert "✗ abcdef12" in report
 
 
@@ -101,10 +105,15 @@ def test_more_than_one_page_with_the_totals_on_every_page(db, handler):
     handler.handle_list_credits(ADMIN_ID, 2)
     second = text(handler)
 
-    assert "Klant11" in first and "Klant02" in first and "Klant01" not in first  # highest first, 10 a page
-    assert "Klant01" in second and "Klant00" in second and "Schuld" in second
+    assert "Klant11" in first
+    assert "Klant02" in first
+    assert "Klant01" not in first
+    assert "Klant01" in second
+    assert "Klant00" in second
+    assert "Schuld" in second
     for page in (first, second):
-        assert "€78.00" in page and "-€4.00" in page  # 1 + 2 + ... + 12, and the debt
+        assert "€78.00" in page
+        assert "-€4.00" in page
 
 
 def test_nobody_with_a_balance(db, handler):

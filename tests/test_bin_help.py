@@ -32,7 +32,8 @@ class TestPage:
         assert "<title>Privacyverklaring UBBC Bot</title>" in privacy
         assert "<title>BIN: automatisch bestellen | UBBC Bot</title>" in bin_help
         assert "<h1>BIN: automatisch bestellen</h1>" in bin_help
-        assert "Kitano ICT" in privacy and "Kitano ICT" not in bin_help
+        assert "Kitano ICT" in privacy
+        assert "Kitano ICT" not in bin_help
 
     def test_without_a_path_the_privacy_statement(self):
         assert get(None)["body"] == get("/privacy")["body"]
@@ -58,7 +59,9 @@ class TestPage:
         assert "Laatst bijgewerkt: 2026-12-01" in body
         assert "Maximaal 3." in body
         assert "Hoogstens 3." in body
-        assert "/bin" in body and "/my_data" in body and "/privacy" in body
+        assert "/bin" in body
+        assert "/my_data" in body
+        assert "/privacy" in body
 
     def test_no_tonen_in_the_page(self):
         with open(pages._BIN_HELP_PATH, encoding="utf-8") as f:

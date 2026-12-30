@@ -82,7 +82,7 @@ def test_a_full_box_takes_nothing():
 
 
 @pytest.mark.parametrize(
-    "status, boxes, expected",
+    ("status", "boxes", "expected"),
     [
         (OfferStatus.ACTIVE.value, [], True),
         (OfferStatus.IMPORT.value, [box("o", 6, "full")], True),

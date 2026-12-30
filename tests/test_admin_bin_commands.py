@@ -297,7 +297,8 @@ class TestBins:
         handler.handle_bins_page(ADMIN_ID, 2)
 
         text = last_text(handler)
-        assert "11. 1× <code>word10</code>" in text and "12. 1× <code>word11</code>" in text
+        assert "11. 1× <code>word10</code>" in text
+        assert "12. 1× <code>word11</code>" in text
         assert "word9" not in text
         assert "page_bins_1" in callbacks(handler)
         assert handler.handle_bins_page(ADMIN_ID, 1)["rules"] == 12
@@ -513,7 +514,8 @@ class TestBinTest:
         handler.handle_bin_test(ADMIN_ID, ["8"])
 
         text = last_text(handler)
-        assert "Tommie &lt;X&gt;" in text and "&lt;b&gt;Evil&lt;/b&gt;" in text
+        assert "Tommie &lt;X&gt;" in text
+        assert "&lt;b&gt;Evil&lt;/b&gt;" in text
 
     def test_usage_bad_id_and_unknown_offer(self, handler):
         assert handler.handle_bin_test(ADMIN_ID, [])["status"] != "success"

@@ -169,7 +169,8 @@ class TestRejectUser:
         assert users.handle_reject_user(ADMIN_ID, ["Jan"]) == {"status": "confirmation_required"}
         assert status_of(db, jan) == "approved"
         confirm = f"edit_cstok_{jan.customer_id}_r"
-        assert confirm in users.sent[-1][2] and "cancel_action" in users.sent[-1][2]
+        assert confirm in users.sent[-1][2]
+        assert "cancel_action" in users.sent[-1][2]
 
         users.handle_set_customer_status(ADMIN_ID, jan.customer_id, "rejected", confirmed=True)
 

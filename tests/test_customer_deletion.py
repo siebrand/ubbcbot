@@ -372,7 +372,7 @@ class TestAuthorizationAndRouting:
             assert not callbacks.customer_callback(data)
 
     @pytest.mark.parametrize(
-        "data, method",
+        ("data", "method"),
         [
             ("delete_user_confirm_abc-123", "handle_delete_user_confirm"),
             ("delete_user_select_abc-123", "handle_delete_user_select"),

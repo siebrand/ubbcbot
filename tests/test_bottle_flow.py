@@ -122,7 +122,9 @@ class TestList:
 
         assert result == {"status": "list_shown", "offers": list(range(12, 2, -1))}
         text = handler.sent[-1][1]
-        assert "🍾 12 Bier 12" in text and "🥫 11 Bier 11" in text and "Bier 2" not in text
+        assert "🍾 12 Bier 12" in text
+        assert "🥫 11 Bier 11" in text
+        assert "Bier 2" not in text
         assert callbacks(handler) == [
             "offer_pack_can_12",
             *(f"offer_pack_bottle_{offer_id}" for offer_id in range(11, 2, -1)),
@@ -137,7 +139,8 @@ class TestList:
         result = handler.handle_set_packaging(ADMIN_ID, 5, "bottle")
 
         assert result == {"status": "done", "offer_id": 5, "packaging": "bottle"}
-        assert packaging(db, 5) == "bottle" and packaging(db, 6) == "can"
+        assert packaging(db, 5) == "bottle"
+        assert packaging(db, 6) == "can"
         assert handler.sent[-2][1] == "✅ Op fles gezet: 5 Bier 5"  # stays in the chat; the list is replaced
         assert "offer_pack_can_5" in callbacks(handler)
 

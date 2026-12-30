@@ -34,7 +34,7 @@ class TestCustomWholesaleQuantity:
         offers.handle_confirm_process_wholesale.assert_called_once_with(ADMIN_ID, ["12", "3"])
 
     @pytest.mark.parametrize(
-        "text,status", [("drie", "invalid_format"), ("0", "invalid_quantity"), ("-2", "invalid_quantity")]
+        ("text", "status"), [("drie", "invalid_format"), ("0", "invalid_quantity"), ("-2", "invalid_quantity")]
     )
     def test_anything_else_is_refused(self, offers, text, status):
         assert offers.handle_custom_wholesale_quantity_answer(ADMIN_ID, "12", text) == {"status": status}
@@ -51,7 +51,7 @@ class TestOrderForQuantity:
         placement.handle_create_order_for_quantity_select.assert_called_once_with(ADMIN_ID, "cust-1", "12", "4")
 
     @pytest.mark.parametrize(
-        "text,status", [("vier", "invalid_format"), ("0", "invalid_quantity"), ("11", "invalid_quantity")]
+        ("text", "status"), [("vier", "invalid_format"), ("0", "invalid_quantity"), ("11", "invalid_quantity")]
     )
     def test_anything_else_is_refused(self, placement, text, status):
         assert placement.handle_create_order_for_quantity_answer(ADMIN_ID, "cust-1_12", text) == {"status": status}

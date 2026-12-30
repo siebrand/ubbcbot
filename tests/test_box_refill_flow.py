@@ -121,7 +121,7 @@ class TestProposal:
         assert handler.handle_confirm_refill_boxes(ADMIN_ID, 7) == {"status": "offer_closed"}
         assert db.get_order("order-3").box_id == "box-bbbb-2"
 
-    @pytest.mark.parametrize("args,status", [([], "invalid_args"), (["zeven"], "invalid_format")])
+    @pytest.mark.parametrize(("args", "status"), [([], "invalid_args"), (["zeven"], "invalid_format")])
     def test_without_an_offer_id_the_usage_is_shown(self, handler, args, status):
         assert handler.handle_refill_boxes(ADMIN_ID, args) == {"status": status}
 

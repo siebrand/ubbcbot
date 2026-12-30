@@ -189,7 +189,7 @@ class TestCommandRouting:
 
     # Test 18: All Customer Commands Route Correctly
     @pytest.mark.parametrize(
-        "command,handler,method",
+        ("command", "handler", "method"),
         [
             ("/start", "info", "handle_start"),
             ("/help", "info", "handle_help"),
@@ -235,7 +235,7 @@ class TestCommandRouting:
 
     # Test 19: All Admin Commands Route Correctly
     @pytest.mark.parametrize(
-        "command,handler,method",
+        ("command", "handler", "method"),
         [
             ("/create_supplier Test", "supplier", "handle_create_supplier"),
             ("/archive_supplier Test", "supplier", "handle_archive_supplier"),
@@ -289,7 +289,7 @@ class TestCommandRouting:
 
     # Test 20: Permanent Aliases Route Correctly
     @pytest.mark.parametrize(
-        "alias,canonical,handler,method,user_id",
+        ("alias", "canonical", "handler", "method", "user_id"),
         [
             ("/order 1 2", "/create_order", "customer_order", "handle_create_order", 12345),
             ("/my_orders", "/list_my_orders", "info", "handle_list_my_orders", 12345),

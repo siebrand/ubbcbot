@@ -16,7 +16,7 @@ class TestRedact:
         assert redact("mail info@example.com") == "mail info@example.com"
 
     @pytest.mark.parametrize(
-        "raw, expected",
+        ("raw", "expected"),
         [
             ("first_name=Jan", f"first_name={REDACTED}"),
             ("last_name: Vries", f"last_name: {REDACTED}"),
@@ -79,7 +79,7 @@ class TestConfigureLogging:
         root.filters, root.handlers = saved[1], saved[2]
 
     @pytest.mark.parametrize(
-        "value, expected",
+        ("value", "expected"),
         [
             ("WARNING", logging.WARNING),
             ("warning", logging.WARNING),

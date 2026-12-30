@@ -134,9 +134,11 @@ class TestRefused:
 
         assert handler.handle_delete_box(ADMIN_ID, ["aaaa1111"]) == {"status": "ambiguous", "matches": 2}
         text = handler.sent[-1][1]
-        assert "aaaa1111-one (7)" in text and "aaaa1111-two (7)" in text
+        assert "aaaa1111-one (7)" in text
+        assert "aaaa1111-two (7)" in text
         assert "en nog" not in text
-        assert db.get_box("aaaa1111-one") is not None and db.get_box("aaaa1111-two") is not None
+        assert db.get_box("aaaa1111-one") is not None
+        assert db.get_box("aaaa1111-two") is not None
 
     def test_a_short_id_of_many_boxes_lists_a_few_and_counts_the_rest(self, handler, db):
         """However many boxes share the short id, the answer is one short message"""

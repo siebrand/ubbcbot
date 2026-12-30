@@ -23,7 +23,7 @@ def test_a_telegram_call_that_is_not_mocked_is_recorded_although_the_client_swal
 
 
 def test_aws_outside_moto_does_not_leave_the_machine(network_attempts):
-    with pytest.raises(Exception):  # noqa: B017 - whatever botocore makes of the refused connection
+    with pytest.raises(Exception):  # noqa: B017, PT011 - whatever botocore makes of the refused connection
         boto3.client("ssm", region_name="eu-north-1").get_parameter(Name="/ubbc-bot/test/telegram-bot-token")
 
     assert network_attempts

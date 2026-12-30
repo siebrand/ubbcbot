@@ -210,7 +210,8 @@ class TestCreateGuestOrder:
         assert result["status"] == "success"
         guest = next(c for c in db.get_all_customers() if c.username == result["guest_id"])
         assert (guest.first_name, guest.last_name, guest.contact_info) == ("Kees", "Bakker", "06 1234")
-        assert guest.is_guest and guest.telegram_user_id < 0  # a negative id of its own, never a Telegram user
+        assert guest.is_guest
+        assert guest.telegram_user_id < 0
         assert guest.authorization_status == AuthorizationStatus.APPROVED.value
 
     def test_the_second_word_is_contact_info_when_it_is_an_address(self, db, handler):
@@ -223,7 +224,9 @@ class TestCreateGuestOrder:
         first = handler.handle_create_guest(CHAT_ID, ["Kees"])["guest_id"]
         second = handler.handle_create_guest(CHAT_ID, ["Klaas"])["guest_id"]
 
-        assert first != second and first.startswith("GUEST_") and second.startswith("GUEST_")
+        assert first != second
+        assert first.startswith("GUEST_")
+        assert second.startswith("GUEST_")
 
     def test_without_a_name(self, handler):
         assert handler.handle_create_guest(CHAT_ID, []) == {"status": "invalid_args"}

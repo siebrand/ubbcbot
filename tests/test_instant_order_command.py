@@ -139,7 +139,8 @@ class TestCreation:
         instant(handler, "DeMolen Tripel 3.50 Jan")
 
         [message] = sent_to(telegram, 101)
-        assert "An order has been placed for you" in message and "Tripel" in message
+        assert "An order has been placed for you" in message
+        assert "Tripel" in message
 
     def test_the_customer_gets_one_order_line(self, db, handler, telegram):
         add_customer(db, 101, "Jan")
@@ -176,7 +177,8 @@ class TestTheGroupAnnouncement:
 
         offer_id = result["offer_id"]
         [(text, buttons)] = [(t, b) for chat, t, b in telegram.sent if chat == GROUP_ID]
-        assert "Tripel" in text and "Jan" not in text
+        assert "Tripel" in text
+        assert "Jan" not in text
         assert f"order_{offer_id}_1" in buttons
         assert [row.kind for row in db.get_notification_messages_by_offer(offer_id)] == ["group"]
 
@@ -309,7 +311,7 @@ class TestTheCustomer:
 
 class TestInvalidInput:
     @pytest.mark.parametrize(
-        "line, key",
+        ("line", "key"),
         [
             ("Onbekend Tripel 3.50 Jan", "supplier_not_found"),
             ("Oud Tripel 3.50 Jan", "supplier_retired_cannot_use"),

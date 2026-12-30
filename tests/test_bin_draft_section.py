@@ -272,7 +272,8 @@ class TestRedrawAfterAnEdit:
         offers.handle_update_offer_name(ADMIN_ID, [str(draft.offer_id), "Folkingebrew", "Hop", "(DIPA)", "33cl"])
 
         text = last_text(offers)
-        assert "Anna" not in text and "Bert" not in text
+        assert "Anna" not in text
+        assert "Bert" not in text
         assert_no_bin_section(offers)
 
     def test_after_a_price_edit_a_maximum_price_counts(self, db, offers, draft):

@@ -58,7 +58,7 @@ def telegram_api():
         yield call
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def aws_credentials(monkeypatch):
     """Mocked AWS Credentials for moto, restored after the test."""
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
@@ -68,7 +68,7 @@ def aws_credentials(monkeypatch):
     monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-1")
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def dynamodb(aws_credentials):
     """Mocked DynamoDB client."""
     with mock_aws():

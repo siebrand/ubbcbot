@@ -12,7 +12,7 @@ def parse(line: str) -> InstantOrderInput:
 
 
 @pytest.mark.parametrize(
-    "line, expected",
+    ("line", "expected"),
     [
         ("Brouwerij Pils 2.50 Jan", ("Brouwerij", "Pils", Decimal("2.50"), "Jan", 1)),
         ("Brouwerij Pils 2.50 Jan 4", ("Brouwerij", "Pils", Decimal("2.50"), "Jan", 4)),
@@ -54,7 +54,7 @@ def test_the_price_has_two_decimals():
 
 
 @pytest.mark.parametrize(
-    "line, key",
+    ("line", "key"),
     [
         ("", "usage_instant_order"),
         ("Brouwerij Pils 2.50", "usage_instant_order"),

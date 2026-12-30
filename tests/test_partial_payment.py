@@ -104,7 +104,9 @@ class TestTheProposal:
 
         assert result == {"status": "proposal_shown"}
         _, text, _ = handler.sent[-1]
-        assert "20.50" in text and "12.00" in text and "8.50" in text
+        assert "20.50" in text
+        assert "12.00" in text
+        assert "8.50" in text
         assert "€20.00 (1 bestellingen)" in text  # what stays open (the admin reads Dutch)
         assert len(confirm_button(handler).encode()) <= 64
 
@@ -142,7 +144,8 @@ class TestTheProposal:
         assert propose(handler, jan, "964.08") == {"status": "proposal_shown"}  # 52 of them
         text = handler.sent[-1][1]
         listed = sum(line.startswith("•") for line in text.splitlines())
-        assert len(text) <= 4096 and 0 < listed < 52
+        assert len(text) <= 4096
+        assert 0 < listed < 52
         assert (
             handler._t("payment_match_more", ADMIN_ID, count=52 - listed, total=(52 - listed) * Decimal("18.54"))
             in text
@@ -304,7 +307,8 @@ class TestTheCustomerIsTold:
             open_total=Decimal("20.00"),
             open_count=1,
         )
-        assert "20.50" in message and "20.00" in message  # English: the customer's language
+        assert "20.50" in message
+        assert "20.00" in message
 
     def test_the_last_payment_sends_the_existing_message(self, db, handler, jan, three):
         propose(handler, jan, "40.50")

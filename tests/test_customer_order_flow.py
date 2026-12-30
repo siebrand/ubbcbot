@@ -150,7 +150,7 @@ class TestPlaceAnOrder:
 
 class TestDeleteOldOrders:
     @pytest.mark.parametrize(
-        "command, status, other, done_key",
+        ("command", "status", "other", "done_key"),
         [
             ("handle_delete_cancelled_orders", "cancelled", "completed", "cancelled_orders_deleted"),
             ("handle_delete_completed_orders", "completed", "cancelled", "completed_orders_deleted"),
@@ -168,7 +168,7 @@ class TestDeleteOldOrders:
         assert texts_to(handler, USER_ID) == [handler._t(done_key, USER_ID, count=2)]
 
     @pytest.mark.parametrize(
-        "command, result_status, key",
+        ("command", "result_status", "key"),
         [
             ("handle_delete_cancelled_orders", "no_cancelled_orders", "no_cancelled_orders"),
             ("handle_delete_completed_orders", "no_completed_orders", "no_completed_orders"),
@@ -192,7 +192,8 @@ class TestPaymentInfo:
         assert handler.handle_payment_info(USER_ID, USER_ID) == {"status": "success"}
 
         [text] = texts_to(handler, USER_ID)
-        assert "3x [7] Pils" in text and "€7.50" in text
+        assert "3x [7] Pils" in text
+        assert "€7.50" in text
         assert "https://pay.example/abc" in text
         assert "Utrecht &amp; Co" in text  # sent as HTML
         assert handler.sent[-1][2]["parse_mode"] == "HTML"
@@ -252,7 +253,8 @@ class TestWhoIsTold:
         handler.handle_create_order(USER_ID, USER_ID, ["7", "2"])
 
         [to_group] = texts_to(handler, -100777)
-        assert "Jan J" in to_group and "Jansen" not in to_group
+        assert "Jan J" in to_group
+        assert "Jansen" not in to_group
         assert texts_to(handler, ADMIN_ID) == [to_group]
         assert [kw.get("force_group") for chat, _, kw in handler.sent if chat == -100777] == [True]
 
@@ -270,7 +272,7 @@ class TestWhoIsTold:
 
 class TestOrderInput:
     @pytest.mark.parametrize(
-        "args, status", [([], "invalid_args"), (["zeven"], "invalid_format"), (["7", "x"], "invalid_format")]
+        ("args", "status"), [([], "invalid_args"), (["zeven"], "invalid_format"), (["7", "x"], "invalid_format")]
     )
     def test_bad_arguments(self, handler, jan, args, status):
         assert handler.handle_create_order(USER_ID, USER_ID, args)["status"] == status
@@ -321,7 +323,8 @@ class TestARequestOverSeveralBoxes:
         placed = sorted((o.box_id, o.quantity, o.status) for o in orders_of(db, jan))
         assert placed == [("d1", 2, "ready_for_labeling"), ("d2", 2, "ready_for_labeling")]
         [confirmation] = texts_to(handler, USER_ID)
-        assert "4" in confirmation and "10.00" in confirmation  # 4 units, €10.00
+        assert "4" in confirmation
+        assert "10.00" in confirmation
         assert all(o.order_id[:8] in confirmation for o in orders_of(db, jan))
         assert handler._t("order_shortfall", USER_ID, requested=4, placed=4) not in confirmation
 
@@ -364,14 +367,16 @@ class TestARequestOverSeveralBoxes:
 
         assert [o.quantity for o in orders_of(db, jan)] == [1] * 5
         boxes = db.get_boxes_by_offer(7)
-        assert len(boxes) == 5 and all((b.current_quantity, b.status) == (1, "full") for b in boxes)
+        assert len(boxes) == 5
+        assert all((b.current_quantity, b.status) == (1, "full") for b in boxes)
         assert len(texts_to(handler, USER_ID)) == 1
 
     def test_six_is_over_the_order_limit_and_writes_nothing(self, db, handler, jan):
         db.update_offer(7, {"wholesale_box_size": 1})
 
         assert handler.handle_create_order(USER_ID, USER_ID, ["7", "6"]) == {"status": "limit_exceeded"}
-        assert orders_of(db, jan) == [] and db.get_boxes_by_offer(7) == []
+        assert orders_of(db, jan) == []
+        assert db.get_boxes_by_offer(7) == []
 
     def test_delivered_old_then_new_then_ordered_then_open(self, db, handler, jan):
         delivered(db, "open-old", 5, 1, status="open")

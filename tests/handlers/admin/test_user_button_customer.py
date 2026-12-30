@@ -28,7 +28,7 @@ def handler():
     return handler
 
 
-@pytest.mark.parametrize("entry,action", BUTTONS)
+@pytest.mark.parametrize(("entry", "action"), BUTTONS)
 def test_the_customer_of_the_button_is_handed_on(handler, entry, action):
     customer = Mock()
     handler.db.get_customer.return_value = customer
@@ -38,10 +38,11 @@ def test_the_customer_of_the_button_is_handed_on(handler, entry, action):
 
     handler.db.get_customer.assert_called_once_with("cust-1")
     called = getattr(handler, action).call_args.args
-    assert customer in called and ADMIN_ID in called
+    assert customer in called
+    assert ADMIN_ID in called
 
 
-@pytest.mark.parametrize("entry,action", BUTTONS)
+@pytest.mark.parametrize(("entry", "action"), BUTTONS)
 def test_a_customer_that_is_gone_is_reported(handler, entry, action):
     handler.db.get_customer.return_value = None
     setattr(handler, action, Mock())

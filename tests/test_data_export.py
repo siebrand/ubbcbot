@@ -411,7 +411,8 @@ class TestDataExporterLambda:
         (document,) = self._documents(telegram)
         assert document["data"]["chat_id"] == USER_ID
         filename, content, mime = document["files"]["document"]
-        assert filename.startswith("ubbc_my_data_test_") and filename.endswith(".zip")
+        assert filename.startswith("ubbc_my_data_test_")
+        assert filename.endswith(".zip")
         assert mime == "application/zip"
         assert set(_unzip(content.getvalue())) == FILES
         assert db.get_customer(event["customer_id"]).last_data_export_at == event["claimed_at"]
@@ -420,7 +421,8 @@ class TestDataExporterLambda:
         data_exporter.lambda_handler(event, None)
 
         filename = self._documents(telegram)[0]["files"]["document"][0]
-        assert "Jantje" not in filename and populated["customer"].customer_id not in filename
+        assert "Jantje" not in filename
+        assert populated["customer"].customer_id not in filename
 
     def test_the_sent_file_is_tracked_and_deleted_after_an_hour(self, db, populated, event, telegram):
         data_exporter.lambda_handler(event, None)
@@ -486,7 +488,7 @@ class TestDataExporterLambda:
         assert int(db.get_customer(event["customer_id"]).last_data_export_at) == 1_000
 
     @pytest.mark.parametrize(
-        "repository, method, message",
+        ("repository", "method", "message"),
         [
             (
                 OrderHistoryRepository,
@@ -510,7 +512,8 @@ class TestDataExporterLambda:
         assert db.get_customer(event["customer_id"]).last_data_export_at is None  # the month is not used up
         assert db.get_notification_messages_by_offer(EXPORT_OFFER_ID) == []
         sent = [kw for url, kw in telegram if url.endswith("/sendMessage")]
-        assert sent and sent[0]["json"]["chat_id"] == USER_ID  # the customer is told it failed
+        assert sent
+        assert sent[0]["json"]["chat_id"] == USER_ID
 
     def test_customer_deleted_in_the_meantime_sends_nothing(self, db, populated, event, telegram):
         db.delete_customer(event["customer_id"])

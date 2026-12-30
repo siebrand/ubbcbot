@@ -12,7 +12,7 @@ from tests.constants import ADMIN_ID
 
 
 @pytest.mark.parametrize(
-    "typed, condition",
+    ("typed", "condition"),
     [
         ("2x tommie sjef 75cl", "tommie sjef 75cl"),
         ("3X Folkingebrew", "Folkingebrew"),

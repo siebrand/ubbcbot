@@ -139,7 +139,8 @@ class TestOnlyReadyOrdersMove:
 
         later = handler._t("will_arrive_later", 101)
         assert f"• 2x [7] Pils - {later}" in message["message"]
-        assert "€10.00" in message["message"] and "€17.50" not in message["message"]
+        assert "€10.00" in message["message"]
+        assert "€17.50" not in message["message"]
         assert db.get_order(partial.order_id).status == OrderStatus.LABELING_COMPLETED.value
         assert db.get_order(full.order_id).status == OrderStatus.AWAITING_PAYMENT.value
 
@@ -176,7 +177,8 @@ class TestTheLinkOfTheCustomersBatch:
         for customer, link, other in ((batches[0], self.FIRST, self.SECOND), (batches[1], self.SECOND, self.FIRST)):
             reminders.handle_send_payment_reminder_to_customer(ADMIN_ID, customer.customer_id)
             message = reminders._send_user_message.call_args.args[1]
-            assert link in message and other not in message
+            assert link in message
+            assert other not in message
 
     def test_payment_info_shows_the_link_of_the_customers_batch(self, db, batches):
         info = CustomerOrderCommands(db, ADMIN_ID, "prod", "token")
@@ -186,7 +188,8 @@ class TestTheLinkOfTheCustomersBatch:
         info.handle_payment_info(first.telegram_user_id, first.telegram_user_id)
 
         message = info._send_message.call_args.args[1]
-        assert self.FIRST in message and self.SECOND not in message
+        assert self.FIRST in message
+        assert self.SECOND not in message
 
     def test_an_order_moved_before_the_link_was_kept_uses_the_stored_link(self, db, jan):
         order = labeled(db, jan, 4)
@@ -212,7 +215,8 @@ class TestTheAdminSeesTheTypeOfAnErrorOnly:
         assert start_and_reply(handler, db) == []
 
         last = handler._send_message.call_args.args[1]
-        assert "RuntimeError" in last and self.SECRET not in last
+        assert "RuntimeError" in last
+        assert self.SECRET not in last
 
     def test_a_failing_reminder(self, db, jan):
         reminders = OrderStatusManagement(db, ADMIN_ID, "prod", "token")

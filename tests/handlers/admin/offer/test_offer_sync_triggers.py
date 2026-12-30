@@ -226,7 +226,8 @@ class TestFirstSubscriberMessage:
         s._send_notification_to_customer(MagicMock(telegram_user_id=10, customer_id="c1"), offer, [])
 
         text = s._send_message.call_args.args[1]
-        assert "Hop &amp; &lt;Co&gt;" in text and "<Co>" not in text
+        assert "Hop &amp; &lt;Co&gt;" in text
+        assert "<Co>" not in text
         s._t = MagicMock(side_effect=lambda key, *a, **k: key)
         assert text.split("\n")[0] == s.announcements.render(offer)[0].split("\n")[0]
 

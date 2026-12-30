@@ -129,7 +129,9 @@ class TestFinishingAndTelling:
         assert handler.handle_finish_split(ADMIN_ID, 12, tell=True)["status"] == "finished"
 
         [jan] = to(handler, 101)
-        assert "Duo A+B" in jan and "Duo A" in jan and "Duo B" in jan
+        assert "Duo A+B" in jan
+        assert "Duo A" in jan
+        assert "Duo B" in jan
         assert "€20.00" in jan  # was: 2 × €10
         assert handler._t("split_reason_copy", 101) in jan
         [kate] = to(handler, 102)
@@ -157,7 +159,8 @@ class TestFinishingAndTelling:
 
         handler.handle_finish_split(ADMIN_ID, 12, tell=True)
 
-        assert to(handler, 101) == [] and to(handler, 102) == []
+        assert to(handler, 101) == []
+        assert to(handler, 102) == []
         assert handler._t("split_summary_unchanged", ADMIN_ID) in to(handler, ADMIN_ID)[-1]
 
     def test_a_failed_message_does_not_stop_the_finish(self, db, handler, copied):
@@ -199,7 +202,8 @@ class TestFinishingAndTelling:
 
         assert handler.handle_finish_split(ADMIN_ID, 57, tell=True)["status"] == "finished"
 
-        assert to(handler, 101) == [] and to(handler, 102) == []
+        assert to(handler, 101) == []
+        assert to(handler, 102) == []
         assert to(handler, ADMIN_ID)[-1].startswith(
             handler._t("split_finished_again", ADMIN_ID, original_id=12, copy_id=57)[:20]
         )
@@ -210,14 +214,16 @@ class TestFinishingAndTelling:
         handler.handle_finish_split(ADMIN_ID, 12, tell=True)
 
         [jan] = to(handler, 101)
-        assert "B &lt;extra&gt;" in jan and "<extra>" not in jan
+        assert "B &lt;extra&gt;" in jan
+        assert "<extra>" not in jan
 
 
 class TestFinishingQuietly:
     def test_no_customer_is_told(self, db, handler, copied):
         assert handler.handle_finish_split(ADMIN_ID, 12, tell=False)["status"] == "finished"
 
-        assert to(handler, 101) == [] and to(handler, 102) == []
+        assert to(handler, 101) == []
+        assert to(handler, 102) == []
         assert db.get_offer(12).split_pending is False
         assert handler._t("split_summary_quiet", ADMIN_ID) in to(handler, ADMIN_ID)[-1]
 
@@ -251,7 +257,8 @@ class TestCancelling:
 
         assert db.get_offer(57) is None
         assert db.get_offer(12).split_pending is False
-        assert to(handler, 101) == [] and to(handler, 102) == []
+        assert to(handler, 101) == []
+        assert to(handler, 102) == []
         assert to(handler, ADMIN_ID)[-1] == handler._t("split_cancelled_copy", ADMIN_ID, original_id=12, copy_id=57)
 
     def test_moved_boxes_go_back(self, db, handler, people):

@@ -154,4 +154,6 @@ def test_the_admin_is_told_what_the_customer_was_asked_and_what_is_due(db, handl
     handler.apply_price_input(ADMIN_ID, order.order_id, "2.50")
 
     text = handler.sent[0][1]
-    assert "2.00" in text and "0.00" in text and "3.00" in text
+    assert "2.00" in text
+    assert "0.00" in text
+    assert "3.00" in text

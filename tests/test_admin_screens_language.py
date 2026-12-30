@@ -41,7 +41,7 @@ def build(cls, db):
 class TestTheOffersMenu:
     """IO-11: the Offers menu has an instant order button, in the admin's language, that starts the guided flow"""
 
-    @pytest.mark.parametrize("language, label", [("en", "⚡ Instant Order"), ("nl", "⚡ Directe bestelling")])
+    @pytest.mark.parametrize(("language", "label"), [("en", "⚡ Instant Order"), ("nl", "⚡ Directe bestelling")])
     def test_it_has_the_instant_order_button(self, db, language, label):
         from handlers.admin.admin_commands import AdminCommandsHandler
 

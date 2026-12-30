@@ -179,7 +179,8 @@ class TestSubmit:
             customer_handler.handle_bug(JAN, JAN, ["secret", "words"])
 
         ours = [r.getMessage() for r in caplog.records if not r.name.startswith(("botocore", "boto3", "urllib3"))]
-        assert ours and not any("secret" in message for message in ours)
+        assert ours
+        assert not any("secret" in message for message in ours)
 
 
 class TestFeedbackList:
@@ -196,7 +197,8 @@ class TestFeedbackList:
         text = last_text(admin_handler)
         assert text.startswith(admin_handler._t("feedback_header", ADMIN_ID, count=2))
         assert text.index("1. 💡 <b>Jan &lt;b&gt;J&lt;/b&gt;</b>") < text.index("2. 🐞")
-        assert "\nnew &amp; idea" in text and "\nold &lt;i&gt;one&lt;/i&gt;" in text
+        assert "\nnew &amp; idea" in text
+        assert "\nold &lt;i&gt;one&lt;/i&gt;" in text
         assert admin_handler.sent.call_args.kwargs["parse_mode"] == "HTML"
         assert rows(admin_handler) == [
             [f"feedback_{action}_{new.feedback_id}_1" for action in ("done", "reject", "remove")],
@@ -216,7 +218,8 @@ class TestFeedbackList:
         assert admin_handler.handle_feedback(ADMIN_ID, ["ALL"])["feedback"] == 3
         text = last_text(admin_handler)
         assert text.startswith(admin_handler._t("feedback_header_all", ADMIN_ID, count=3))
-        assert "· ✅\nfixed one" in text and "· 🚫\nno way" in text
+        assert "· ✅\nfixed one" in text
+        assert "· 🚫\nno way" in text
         assert rows(admin_handler) == [
             [f"feedback_{action}_{still_open.feedback_id}_1_a" for action in ("done", "reject", "remove")],
             [f"feedback_remove_{rejected.feedback_id}_1_a"],  # closed: only delete
@@ -235,7 +238,8 @@ class TestFeedbackList:
         assert admin_handler.handle_feedback_page(ADMIN_ID, 2)["page"] == 2
 
         text = last_text(admin_handler)
-        assert f"text{FEEDBACK_PER_PAGE}" in text and "text0" not in text
+        assert f"text{FEEDBACK_PER_PAGE}" in text
+        assert "text0" not in text
         assert "page_feedback_1" in callbacks(admin_handler)
 
         admin_handler.handle_feedback_page(ADMIN_ID, 2, show_all=True)
@@ -268,7 +272,8 @@ class TestClose:
 
         assert result == {"status": "success", "customer_told": True}
         stored = db.get_feedback(feedback.feedback_id)
-        assert stored.status == status and stored.closed_at is not None
+        assert stored.status == status
+        assert stored.closed_at is not None
         notice, page = admin_handler.sent.call_args_list
         assert notice.args == (
             JAN,

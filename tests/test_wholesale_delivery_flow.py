@@ -104,7 +104,7 @@ class TestRemainingUnits:
     """After an incomplete delivery: the rest comes later, or not at all"""
 
     @pytest.mark.parametrize(
-        "action, is_delayed, word", [("delayed", True, "vertraagd"), ("cancel", False, "geannuleerd")]
+        ("action", "is_delayed", "word"), [("delayed", True, "vertraagd"), ("cancel", False, "geannuleerd")]
     )
     def test_the_box_is_found_from_its_short_id(self, db, handler, supplier, action, is_delayed, word):
         result = handler.handle_partial_action(ADMIN_ID, action, BOX_ID[:8], 4)
@@ -178,7 +178,7 @@ class TestIncompleteDelivery:
         ]
         handler.delivery_service.process_wholesaler_delivery.assert_not_called()
 
-    @pytest.mark.parametrize("received, key", [("7", "invalid_quantity_range"), ("-1", "invalid_quantity_range")])
+    @pytest.mark.parametrize(("received", "key"), [("7", "invalid_quantity_range"), ("-1", "invalid_quantity_range")])
     def test_a_number_out_of_range(self, handler, received, key):
         handler.handle_incomplete_delivery_reply(ADMIN_ID, received, f"{BOX_ID}:6:7:sup")
 
@@ -201,7 +201,7 @@ class TestTriage:
 
 class TestDelayedAndCancelledDelivery:
     @pytest.mark.parametrize(
-        "action, is_delayed, key",
+        ("action", "is_delayed", "key"),
         [
             (DeliveryAction.DELAYED.value, True, "delayed_delivery_processed"),
             (DeliveryAction.CANCEL.value, False, "cancelled_delivery_processed"),

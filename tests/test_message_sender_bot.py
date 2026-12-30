@@ -148,8 +148,10 @@ class TestFailureReport:
         dutch = self.report(post, monkeypatch)["text"]
         english = self.report(post, monkeypatch, "en")["text"]
 
-        assert "niet verstuurd" in dutch and "Onbekend (ID: 43)" in dutch
-        assert "not sent" in english and "Failed to send" not in english
+        assert "niet verstuurd" in dutch
+        assert "Onbekend (ID: 43)" in dutch
+        assert "not sent" in english
+        assert "Failed to send" not in english
 
     def test_the_lambda_reports_in_the_language_of_the_event(self, monkeypatch):
         reports = []

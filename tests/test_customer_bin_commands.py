@@ -126,16 +126,19 @@ class TestList:
         assert handler.handle_bin(JAN, JAN, []) == {"status": "success", "rules": 23, "page": 1}
         text = last_text(handler)
         assert handler._t("bin_list_header", JAN, count=23) in text
-        assert "1. 1× <code>word0</code>" in text and "10. 1× <code>word9</code>" in text
+        assert "1. 1× <code>word0</code>" in text
+        assert "10. 1× <code>word9</code>" in text
         assert "word10" not in text
         assert [d for d in last_keyboard(handler) if d.startswith("page_")] == ["page_info", "page_bin_2"]
 
         assert handler.handle_bin_page(JAN, JAN, 3)["page"] == 3
         text = last_text(handler)
-        assert "21. 1× <code>word20</code>" in text and "23. 1× <code>word22</code>" in text
+        assert "21. 1× <code>word20</code>" in text
+        assert "23. 1× <code>word22</code>" in text
         assert "word19" not in text
         removes = [d for d in last_keyboard(handler) if d.startswith("bin_remove_")]
-        assert len(removes) == 3 and all(d.endswith("_3") for d in removes)
+        assert len(removes) == 3
+        assert all(d.endswith("_3") for d in removes)
         assert [d for d in last_keyboard(handler) if d.startswith("page_")] == ["page_bin_2", "page_info"]
         assert last_text(handler).endswith(handler._t("bin_list_footer", JAN))
 
@@ -228,7 +231,9 @@ class TestAdd:
         text = last_text(handler)
         assert handler._t("bin_preview_header", JAN, count=20) in text
         assert "• #10 Tommie Sjef Kriek (WILD) 75cl" in text
-        assert "#1 " not in text and "#30" not in text and "#31" not in text
+        assert "#1 " not in text
+        assert "#30" not in text
+        assert "#31" not in text
 
     def test_no_match_says_so(self, db, handler, customers):
         add_offer(db, 1, "Kromme Haring X (NEIPA) 33cl")
@@ -370,7 +375,8 @@ class TestRemove:
         text = last_text(handler)
         assert "11. 1× <code>word10</code>" in text
         assert "13. 1× <code>word12</code>" not in text  # removed (it is named once, in the line on top)
-        assert "13. 1× <code>word13</code>" in text and "20. 1× <code>word20</code>" in text  # the rest moved up
+        assert "13. 1× <code>word13</code>" in text
+        assert "20. 1× <code>word20</code>" in text
 
     def test_removing_the_last_rule_of_the_last_page_shows_the_page_before(self, db, handler, customers):
         rules = [add_rule(db, customers[JAN], f"word{age}", age=age) for age in range(11)]

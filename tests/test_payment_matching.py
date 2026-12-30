@@ -36,7 +36,7 @@ def ids(orders) -> list[str]:
 
 class TestParseAmount:
     @pytest.mark.parametrize(
-        "text, amount",
+        ("text", "amount"),
         [
             ("40", "40.00"),
             ("40.5", "40.50"),

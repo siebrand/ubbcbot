@@ -44,7 +44,7 @@ class TestUpdateOrder:
         assert (event.event_type, event.amount, event.offer_name) == ("PAYMENT_RECEIVED", Decimal("6.50"), "Pils")
 
     @pytest.mark.parametrize(
-        "old_status,updates",
+        ("old_status", "updates"),
         [
             ("ordered", {"status": "completed"}),
             ("awaiting_payment", {"status": "cancelled"}),

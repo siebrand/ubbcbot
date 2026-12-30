@@ -125,7 +125,7 @@ class TestListBoxes:
         assert [row.split()[2] for row in rows] == ["ordr0001", "full0001", "open0001", "stout001"]
 
     @pytest.mark.parametrize(
-        "status, expected",
+        ("status", "expected"),
         [("ordered", ["ordr0001"]), ("full", ["full0001"]), ("delivered", ["dlvr0001"])],
     )
     def test_a_status_filter(self, handler, boxes, status, expected):
@@ -238,7 +238,9 @@ class TestAudit:
         handler.execute_audit_offer(ADMIN_ID, 7)
 
         proposal = messages_to(handler, ADMIN_ID)[-1]
-        assert "Kees (1 " in proposal and "Piet (2 " in proposal and "Jan" not in proposal
+        assert "Kees (1 " in proposal
+        assert "Piet (2 " in proposal
+        assert "Jan" not in proposal
         assert "units" not in proposal  # the admin's language is Dutch
         assert "audit_cancel_orders_7_3" in last_buttons(handler)
 

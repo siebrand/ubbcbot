@@ -418,7 +418,7 @@ ADMIN_ONLY_ROWS = [row for row in WD + LC + ADMIN_PANEL + CMD + EDIT + PAGE_ADMI
 
 class TestAdminDispatch:
     @pytest.mark.parametrize(
-        "data, effect", _params(WD) + _params(LC) + _params(ADMIN_PANEL) + _params(CMD) + _params(EDIT)
+        ("data", "effect"), _params(WD) + _params(LC) + _params(ADMIN_PANEL) + _params(CMD) + _params(EDIT)
     )
     def test_callback(self, data, effect):
         env = make_env()
@@ -427,7 +427,7 @@ class TestAdminDispatch:
 
         assert_effect(env, effect, result)
 
-    @pytest.mark.parametrize("data, effect", _params(PAGE_ADMIN + PAGE_BOXES))
+    @pytest.mark.parametrize(("data", "effect"), _params(PAGE_ADMIN + PAGE_BOXES))
     def test_pagination(self, data, effect):
         env = make_env()
 
@@ -445,7 +445,7 @@ class TestAdminDispatch:
 
 
 class TestCustomerPagination:
-    @pytest.mark.parametrize("data, effect", _params(PAGE_CUSTOMER))
+    @pytest.mark.parametrize(("data", "effect"), _params(PAGE_CUSTOMER))
     def test_an_approved_customer(self, data, effect):
         env = make_env()
 
@@ -759,7 +759,7 @@ ROUND_TRIPS = [
 class TestPaginationRoundTrip:
     """Build the real keyboard, tap every button of it: each must reach the handler with the right page"""
 
-    @pytest.mark.parametrize("prefix, enhanced, user_id, expected", ROUND_TRIPS)
+    @pytest.mark.parametrize(("prefix", "enhanced", "user_id", "expected"), ROUND_TRIPS)
     def test_every_button_of_the_keyboard_works(self, prefix, enhanced, user_id, expected):
         keyboard = PaginationUtils.build_pagination_keyboard(3, 7, prefix, enhanced=enhanced)
         buttons = [
@@ -848,7 +848,7 @@ class TestRoutesMatchRealIds:
     """Customer IDs are UUIDs, with hyphens. Routes that captured them with \\w+ never matched a real button."""
 
     @pytest.mark.parametrize(
-        "data, expected",
+        ("data", "expected"),
         [
             (f"cancel_orders_page_{UUID}_2", call.handle_cancel_orders_page(CHAT, UUID, 2)),
             (f"order_for_offer_{UUID}_7", call.handle_create_order_for_offer_select(CHAT, UUID, "7")),
@@ -871,8 +871,10 @@ class TestEveryBuiltButtonIsDispatched:
         literals = _callback_literals()
 
         assert len(literals) > 60
-        assert "admin:main" in literals and "cmd:list_pending" in literals
-        assert "wd_sup:abc12345" in literals and "lc_sup:abc12345" in literals  # both workflow prefixes
+        assert "admin:main" in literals
+        assert "cmd:list_pending" in literals
+        assert "wd_sup:abc12345" in literals
+        assert "lc_sup:abc12345" in literals
 
     @pytest.mark.parametrize("data", [d for d in _callback_literals() if d not in NO_ACTION_BUTTONS])
     def test_button(self, data):

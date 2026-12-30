@@ -111,9 +111,11 @@ class TestTheScreen:
         assert handler.show_split_screen(ADMIN_ID, 12) == {"status": "split_screen"}
 
         [(text, markup)] = screens(handler)
-        assert "[12]" in text and "[57]" in text
+        assert "[12]" in text
+        assert "[57]" in text
         assert handler._t("split_kind_copy", ADMIN_ID) in text
-        assert "&lt;Piet&gt;" in text and "<Piet>" not in text
+        assert "&lt;Piet&gt;" in text
+        assert "<Piet>" not in text
         # Before any edit, the copy costs as much as the original: each customer would pay double
         assert handler._t("split_screen_line", ADMIN_ID, name="Jan", old=Decimal("20"), new=Decimal("40")) in text
         assert buttons(markup)[:6] == [
@@ -163,7 +165,7 @@ class TestTheScreen:
 
 class TestThePrompts:
     @pytest.mark.parametrize(
-        "field, edit_type", [("name", "split_name"), ("price", "split_price"), ("desc", "split_description")]
+        ("field", "edit_type"), [("name", "split_name"), ("price", "split_price"), ("desc", "split_description")]
     )
     def test_a_button_asks_and_stores_the_prompt(self, db, handler, split, field, edit_type):
         assert handler.handle_split_edit_prompt(ADMIN_ID, field, 57) == {"status": "text_input_required"}
@@ -186,7 +188,7 @@ class TestTheAnswers:
         assert len(screens(handler)) == 1
 
     @pytest.mark.parametrize(
-        "text, price", [("6,50", Decimal("6.50")), ("4", Decimal("4")), ("€ 3.25", Decimal("3.25"))]
+        ("text", "price"), [("6,50", Decimal("6.50")), ("4", Decimal("4")), ("€ 3.25", Decimal("3.25"))]
     )
     def test_a_price(self, db, handler, split, text, price):
         handler.handle_split_price_answer(ADMIN_ID, "12", text)
@@ -203,7 +205,7 @@ class TestTheAnswers:
         assert db.get_offer(57).description == "<b>Deel</b> B"
 
     @pytest.mark.parametrize(
-        "method, text, error_key",
+        ("method", "text", "error_key"),
         [
             ("handle_split_name_answer", "x" * 101, "product_name_too_long"),
             ("handle_split_name_answer", "A <ul>", "html_unsupported_tag"),
@@ -234,7 +236,7 @@ class TestTheAnswers:
         handler._notify_customer.assert_not_called()
 
     @pytest.mark.parametrize(
-        "method, text",
+        ("method", "text"),
         [
             ("handle_split_name_answer", "Nieuw"),
             ("handle_split_price_answer", "5"),

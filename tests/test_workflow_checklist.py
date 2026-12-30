@@ -358,7 +358,9 @@ class TestTheConfirmation:
         handler.handle_checklist_bulk(ADMIN_ID, MESSAGE, screen.markup, SUP)
 
         text = screen.last[1]
-        assert "Tripel" in text and "Bock" in text and "2 aanbieding(en), 2 doos/dozen, 12 stuks" in text
+        assert "Tripel" in text
+        assert "Bock" in text
+        assert "2 aanbieding(en), 2 doos/dozen, 12 stuks" in text
         assert handler._selected(screen.markup) == {7, 8}
         assert f"wd_bulkok:{SUP}" in screen.data()
 
@@ -396,7 +398,8 @@ class TestCompletingTheTickedOffers:
 
         again = handler.handle_checklist_confirm(ADMIN_ID, MESSAGE, confirmation, SUP)
 
-        assert again["offers"] == 0 and again["skipped"] == 2
+        assert again["offers"] == 0
+        assert again["skipped"] == 2
         assert "overgeslagen" in screen.last[1]
 
     def test_cancelled_and_delivered_orders_in_the_box_are_not_expected_from_the_wholesaler(self, db, jan, delivery):
@@ -527,7 +530,8 @@ class TestWhenASupplierHasNothingLeft:
         handler.handle_back_navigation(ADMIN_ID, "offers", SUP)
 
         text = screen.last[1]
-        assert "niet gevonden" not in text and "{name}" not in text
+        assert "niet gevonden" not in text
+        assert "{name}" not in text
         assert screen.data() == ["admin:main"]
 
 
@@ -535,7 +539,7 @@ class TestTheButtonsKeepTheirMessage:
     """The checklist edits the tapped message: the router must not take its keyboard away (labeling's other
     buttons do lose it)"""
 
-    @pytest.mark.parametrize("prefix, key", [("wd", "wholesale_delivery"), ("lc", "labeling")])
+    @pytest.mark.parametrize(("prefix", "key"), [("wd", "wholesale_delivery"), ("lc", "labeling")])
     @pytest.mark.parametrize(
         "verb", ["tg:7:sup12345", "all:sup12345", "none:sup12345", "pg:1:sup12345", "bulk:sup12345"]
     )

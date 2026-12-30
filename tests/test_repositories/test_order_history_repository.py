@@ -31,7 +31,8 @@ class TestOrderHistoryRepository:
             event_type="PAYMENT_RECEIVED",
             amount=Decimal("24.00"),
         )
-        assert history.ttl is not None and history.ttl > 0
+        assert history.ttl is not None
+        assert history.ttl > 0
 
     def test_get_events_by_type_filters_event_and_range(self, history_repo):
         now = datetime.now(UTC)

@@ -126,7 +126,8 @@ class TestTheScreens:
         text = texts(handler)
         assert "Zoe Aalders (@zoe)\n   💰 €7.00 (2 bestellingen)" in text
         assert "Gast Gastmans (@gast)\n   💰 €2.00 (1 bestellingen)" in text
-        assert "Bram" not in text and "Piet" not in text
+        assert "Bram" not in text
+        assert "Piet" not in text
 
     def test_send_payment_reminder_lists_the_approved_customers_awaiting_payment(self, db, people):
         handler = status_screen(db)
@@ -184,7 +185,7 @@ class TestOverviewsNotSentYet:
     """/failed_notifications lists labeled orders without an overview, not failed sends (audit 5, B1)"""
 
     @pytest.mark.parametrize(
-        "language,title,line,hint",
+        ("language", "title", "line", "hint"),
         [
             ("en", "no delivery overview sent yet", "💰 €7.00 (2 orders)", "/send_delivery_overviews"),
             ("nl", "nog geen leveringsoverzicht verstuurd", "💰 €7.00 (2 bestellingen)", "/send_delivery_overviews"),
@@ -197,9 +198,13 @@ class TestOverviewsNotSentYet:
         handler.handle_failed_notifications(ADMIN_ID, [])
 
         text = texts(handler)
-        assert title in text and line in text and hint in text
-        assert "Failed" not in text and "mislukt" not in text.lower()
-        assert "no_username" not in text and "(@zoe)" in text
+        assert title in text
+        assert line in text
+        assert hint in text
+        assert "Failed" not in text
+        assert "mislukt" not in text.lower()
+        assert "no_username" not in text
+        assert "(@zoe)" in text
 
     def test_a_customer_without_username_has_no_placeholder(self, db):
         nameless = db.create_customer(Customer(telegram_user_id=201, first_name="Nina", authorization_status=APPROVED))

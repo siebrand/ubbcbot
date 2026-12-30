@@ -17,7 +17,7 @@ from tests.constants import ADMIN_ID
 
 class TestTheStyleInTheName:
     @pytest.mark.parametrize(
-        "name, group",
+        ("name", "group"),
         [
             ("Kaapse Jack (NEIPA) 2x33cl", "ipa"),
             ("Azvex Seagull Queen (TIPA) 44cl", "ipa"),
@@ -134,7 +134,8 @@ class TestTheCommand:
 
         [call] = handler._send_message.call_args_list
         chat, text = call.args
-        assert chat == ADMIN_ID and call.kwargs["parse_mode"] == "HTML"
+        assert chat == ADMIN_ID
+        assert call.kwargs["parse_mode"] == "HTML"
         link = "<a href='https://t.me/ubbc_bot?start=view_offer_{0}'><b>{0}</b></a>"
         assert text == (
             "<b>Op dit moment te bestellen bij UBBC:</b>\n\n"

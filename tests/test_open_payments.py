@@ -70,7 +70,8 @@ def test_customers_are_listed_oldest_first_with_their_totals_counts_and_ages(db,
         handler._t("list_open_payments_line", ADMIN_ID, name="Piet", amount=Decimal("7.50"), count=1, days=9),
         handler._t("list_open_payments_line", ADMIN_ID, name="Jan", amount=Decimal("13.00"), count=2, days=2),
     ]
-    assert "cmd:process_payment" in buttons and "admin:main" in buttons
+    assert "cmd:process_payment" in buttons
+    assert "admin:main" in buttons
     assert handler._t("list_open_payments_total", ADMIN_ID, amount=Decimal("20.50"), count=3, customers=2) in text
 
 

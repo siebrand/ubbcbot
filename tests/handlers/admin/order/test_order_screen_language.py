@@ -55,7 +55,9 @@ CUSTOMER = Customer(customer_id="cust-1", telegram_user_id=CUSTOMER_TELEGRAM_ID,
 
 
 class TestMyOrders:
-    @pytest.mark.parametrize("language,page,status", [("nl", "Pagina 1/2", "OPEN:"), ("en", "Page 1/2", "PENDING:")])
+    @pytest.mark.parametrize(
+        ("language", "page", "status"), [("nl", "Pagina 1/2", "OPEN:"), ("en", "Page 1/2", "PENDING:")]
+    )
     def test_the_customer_reads_the_list_in_their_language(self, language, page, status):
         handler = _handler(BaseOrderHandler, language)
         handler.db.get_orders_by_customer.return_value = _orders(11)
@@ -70,7 +72,7 @@ class TestMyOrders:
 
 class TestCancelList:
     @pytest.mark.parametrize(
-        "language,title,previous,next_",
+        ("language", "title", "previous", "next_"),
         [
             ("nl", "Bestelling annuleren voor Jan J", "◀️ Vorige", "Volgende ▶️"),
             ("en", "Cancel Order for Jan J", "◀️ Previous", "Next ▶️"),
@@ -84,13 +86,14 @@ class TestCancelList:
 
         message, buttons = _sent(handler)
         assert title in message
-        assert previous in buttons and next_ in buttons
+        assert previous in buttons
+        assert next_ in buttons
         assert ("Pagina 2/3" if language == "nl" else "Page 2/3") in buttons
 
 
 class TestPaymentReminders:
     @pytest.mark.parametrize(
-        "language,title,count",
+        ("language", "title", "count"),
         [
             ("nl", "Betalingsherinneringen - Pagina 1/1", "(2 bestellingen)"),
             ("en", "Payment Reminders - Page 1/1", "(2 orders)"),

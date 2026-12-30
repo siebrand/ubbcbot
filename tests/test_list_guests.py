@@ -99,7 +99,8 @@ def test_a_long_list_is_paged(db, handler):
     second = _sent_text(handler)
 
     assert first.count("GUEST_") == PAGE_SIZE
-    assert "GUEST_001" in first and "GUEST_021" not in first
+    assert "GUEST_001" in first
+    assert "GUEST_021" not in first
     assert second.count("GUEST_") == 5
     assert "GUEST_021" in second
     assert "page_guests_2" in first_buttons

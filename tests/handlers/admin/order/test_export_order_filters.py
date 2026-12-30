@@ -52,7 +52,7 @@ def _exported(status_filter: str) -> set[str] | None:
 
 
 @pytest.mark.parametrize(
-    "status_filter,statuses",
+    ("status_filter", "statuses"),
     [
         ("active", {"pending", "ordered"}),
         ("ordered", {"ordered"}),

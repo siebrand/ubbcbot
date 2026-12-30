@@ -15,8 +15,10 @@ class TestPrivacyApi:
         body = resp["body"]
         # Rendered HTML, not raw Markdown
         assert "<!DOCTYPE html>" in body
-        assert "<h1>" in body and "<h2>" in body
-        assert "<table>" in body and "<th>" in body
+        assert "<h1>" in body
+        assert "<h2>" in body
+        assert "<table>" in body
+        assert "<th>" in body
         assert "<strong>" in body
         # No leftover raw Markdown markers from the source document
         assert "| Gegeven |" not in body

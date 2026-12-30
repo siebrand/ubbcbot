@@ -100,7 +100,7 @@ class TestPeriodCode:
 
 class TestSplitTrailingPeriod:
     @pytest.mark.parametrize(
-        "args, expected",
+        ("args", "expected"),
         [
             (["jan"], (["jan"], [])),
             (["jan", "jansen", "2025"], (["jan", "jansen"], ["2025"])),

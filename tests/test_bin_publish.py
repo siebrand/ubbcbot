@@ -126,7 +126,8 @@ class TestBuying:
         announced = [i for i, e in enumerate(FakeTelegram.events) if e[0] == "announce"]
         to_group = [i for i, e in enumerate(FakeTelegram.events) if e[0] == "message" and e[1] == GROUP_ID]
         assert FakeTelegram.events[announced[0]] == ("announce", offer.offer_id, 1)  # the order exists already
-        assert len(to_group) == 1 and to_group[0] > announced[0]
+        assert len(to_group) == 1
+        assert to_group[0] > announced[0]
         assert "Anna" in FakeTelegram.events[to_group[0]][2]
 
     def test_the_customer_is_told_with_the_rule_and_that_it_is_final(self, db, offers):
@@ -158,7 +159,8 @@ class TestBuying:
 
         summaries = [m for m in messages_to(ADMIN_ID) if m.startswith("🛒")]
         assert len(summaries) == 1
-        assert "• Anna — 2×" in summaries[0] and "• Bert — 1×" in summaries[0]
+        assert "• Anna — 2×" in summaries[0]
+        assert "• Bert — 1×" in summaries[0]
         assert offers._t("bin_summary_short", ADMIN_ID) not in summaries[0]
 
     def test_a_paused_customer_buys_nothing_and_is_not_named(self, db, offers):
@@ -373,9 +375,11 @@ class TestLeftOut:
 
         publish(offers, offer)
 
-        assert messages_to(-1) == [] and messages_to(104) == []
+        assert messages_to(-1) == []
+        assert messages_to(104) == []
         summary = next(m for m in messages_to(ADMIN_ID) if m.startswith("🛒"))
-        assert "Gast" in summary and "Admin" in summary  # left out, named
+        assert "Gast" in summary
+        assert "Admin" in summary
         assert "Kees" not in summary  # not approved: would not have bought anyway
         assert all(markup is None for *_, markup in self.events_to(ADMIN_ID))  # no order button for the admin
 

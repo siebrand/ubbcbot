@@ -66,8 +66,10 @@ class TestTopCustomers:
         assert result == {"status": "success"}
         report = text(env)
         assert report.index("Piet P") < report.index("Jan J")
-        assert "Jansen" not in report and "Puk" not in report  # never the full last name
-        assert "25.50" in report and "15.00" in report
+        assert "Jansen" not in report
+        assert "Puk" not in report
+        assert "25.50" in report
+        assert "15.00" in report
         assert "€40.50" in report  # the total
         env.handler._send_message.assert_called_with(ADMIN_ID, sent(env)[-1], parse_mode="HTML")
 
@@ -119,7 +121,8 @@ class TestTopCustomers:
         env.handler.handle_report_top_customers(ADMIN_ID, [])
 
         report = text(env)
-        assert "10. " in report and "11. " not in report
+        assert "10. " in report
+        assert "11. " not in report
         assert "Klanten: 12" in report
         assert "staat in de lijst" not in report
         assert "Top 10: €75.00, 96.2% van het totaal" in report  # 3 + 4 + … + 12 of 1 + 2 + … + 12 = 78
@@ -148,7 +151,8 @@ class TestTopCustomers:
         assert env.handler.handle_report_top_customers(ADMIN_ID, []) == {"status": "success"}
 
         report = text(env)
-        assert "Piet P" not in report and "500.00" not in report
+        assert "Piet P" not in report
+        assert "500.00" not in report
         assert "€10.00" in report  # the total
         assert "Klanten: 1" in report
 
@@ -164,11 +168,15 @@ class TestTopCustomers:
         assert env.handler.handle_report_top_customers(ADMIN_ID, ["2025", word]) == {"status": "success"}
 
         report = text(env)
-        assert "Jan" not in report and "Piet P" not in report
-        assert "abcdef12" not in report and "verwijderde klant" not in report
+        assert "Jan" not in report
+        assert "Piet P" not in report
+        assert "abcdef12" not in report
+        assert "verwijderde klant" not in report
         shown = [name for name in ANON_NAMES if name in report]
         assert len(shown) == 3
-        assert "25.50" in report and "€40.50" in report and "Klanten: 3" in report
+        assert "25.50" in report
+        assert "€40.50" in report
+        assert "Klanten: 3" in report
         assert env.db.get_events_by_type.call_args.args[1].year == 2025  # the word is not read as a period
 
     def test_anon_names_differ_between_runs(self, env):
@@ -251,7 +259,8 @@ class TestSalesByPeriod:
         env.handler.handle_report_sales_by_period(ADMIN_ID, ["day", "2026-01-01", "paid"])
 
         event_type, start, _ = env.db.get_events_by_type.call_args.args
-        assert event_type == "PAYMENT_RECEIVED" and start.month == 1
+        assert event_type == "PAYMENT_RECEIVED"
+        assert start.month == 1
 
     def test_days_over_a_long_period_list_only_days_with_sales(self, env):
         env.db.get_events_by_type.return_value = [payment("c1", "20", datetime(2025, 6, 2, 12, tzinfo=UTC))]
@@ -407,13 +416,15 @@ class TestCustomerReport:
         assert env.handler.handle_report_customer(ADMIN_ID, ["jantje", "2025"]) == {"status": "success"}
 
         report = text(env)
-        assert "Klantrapport: Jan J" in report and "Jansen" not in report
+        assert "Klantrapport: Jan J" in report
+        assert "Jansen" not in report
         assert re.search(r"feb 2025\s+1× €\s+12\.50", report)  # the order event is not a payment
         assert re.search(r"mei 2025\s+1× €\s+7\.50", report)
         assert "Totaal betaald: <b>€20.00</b> (2×)" in report
         assert "Openstaand bedrag (nu): <b>€15.25</b> (2 " in report
         customer_id, start, end = env.db.get_order_history_by_customer.call_args.args
-        assert customer_id == jan.customer_id and start.year == end.year == 2025
+        assert customer_id == jan.customer_id
+        assert start.year == end.year == 2025
         env.db.get_orders_by_customer.assert_called_once_with(jan.customer_id, strict=True)
 
     def test_the_open_amount_is_what_is_left_to_pay_after_credit(self, env):

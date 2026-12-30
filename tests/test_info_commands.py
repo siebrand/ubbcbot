@@ -167,7 +167,8 @@ class TestListOffersForTheAdmin:
         env.handler.handle_list_offers(CHAT, ADMIN_ID, ["help"])
 
         text = sent(env)
-        assert "/list_offers help" in text and "/list_offers archived" in text
+        assert "/list_offers help" in text
+        assert "/list_offers archived" in text
         assert last_call(env).kwargs == {}
 
     def test_no_offers_at_all(self, env):
@@ -290,7 +291,8 @@ class TestListOffersPagination:
         many.handler.handle_list_offers(CHAT, CUSTOMER_ID, args, page=2)
 
         text = sent(many)
-        assert " - Page 2/3" in text and "Pagina" not in text
+        assert " - Page 2/3" in text
+        assert "Pagina" not in text
 
     def test_the_admin_filter_is_kept_in_the_page_buttons(self, many):
         many.handler.handle_list_offers(CHAT, ADMIN_ID, ["active"], page=1)
@@ -345,7 +347,8 @@ class TestViewOffer:
         env.handler.handle_view_offer(CHAT, ADMIN_ID, ["3"])
 
         text = sent(env)
-        assert "Brouwerij" in text and "24" in text
+        assert "Brouwerij" in text
+        assert "24" in text
         assert self.buttons(env) == ["order_3_1", "order_3_2", "view_offer_3_edit"]
 
     def test_the_admin_can_view_it_as_a_customer(self, env, offer):
@@ -466,7 +469,8 @@ class TestViewOffer:
         env.handler.handle_view_offer(CHAT, CUSTOMER_ID, ["3"])
 
         media = env.handler._send_media_group.call_args.args[1]
-        assert len(media) == 10 and media[0] == {"type": "photo", "media": "https://example.com/0.jpg"}
+        assert len(media) == 10
+        assert media[0] == {"type": "photo", "media": "https://example.com/0.jpg"}
 
     def test_s3_images_are_sent_presigned(self, env, offer):
         s3_url = "https://ubbc-bot-test-images.s3.amazonaws.com/offers/3/a.jpg"
@@ -487,7 +491,8 @@ class TestViewOffer:
         env.handler.handle_view_offer(CHAT, user, ["3"])
 
         text = sent(env)
-        assert "Bier &amp; Co &lt;3" in text and "Bier & Co" not in text
+        assert "Bier &amp; Co &lt;3" in text
+        assert "Bier & Co" not in text
         assert "<De Molen>" not in text
         assert "<b>Lekker</b> fris" in text
 
@@ -544,7 +549,9 @@ class TestStartAndHelp:
         env.handler.handle_help(CHAT, CUSTOMER_ID)
 
         for text in [c.args[1] for c in env.handler._send_message.call_args_list]:
-            assert "/admin" not in text and "/list_boxes" not in text and "👑" not in text
+            assert "/admin" not in text
+            assert "/list_boxes" not in text
+            assert "👑" not in text
 
     @pytest.mark.parametrize("language", ["nl", "en"])
     def test_the_admin_gets_a_block_of_their_own(self, env, language):
@@ -555,7 +562,8 @@ class TestStartAndHelp:
 
         text = sent(env)
         assert text == texts["welcome_ubbc"] + texts["help_admin_block"] + texts["admin_sections_available"]
-        assert "/admin" in text and "/list_boxes" not in text
+        assert "/admin" in text
+        assert "/list_boxes" not in text
 
     def test_start_with_a_section_shows_that_section(self, env):
         env.handler.handle_start(CHAT, CUSTOMER_ID, ["orders"])
@@ -605,7 +613,8 @@ class TestStartAndHelp:
         env.handler.handle_help(CHAT, CUSTOMER_ID, ["bier"])
 
         text = sent(env)
-        assert "bier" in text and "general, orders, all" in text
+        assert "bier" in text
+        assert "general, orders, all" in text
         assert "reports" not in text
 
 
@@ -645,7 +654,8 @@ class TestFomoInTheGroupsOfTheOverview:
 
         fomo.handler.handle_fomo(CHAT, CUSTOMER_ID)
 
-        assert "<b>IPA AND SUCH</b>" in sent(fomo) and "<b>DARK</b>" in sent(fomo)
+        assert "<b>IPA AND SUCH</b>" in sent(fomo)
+        assert "<b>DARK</b>" in sent(fomo)
 
     def test_a_long_list_is_split_between_lines(self, fomo):
         fomo.db.list_offers.side_effect = lambda: [

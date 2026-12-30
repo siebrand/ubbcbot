@@ -125,7 +125,9 @@ class TestOrderFor:
         assert len(sent_to(telegram, GROUP_ID)) == 1  # the group sees the order
         [confirmation] = sent_to(telegram, ADMIN_ID)  # one message for the admin, not two
         [order] = db.get_orders_by_customer(jan.customer_id)
-        assert "Jan" in confirmation and order.order_id[:8] in confirmation and "Pils" in confirmation
+        assert "Jan" in confirmation
+        assert order.order_id[:8] in confirmation
+        assert "Pils" in confirmation
 
     def test_a_guest_is_never_messaged_and_its_order_not_announced(self, db, placement, telegram):
         add_customer(db, -1, "Gast", is_guest=True)

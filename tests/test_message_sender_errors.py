@@ -39,8 +39,10 @@ class TestSendFromAdmin:
     def test_an_error_is_reported_and_logged_by_its_type_only(self, caplog):
         result = self.send(RuntimeError(SECRET), caplog)
 
-        assert result["success"] is False and result["error"] == "RuntimeError"
-        assert SECRET not in caplog.text and "RuntimeError" in caplog.text
+        assert result["success"] is False
+        assert result["error"] == "RuntimeError"
+        assert SECRET not in caplog.text
+        assert "RuntimeError" in caplog.text
 
     def test_a_user_not_in_the_contacts_is_named_as_such(self, caplog):
         result = self.send(ValueError("Could not find the input entity for PeerUser(user_id=42)"), caplog)

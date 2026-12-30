@@ -56,7 +56,7 @@ def test_a_second_run_after_a_stop_halfway_finishes_the_job(db):
 
 
 @pytest.mark.parametrize(
-    "args, error",
+    ("args", "error"),
     [
         (("XX", "BTC"), "0 suppliers are named 'XX'"),
         (("HS", "OT"), "another supplier is already named 'OT'"),
@@ -78,7 +78,8 @@ def test_without_yes_it_asks_and_stops_on_no(db, monkeypatch, capsys):
     assert rename_supplier.main(["test", "HS", "BTC"]) == 0
 
     out = capsys.readouterr().out
-    assert "1      draft" in out and "Aborted" in out
+    assert "1      draft" in out
+    assert "Aborted" in out
     assert db.get_supplier("hs").name == "HS"
 
 

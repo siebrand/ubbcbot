@@ -73,8 +73,11 @@ class TestHtmlCustomerName:
         name = handler._html_customer_name(_customer(last_name="O'Neil"))
 
         assert name.startswith("&lt;b&gt;Bob&lt;/b&gt;")
-        assert "&quot;co&quot;" in name and "&amp;" in name and "O&#x27;Neil" in name
-        assert "<" not in name and ">" not in name
+        assert "&quot;co&quot;" in name
+        assert "&amp;" in name
+        assert "O&#x27;Neil" in name
+        assert "<" not in name
+        assert ">" not in name
 
     def test_joins_first_and_last_name(self, handler):
         assert handler._html_customer_name(_customer(first_name="Jan", last_name="de Vries")) == "Jan de Vries"
@@ -134,7 +137,8 @@ class TestGroupOrderNotification:
 
         group_message = handler._send_order_notification_to_group.call_args.args[0]
         admin_calls = [c for c in handler._send_message.call_args_list if c.args[0] == ADMIN_ID]
-        assert len(admin_calls) == 1 and admin_calls[0].kwargs["parse_mode"] == "HTML"
+        assert len(admin_calls) == 1
+        assert admin_calls[0].kwargs["parse_mode"] == "HTML"
         for message in (group_message, admin_calls[0].args[1]):
             _assert_name_is_inert(message)
 

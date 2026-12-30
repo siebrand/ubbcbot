@@ -458,7 +458,8 @@ class TestDeleteOffer:
 
         assert handler.handle_delete_offer(ADMIN_ID, ["7", "99", "8"]) == {"status": "success"}
 
-        assert db.get_offer(7) is None and db.get_offer(8) is None
+        assert db.get_offer(7) is None
+        assert db.get_offer(8) is None
 
     def test_without_ids(self, db, handler):
         assert handler.handle_delete_offer(ADMIN_ID, []) == {"status": "invalid_args"}

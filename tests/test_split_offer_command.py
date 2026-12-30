@@ -108,7 +108,8 @@ class TestThePreview:
 
         text = last_text(handler)
         assert "Duo &lt;A+B&gt;" in text
-        assert "&lt;Piet&gt;" in text and "<Piet>" not in text
+        assert "&lt;Piet&gt;" in text
+        assert "<Piet>" not in text
         assert handler._t("split_preview_line", ADMIN_ID, name="Jan", units=6) in text
         assert buttons(handler) == ["split_go_12", "split_no_12"]
         assert db.get_offer(57) is None

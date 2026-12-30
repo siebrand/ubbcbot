@@ -81,7 +81,7 @@ class TestCallbackRouting:
 
     # Test 1: Admin Panel Callbacks
     @pytest.mark.parametrize(
-        "callback_data,expected_method",
+        ("callback_data", "expected_method"),
         [
             ("admin:main", "handle_admin"),
             ("admin:workflow", "handle_admin_workflow"),
@@ -100,7 +100,7 @@ class TestCallbackRouting:
 
     # Test 2: Command Callbacks with New Names
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("cmd:create_supplier", "supplier", "handle_create_supplier"),
             ("cmd:update_supplier", "supplier", "handle_list_suppliers"),
@@ -147,7 +147,7 @@ class TestCallbackRouting:
 
     # Test 3: Pagination Callbacks - New Multi-Word Commands
     @pytest.mark.parametrize(
-        "callback_data,expected_page",
+        ("callback_data", "expected_page"),
         [
             ("page_process_payment_2", 2),
             ("page_process_payment_5", 5),
@@ -163,7 +163,7 @@ class TestCallbackRouting:
 
     # Test 4: Pagination Callbacks - Legacy Support
     @pytest.mark.parametrize(
-        "callback_data,expected_page",
+        ("callback_data", "expected_page"),
         [
             ("page_process_payment_1", 1),
             ("page_process_payment_3", 3),
@@ -179,7 +179,7 @@ class TestCallbackRouting:
 
     # Test 5: Pagination - Standard Single-Word Commands
     @pytest.mark.parametrize(
-        "callback_data,handler,method,expected_page",
+        ("callback_data", "handler", "method", "expected_page"),
         [
             ("page_suppliers_2", "supplier", "handle_list_suppliers", 2),
             ("page_suppliers_active_3", "supplier", "handle_list_suppliers", 3),
@@ -256,7 +256,7 @@ class TestCallbackRouting:
 
     # Test 7a: Cancel Patterns (Phase 2)
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("cancel_order_user_select_customer123", "admin_order", "handle_cancel_order_user_select"),
             ("cancel_order_confirm_order456", "admin_order", "handle_cancel_order_by_id"),
@@ -275,7 +275,7 @@ class TestCallbackRouting:
 
     # Test 7b: Confirm Patterns (Phase 2)
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("confirm_process_wholesale_123_6", "offer", "handle_confirm_process_wholesale"),
             ("confirm_cancel_offer_456", "offer", "handle_confirm_cancel_offer"),
@@ -330,7 +330,7 @@ class TestCallbackRouting:
 
     # Test 10: Export Orders Callbacks
     @pytest.mark.parametrize(
-        "callback_data,expected_filter",
+        ("callback_data", "expected_filter"),
         [
             ("export_orders_active", "active"),
             ("export_orders_cancelled", "cancelled"),
@@ -393,7 +393,7 @@ class TestCallbackRouting:
 
     # Test 15: Keyboard Removal Logic
     @pytest.mark.parametrize(
-        "callback_data,should_keep_keyboard",
+        ("callback_data", "should_keep_keyboard"),
         [
             ("page_suppliers_2", True),  # Pagination keeps keyboard
             ("wd_sup:123", True),  # Wholesale delivery keeps keyboard
@@ -418,7 +418,7 @@ class TestCallbackRouting:
 
     # Test 16: Edit Patterns (Phase 3 Batch A)
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("edit_user_select_customer123", "user", "handle_edit_user_select"),
             ("edit_supplier_select_supplier456", "supplier", "show_edit_interface_by_id"),
@@ -434,7 +434,7 @@ class TestCallbackRouting:
 
     # Test 17: Order Patterns (Phase 3 Batch B)
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("order_for_quantity_cust123_456_5", "admin_order", "handle_create_order_for_quantity_select"),
             ("order_for_other_cust123_456", "admin_order", "handle_create_order_for_other_quantity"),
@@ -451,7 +451,7 @@ class TestCallbackRouting:
 
     # Test 18: Offer/Supplier Patterns (Phase 3 Batch C)
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("wholesale_select_123", "offer", "handle_process_wholesale"),
             ("custom_wholesale_quantity_456", "offer", "handle_custom_wholesale_quantity"),
@@ -469,7 +469,7 @@ class TestCallbackRouting:
 
     # Test 19: User/Status Patterns (Phase 3 Batch D)
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("user_orders_select_cust123", "admin_order", "handle_list_user_orders_select"),
             ("user_status_select_cust456", "user", "handle_user_status_select"),
@@ -484,7 +484,7 @@ class TestCallbackRouting:
 
     # Test 20: Audit Patterns (Phase 3 Batch E)
     @pytest.mark.parametrize(
-        "callback_data,method",
+        ("callback_data", "method"),
         [
             ("audit_offer_123", "execute_audit_offer"),
             ("audit_fill_boxes_123_5", "execute_fill_boxes"),
@@ -502,7 +502,7 @@ class TestCallbackRouting:
 
     # Test 21: Delivery/Export Patterns (Phase 3 Batch F)
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("export_orders_active", "admin_order", "handle_export_orders_callback"),
             ("start_send_overviews", "delivery_overview", "start_send_overviews"),
@@ -541,7 +541,7 @@ class TestCallbackRouting:
 
     # Test 22: Navigation Patterns (Phase 3 Batch G - FINAL)
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("back_to_supplier_list", "supplier", "handle_list_suppliers"),
             ("process_wholesale", "offer", "handle_process_wholesale"),
@@ -562,7 +562,7 @@ class TestCallbackRouting:
 
     # Test 24: Admin-only callbacks are rejected for non-admins, before routing
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("approve_user_customer123", "user", "handle_approve_user_by_id"),
             ("reject_user_customer123", "user", "handle_reject_user_by_id"),
@@ -601,7 +601,7 @@ class TestCallbackRouting:
     # Test 25: Unapproved users cannot use customer callbacks either
     @pytest.mark.parametrize("status", ["unauthorized", "rejected"])
     @pytest.mark.parametrize(
-        "callback_data,method",
+        ("callback_data", "method"),
         [
             ("order_123_2", "handle_create_order"),
             ("confirm_order_123_2", "handle_confirm_order"),
@@ -633,7 +633,7 @@ class TestCallbackRouting:
 
     # Test 26: Customer callbacks still work for approved customers
     @pytest.mark.parametrize(
-        "callback_data,handler,method",
+        ("callback_data", "handler", "method"),
         [
             ("view_offer_123", "info", "handle_view_offer"),
             ("page_list_offers_2", "info", "handle_list_offers"),
