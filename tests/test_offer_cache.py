@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
-import time
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 from models.entities import Offer
@@ -78,29 +78,21 @@ class TestOfferCache:
         # Database should be called twice
         assert self.mock_db._list_offers_uncached.call_count == 2
 
-    def test_cache_ttl_expiration(self):
+    def test_cache_ttl_expiration(self, monkeypatch):
         """Test cache expires after TTL"""
-        # Temporarily reduce TTL for testing
-        original_ttl = OfferCache._ttl
-        OfferCache._ttl = 1  # 1 second
+        now = [1000.0]
+        monkeypatch.setattr("services.offer_cache.time", SimpleNamespace(time=lambda: now[0]))
+        monkeypatch.setattr(OfferCache, "_ttl", 60)
 
-        try:
-            # First call - cache miss
-            offers1 = OfferCache.get_offers(self.mock_db)
+        offers1 = OfferCache.get_offers(self.mock_db)
+        now[0] += 59
+        assert OfferCache.get_offers(self.mock_db) is offers1  # still valid just before the TTL
 
-            # Wait for TTL to expire
-            time.sleep(1.1)
+        now[0] += 1
+        offers2 = OfferCache.get_offers(self.mock_db)
 
-            # Second call - cache expired, should fetch again
-            offers2 = OfferCache.get_offers(self.mock_db)
-
-            # Should be different objects
-            assert offers1 is not offers2
-            # Database should be called twice
-            assert self.mock_db._list_offers_uncached.call_count == 2
-        finally:
-            # Restore original TTL
-            OfferCache._ttl = original_ttl
+        assert offers1 is not offers2
+        assert self.mock_db._list_offers_uncached.call_count == 2
 
     def test_cache_returns_empty_list_on_error(self):
         """Test cache handles database errors gracefully"""
