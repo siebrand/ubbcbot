@@ -40,10 +40,8 @@ class Clock:
 
 
 @pytest.fixture(autouse=True)
-def reset_throttle():
-    ExportExpiryService._last_sweep = 0.0
-    yield
-    ExportExpiryService._last_sweep = 0.0
+def reset_throttle(monkeypatch):
+    monkeypatch.setattr(ExportExpiryService, "_last_sweep", 0.0)
 
 
 @pytest.fixture
@@ -173,29 +171,29 @@ class TestSweep:
 
 
 class TestThrottle:
-    def test_repeated_sweeps_within_the_interval_are_skipped(self, service, db, delete, clock):
+    def test_repeated_sweeps_within_the_interval_are_skipped(self, service, db, delete, clock, monkeypatch):
         service.track(ADMIN_ID, 555)
         clock.now = NOW + EXPORT_LIFETIME_SECONDS
         assert service.sweep() == 1
         service.track(ADMIN_ID, 556)
         clock.now += EXPORT_LIFETIME_SECONDS  # 556 is expired now, but the previous sweep was just a moment ago
-        ExportExpiryService._last_sweep = clock.now - (SWEEP_INTERVAL_SECONDS - 1)
+        monkeypatch.setattr(ExportExpiryService, "_last_sweep", clock.now - (SWEEP_INTERVAL_SECONDS - 1))
 
         assert service.sweep() == 0
 
         assert len(_rows(db)) == 1
 
-    def test_sweep_runs_again_after_the_interval(self, service, db, clock):
+    def test_sweep_runs_again_after_the_interval(self, service, db, clock, monkeypatch):
         service.track(ADMIN_ID, 555)
         clock.now = NOW + EXPORT_LIFETIME_SECONDS
-        ExportExpiryService._last_sweep = clock.now - SWEEP_INTERVAL_SECONDS
+        monkeypatch.setattr(ExportExpiryService, "_last_sweep", clock.now - SWEEP_INTERVAL_SECONDS)
 
         assert service.sweep() == 1
 
-    def test_force_ignores_the_throttle(self, service, clock):
+    def test_force_ignores_the_throttle(self, service, clock, monkeypatch):
         service.track(ADMIN_ID, 555)
         clock.now = NOW + EXPORT_LIFETIME_SECONDS
-        ExportExpiryService._last_sweep = clock.now
+        monkeypatch.setattr(ExportExpiryService, "_last_sweep", clock.now)
 
         assert service.sweep(force=True) == 1
 

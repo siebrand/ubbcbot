@@ -48,10 +48,8 @@ FILES = {
 
 
 @pytest.fixture(autouse=True)
-def reset_throttle():
-    ExportExpiryService._last_sweep = 0.0
-    yield
-    ExportExpiryService._last_sweep = 0.0
+def reset_throttle(monkeypatch):
+    monkeypatch.setattr(ExportExpiryService, "_last_sweep", 0.0)
 
 
 @pytest.fixture
