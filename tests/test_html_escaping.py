@@ -7,7 +7,7 @@ whole message, and markup in it could inject formatting or a link into the group
 import re
 from html.parser import HTMLParser
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 import pytest
 
@@ -18,6 +18,7 @@ from handlers.base_handler import BaseHandler
 from handlers.customer.info_commands import InfoCommands
 from handlers.customer.order_commands import CustomerOrderCommands
 from models.entities import Customer, Offer, OfferStatus
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 EVIL = '<b>Bob</b> <a href="https://evil.example">click</a> & "co"'
@@ -163,7 +164,7 @@ class TestDeliveryOverviewAdminMessages:
 class TestPaymentReminderToGuest:
     def test_the_admin_copy_for_a_guest_is_escaped(self):
         guest = _customer(is_guest=True)
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_customer.return_value = guest
         db.get_orders_by_customer.return_value = [SimpleNamespace(status="awaiting_payment", payment_link=None)]
         db.get_payment_link.return_value = "https://pay.example"
@@ -181,7 +182,7 @@ class TestPaymentReminderToGuest:
 
 class TestCancelConfirmation:
     def test_the_customer_name_in_the_html_confirmation_is_escaped(self):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_box.return_value = SimpleNamespace(current_quantity=1, max_capacity=12, status="open")
         db.get_offer.return_value = Offer(offer_id=7, name="Pils")
         handler = OrderCancellation(db, ADMIN_ID, "test", "token")
@@ -203,7 +204,7 @@ class TestCancelConfirmation:
         _assert_name_is_inert(call.args[1])
 
     def test_a_customer_without_a_name_shows_unknown_not_none(self):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_box.return_value = SimpleNamespace(current_quantity=1, max_capacity=12, status="open")
         db.get_offer.return_value = Offer(offer_id=7, name="Pils")
         handler = OrderCancellation(db, ADMIN_ID, "test", "token")
@@ -226,7 +227,7 @@ class TestCancelConfirmation:
 class TestFomoForAnotherCustomer:
     @pytest.fixture
     def handler(self):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.list_offers.return_value = [Offer(offer_id=7, name="Pils", status=OfferStatus.ACTIVE.value)]
         db.get_orders_by_customer.return_value = []
         handler = InfoCommands(db, ADMIN_ID, "test", "token")

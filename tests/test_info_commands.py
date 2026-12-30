@@ -8,13 +8,14 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.admin.offer_commands import OfferCommands
 from handlers.customer.info_commands import InfoCommands
 from models.entities import Box, Customer, Offer, OfferStatus, Order
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 CUSTOMER_ID = 4242
@@ -45,7 +46,7 @@ ORDERS = [
 
 @pytest.fixture
 def env():
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.list_offers.side_effect = lambda: list(OFFERS)
     db.get_all_boxes.return_value = BOXES
     db.get_all_orders.return_value = ORDERS

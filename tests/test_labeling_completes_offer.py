@@ -1,11 +1,12 @@
 """The last box labeled completes a sold-out offer, and its announcements lose their order buttons"""
 
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.admin.labeling_completion_handler import LabelingCompletionHandler
 from models.entities import Box, BoxStatus, Offer, OfferStatus, Order, OrderStatus
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 BOX_ID = "abcdef12-0000-4000-8000-000000000000"
@@ -13,7 +14,7 @@ BOX_ID = "abcdef12-0000-4000-8000-000000000000"
 
 @pytest.fixture
 def db():
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_offer.return_value = Offer(offer_id=7, name="Pils", status=OfferStatus.SOLD_OUT.value)
     # The box to label is found; after labeling no box has orders left to label
     db.get_boxes_by_offer_with_ready_orders.side_effect = [[Box(box_id=BOX_ID, offer_id=7)], [], []]

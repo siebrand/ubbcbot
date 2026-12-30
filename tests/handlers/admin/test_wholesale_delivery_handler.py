@@ -5,10 +5,11 @@ Every handler must return a result dict.
 
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import create_autospec, patch
 
 from handlers.admin.wholesale_delivery_handler import WholesaleDeliveryHandler
 from models.entities import DeliveryAction
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 CHAT_ID = 1
@@ -17,7 +18,7 @@ BOX_ID = "abcdef12-0000-0000-0000-000000000000"
 
 class WholesaleDeliveryHandlerTestBase(unittest.TestCase):
     def setUp(self):
-        self.db = Mock()
+        self.db = create_autospec(DynamoDBService, instance=True)
         self.handler = WholesaleDeliveryHandler(self.db, ADMIN_ID, "test", "test_token")
         self.box = SimpleNamespace(box_id=BOX_ID)
         self.db.get_boxes_by_offer_with_orders.return_value = [self.box]

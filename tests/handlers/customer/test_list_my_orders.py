@@ -3,17 +3,18 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 from handlers.customer.info_commands import InfoCommands
 from models.entities import Customer, Order, OrderStatus
+from services.database import DynamoDBService
 
 ADMIN_ID = 1
 CUSTOMER = Customer(customer_id="cust-1", telegram_user_id=42, first_name="Jan", last_name="J", language="en")
 
 
 def _handler():
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.return_value = CUSTOMER
     db.get_offer.return_value = SimpleNamespace(name="Pils")
     db.get_orders_by_customer.return_value = [

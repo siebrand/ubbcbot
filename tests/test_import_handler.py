@@ -1,9 +1,10 @@
 import unittest
 from decimal import Decimal
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 from handlers.admin.import_handler import ImportHandler
 from models.entities import AuthorizationStatus, Box, BoxStatus, Customer, Offer, OfferStatus
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 
@@ -12,7 +13,7 @@ class TestImportHandler(unittest.TestCase):
 
     def setUp(self):
         """Set up test fixtures"""
-        self.db = Mock()
+        self.db = create_autospec(DynamoDBService, instance=True)
         self.admin_user_id = ADMIN_ID
         self.environment = "test"
         self.telegram_token = "test_token"

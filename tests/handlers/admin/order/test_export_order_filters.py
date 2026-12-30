@@ -2,12 +2,13 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.admin.order.order_viewing import OrderViewing
 from models.entities import Customer, Order, OrderStatus
+from services.database import DynamoDBService
 
 ADMIN_ID = 1
 ALL = {s.value for s in OrderStatus}
@@ -28,7 +29,7 @@ def _order(status: OrderStatus) -> Order:
 
 def _exported(status_filter: str) -> set[str] | None:
     """The statuses of the exported orders, or None when nothing was exported"""
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.return_value = None
     db.get_customers_by_status.return_value = [Customer(customer_id="cust-1", telegram_user_id=42, first_name="Jan")]
     db.get_orders_by_customer.return_value = [_order(s) for s in OrderStatus]

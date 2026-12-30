@@ -5,11 +5,12 @@ Tests the ACTUAL CallbackHandler code - callback parsing, authorization, and rou
 Complements test_command_routing.py for comprehensive coverage.
 """
 
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from services.callback_handler import CallbackHandler
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 
@@ -19,7 +20,7 @@ class TestCallbackRouting:
     @pytest.fixture
     def mock_db(self):
         """Mock database"""
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_edit_context_by_chat_id.return_value = None
         db.get_customer_by_telegram_id.return_value = Mock(authorization_status="approved", language="nl")
         return db

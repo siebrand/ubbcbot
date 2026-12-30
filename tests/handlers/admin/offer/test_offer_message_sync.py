@@ -1,13 +1,14 @@
 """Tests for the message-edit helper and sync_offer_messages (Step 4)."""
 
 from decimal import Decimal
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, create_autospec, patch
 
 import pytest
 
 from handlers.admin.offer.notifications import NotificationHandler
 from handlers.base_handler import BaseHandler
 from models.entities import NotificationMessage, Offer, OfferStatus
+from services.database import DynamoDBService
 
 
 def _resp(status_code, text="{}"):
@@ -83,7 +84,7 @@ def active_offer():
 
 @pytest.fixture
 def sync_handler(active_offer):
-    db = MagicMock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_offer.return_value = active_offer
     h = NotificationHandler(db, admin_user_id=1, environment="test", telegram_token="t")
     h._get_bot_username = MagicMock(return_value="ubbc_test_bot")

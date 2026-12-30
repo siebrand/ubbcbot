@@ -1,13 +1,14 @@
 """Call sites must log identifiers and lengths, never names, handles or free-text input."""
 
 import logging
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 import pytest
 
 from handlers.admin.offer_commands import OfferCommands
 from handlers.base_handler import BaseHandler
 from services.bot_service import BotService
+from services.database import DynamoDBService
 
 ADMIN_ID = 1
 FIRST_NAME = "Jantje"
@@ -20,7 +21,7 @@ def bot():
     service = BotService.__new__(BotService)
     service.admin_user_id = ADMIN_ID
     service.environment = "test"
-    service.db = Mock()
+    service.db = create_autospec(DynamoDBService, instance=True)
     service.db.mark_update_processed.return_value = True
     service.db.get_customer_by_telegram_id.return_value = Mock()
     service.command_router = Mock()

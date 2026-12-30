@@ -6,12 +6,13 @@ a username used to raise inside the router, where the exception was swallowed an
 """
 
 import json
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 import pytest
 
 from handlers.admin.test_commands import TestCommands as SetupDataCommands
 from models.entities import AuthorizationStatus, Customer
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 CHAT_ID = ADMIN_ID
@@ -65,7 +66,7 @@ def handler():
         AuthorizationStatus.UNAUTHORIZED.value: [CAREL_PENDING],
         AuthorizationStatus.REJECTED.value: [DIRK_REJECTED],
     }
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customers_by_status.side_effect = lambda status: customers.get(status, [])
     db.get_customer_by_telegram_id.return_value = None  # the admin has no language of their own: Dutch
     with patch("handlers.admin.test_commands.boto3.client"):

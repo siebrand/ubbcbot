@@ -2,9 +2,10 @@
 which is how the real values look."""
 
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 from services.callback_handler import CallbackHandler
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 CHAT_ID = 123
@@ -12,7 +13,7 @@ CHAT_ID = 123
 
 class TestEditOrderCallbackDispatch(unittest.TestCase):
     def setUp(self):
-        self.db = Mock()
+        self.db = create_autospec(DynamoDBService, instance=True)
         self.handler = CallbackHandler(self.db, ADMIN_ID, "test", "token", handlers={}, media_handler=Mock())
         self.editing = Mock()
         self.handler.handlers = {"admin_order": Mock(editing=self.editing)}

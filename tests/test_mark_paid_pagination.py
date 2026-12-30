@@ -1,10 +1,11 @@
 from decimal import Decimal
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.admin.order.order_status import OrderStatusManagement
 from models.entities import AuthorizationStatus, Customer, Order, OrderStatus
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 
@@ -13,7 +14,7 @@ class TestMarkPaidPagination:
 
     @pytest.fixture
     def mock_db(self):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_customers_by_status = Mock()
         db.get_orders_by_customer = Mock()
 

@@ -3,12 +3,13 @@
 import re
 from dataclasses import replace
 from decimal import Decimal
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.admin.import_handler import ImportHandler
 from models.entities import AuthorizationStatus, Customer, Offer, OfferStatus
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 CHAT_ID = ADMIN_ID
@@ -61,7 +62,7 @@ def _csv(*usernames: str) -> bytes:
 
 @pytest.fixture
 def handler():
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_edit_context_by_chat_id.return_value = Mock(edit_type="import_csv", context_id="ctx")
     db.get_offer.return_value = Offer(
         offer_id=7, name="Pils", price_per_unit=Decimal("2.50"), status=OfferStatus.IMPORT.value

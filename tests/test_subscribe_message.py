@@ -3,12 +3,13 @@
 The text must read as Dutch, say what happens, and name the command to undo it (which must exist for customers).
 """
 
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.customer.info_commands import InfoCommands
 from models.entities import AuthorizationStatus, Customer
+from services.database import DynamoDBService
 from services.routing.command_table import COMMAND_ROUTES
 from tests.constants import ADMIN_ID
 
@@ -28,7 +29,7 @@ def customer():
 
 @pytest.fixture
 def handler(customer):
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.return_value = customer
     db.update_customer.return_value = True
     handler = InfoCommands(db, ADMIN_ID, "prod", "token")

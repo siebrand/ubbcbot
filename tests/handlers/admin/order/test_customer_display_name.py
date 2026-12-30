@@ -10,12 +10,13 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import Mock, patch
+from unittest.mock import create_autospec, patch
 
 from handlers.admin.order.base_order_handler import BaseOrderHandler
 from handlers.admin.order.order_cancellation import OrderCancellation
 from handlers.admin.order.order_placement import OrderPlacement
 from models.entities import Customer, OfferStatus, Order
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 # (label, first_name, last_name)
@@ -57,7 +58,7 @@ class CustomerDisplayNameTestBase(unittest.TestCase):
     handler_class: Any = None
 
     def setUp(self):
-        self.db = Mock()
+        self.db = create_autospec(DynamoDBService, instance=True)
         self.handler = self.handler_class(self.db, ADMIN_ID, "test", "test_token")
         self.unknown = self.handler._t("unknown", user_id=None)
 

@@ -7,12 +7,13 @@ can later be edited on a status/content change.
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
 from handlers.admin.offer.notifications import NotificationHandler
 from models.entities import NotificationMessage, Offer, OfferStatus
+from services.database import DynamoDBService
 
 
 @pytest.fixture
@@ -28,7 +29,7 @@ def offer():
 
 @pytest.fixture
 def handler():
-    db = MagicMock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.create_notification_message.return_value = True
     h = NotificationHandler(db, admin_user_id=1, environment="test", telegram_token="t")
     h._get_bot_username = MagicMock(return_value="ubbc_test_bot")

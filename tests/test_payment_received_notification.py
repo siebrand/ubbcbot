@@ -2,10 +2,11 @@
 
 import json
 from decimal import Decimal
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 from handlers.admin.delivery_overview_handler import DeliveryOverviewHandler
 from models.entities import AuthorizationStatus, Customer, Order, OrderStatus
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 
@@ -16,7 +17,7 @@ def test_the_amount_received_is_that_of_the_orders_that_were_marked_paid():
         first_name="Jan",
         authorization_status=AuthorizationStatus.APPROVED.value,
     )
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer.return_value = customer
     db.get_customer_by_telegram_id.return_value = None
     db.get_orders_by_customer.return_value = [
@@ -48,7 +49,7 @@ def test_the_pickup_location_is_escaped_in_the_html_message():
         location="Kerkstraat 1 <achterom> & schuur",
         authorization_status=AuthorizationStatus.APPROVED.value,
     )
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer.return_value = customer
     db.get_customer_by_telegram_id.return_value = None  # no language chosen: Dutch
     db.get_orders_by_customer.return_value = [

@@ -1,11 +1,12 @@
 """The admin's notification of a new customer awaiting approval: text, buttons and the translations it needs."""
 
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.base_handler import BaseHandler
 from services.bot_service import BotService
+from services.database import DynamoDBService
 from services.translator import text
 from tests.constants import ADMIN_ID
 
@@ -17,7 +18,7 @@ def bot():
     service = BotService.__new__(BotService)
     service.admin_user_id = ADMIN_ID
     service.environment = "test"
-    service.db = Mock()
+    service.db = create_autospec(DynamoDBService, instance=True)
     service.db.get_customer_by_telegram_id.return_value = Mock(language="en")
     service.base_handler = BaseHandler(service.db, ADMIN_ID, "test", "token")
     service.base_handler._send_message = Mock(return_value={"success": True})

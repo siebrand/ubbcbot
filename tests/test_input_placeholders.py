@@ -1,6 +1,6 @@
 """Prompts that ask the admin to type an answer: the context is stored and the hint in the input field is translated."""
 
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 import pytest
 
@@ -9,12 +9,13 @@ from handlers.admin.order.order_placement import OrderPlacement
 from handlers.base_handler import BaseHandler
 from models.entities import Customer
 from services.callback_handler import CallbackHandler
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 
 @pytest.fixture
 def db():
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.return_value = None  # the admin has no customer record: Dutch
     db.get_edit_context_by_chat_id.return_value = None
     db.cleanup_old_edit_contexts.return_value = 0

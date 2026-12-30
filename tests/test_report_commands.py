@@ -5,12 +5,13 @@ import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.admin.report_commands import MESSAGE_LIMIT, NAME_WIDTH, ReportCommands
 from models.entities import Customer, Order
+from services.database import DynamoDBService
 from services.reporting import ANON_NAMES, EXCLUDED_CUSTOMER_IDS, TOP_CUSTOMERS_LIMIT
 from tests.constants import ADMIN_ID
 
@@ -29,7 +30,7 @@ def customer(customer_id, first_name, last_name=None, username=None):
 
 @pytest.fixture
 def env():
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.return_value = None  # the admin has no customer record: Dutch
     db.get_events_by_type.return_value = []
     db.get_order_history_by_customer.return_value = []

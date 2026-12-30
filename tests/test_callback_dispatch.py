@@ -12,12 +12,13 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, create_autospec
 
 import pytest
 from handler_classes import handler_mock_spec
 
 from services.callback_handler import CallbackHandler
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 from utils.pagination import PaginationUtils
 
@@ -108,7 +109,7 @@ def C(key: str, *calls) -> Calls:
 def make_env(approved: bool = True):
     # A mock that only has the methods of the real class: a route to a method that does not exist fails here
     handlers = {key: Mock(name=key, spec=handler_mock_spec(key)) for key in HANDLER_KEYS}
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     status = "approved" if approved else "unauthorized"
     db.get_customer_by_telegram_id.return_value = Mock(authorization_status=status, language="nl")
     db.get_customer.return_value = CUSTOMER_OBJ

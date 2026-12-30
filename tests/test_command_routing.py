@@ -5,12 +5,13 @@ Tests the ACTUAL CommandRouter code - command parsing, authorization logic, and 
 This establishes baseline before any refactoring.
 """
 
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from models.entities import AuthorizationStatus, Customer
 from services.command_router import CommandRouter
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 
@@ -20,7 +21,7 @@ class TestCommandRouting:
     @pytest.fixture
     def mock_db(self):
         """Mock database - returns approved customer by default"""
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         customer = Customer(
             customer_id="1",
             telegram_user_id=12345,

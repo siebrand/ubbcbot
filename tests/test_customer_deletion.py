@@ -1,7 +1,7 @@
 """Customer deletion (/delete_user): blockers, confirmation flow, data retention and authorization."""
 
 from decimal import Decimal
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
@@ -394,7 +394,7 @@ class TestAuthorizationAndRouting:
 
     def test_non_admin_cannot_trigger_the_delete_callback(self):
         handlers = {name: Mock() for name in ("user", "admin_commands", "admin_order", "credit")}
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_customer_by_telegram_id.return_value = Mock(authorization_status="approved", language="nl")
         callback_handler = CallbackHandler(db, ADMIN_ID, "test", "token", handlers, Mock())
         callback_handler._send_message = Mock()
@@ -410,7 +410,7 @@ class TestAuthorizationAndRouting:
         handlers["user"].handle_delete_user_confirm.assert_not_called()
 
     def _router(self, approved_customer=True):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_customer_by_telegram_id.return_value = Mock(authorization_status="approved", language="nl")
         handlers = {"user": Mock(), "info": Mock(), "auth": Mock()}
         return CommandRouter(db, ADMIN_ID, "test", handlers), handlers

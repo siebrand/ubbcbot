@@ -1,10 +1,11 @@
 """The user buttons (edit, status, approve, reject) read the customer of the button, or say that it is gone."""
 
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.admin.user_commands import UserCommands
+from services.database import DynamoDBService
 
 ADMIN_ID = 1
 
@@ -20,7 +21,7 @@ BUTTONS = [
 
 @pytest.fixture
 def handler():
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.return_value = None
     handler = UserCommands(db, ADMIN_ID, "test", "token")
     handler._send_message = Mock(return_value={"success": True})

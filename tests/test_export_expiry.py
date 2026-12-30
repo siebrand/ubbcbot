@@ -2,7 +2,7 @@
 
 import logging
 from decimal import Decimal
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 import pytest
 
@@ -387,7 +387,7 @@ class TestTriggers:
         bot.base_handler.expire_exports.assert_called_once_with()
 
     def test_offer_message_sync_triggers_a_sweep(self):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_offer.return_value = Offer(offer_id=1, name="Pils")
         db.get_notification_messages_by_offer.return_value = []
         db.get_boxes_by_offer.return_value = []

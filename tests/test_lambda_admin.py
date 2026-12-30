@@ -1,10 +1,11 @@
 """The admin is config.ADMIN_USER_ID everywhere (no hard-coded id), and the message Lambda gets the admin's language."""
 
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 import notification_sender
 from handlers.admin.wholesale_delivery_handler import WholesaleDeliveryHandler
 from handlers.base_handler import BaseHandler
+from services.database import DynamoDBService
 
 ADMIN_ID = 4242
 
@@ -31,7 +32,7 @@ def test_the_notification_lambda_uses_the_configured_admin(monkeypatch):
 
 
 def test_the_message_sender_event_carries_the_admins_language():
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.return_value = Mock(language="en")
     handler = BaseHandler(db, ADMIN_ID, "test", "token")
     messages = [{"user_id": 42, "message": "hoi", "from_admin": True}]

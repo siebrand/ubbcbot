@@ -6,7 +6,7 @@ import time
 import zipfile
 from datetime import UTC, datetime
 from decimal import Decimal
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, create_autospec, patch
 
 import pytest
 
@@ -748,7 +748,7 @@ class TestClearDataExport:
 @pytest.mark.usefixtures("telegram_api")
 class TestAuthorization:
     def _router(self, status):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_customer_by_telegram_id.return_value = Mock(authorization_status=status, language="nl")
         handlers = {"data_export": Mock(), "auth": Mock(), "info": Mock()}
         router = CommandRouter(db, ADMIN_ID, "test", handlers)
@@ -771,7 +771,7 @@ class TestAuthorization:
         handlers["data_export"].handle_my_data.assert_not_called()
 
     def test_in_a_group_the_command_is_redirected_in_production(self):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_customer_by_telegram_id.return_value = Mock(authorization_status="approved", language="nl")
         handlers = {"data_export": Mock()}
         router = CommandRouter(db, ADMIN_ID, "prod", handlers)

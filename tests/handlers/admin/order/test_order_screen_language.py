@@ -4,7 +4,7 @@ and payment reminders. Page labels and status names used to be English, or Dutch
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
@@ -12,6 +12,7 @@ from handlers.admin.order.base_order_handler import BaseOrderHandler
 from handlers.admin.order.order_cancellation import OrderCancellation
 from handlers.admin.order.order_status import OrderStatusManagement
 from models.entities import Customer, Order, OrderStatus
+from services.database import DynamoDBService
 
 ADMIN_ID = 1
 CUSTOMER_TELEGRAM_ID = 42
@@ -35,7 +36,7 @@ def _orders(count, status=OrderStatus.PENDING.value):
 
 def _handler(cls, language):
     """A handler whose reader (the admin or the customer) chose ``language``"""
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.return_value = SimpleNamespace(language=language)
     db.get_offer.return_value = SimpleNamespace(name="Pils")
     handler = cls(db, ADMIN_ID, "test", "token")

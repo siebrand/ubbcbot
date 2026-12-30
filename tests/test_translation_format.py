@@ -4,13 +4,14 @@ import json
 import logging
 import string
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import create_autospec, patch
 
 import pytest
 
 import services.translator as translator_module
 from handlers.base_handler import BaseHandler
 from models.entities import Customer
+from services.database import DynamoDBService
 from services.translator import Translator, load_translations
 
 TRANSLATIONS = Path(__file__).parent.parent / "src" / "translations"
@@ -48,7 +49,7 @@ TABLES = {
 
 @pytest.fixture
 def db():
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.return_value = None
     return db
 

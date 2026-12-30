@@ -45,6 +45,7 @@ from handlers.customer.pause_commands import PauseCommands
 from models.entities import AuthorizationStatus, Customer
 from services.bot_service import BotService
 from services.command_router import CommandRouter
+from services.database import DynamoDBService
 from services.routing.command_table import COMMAND_ROUTES
 from services.routing.edit_reply_table import ANSWER_ROUTES
 from tests.constants import ADMIN_ID
@@ -314,7 +315,7 @@ def make_router(environment: str = "test"):
         UNAUTHORIZED_ID: AuthorizationStatus.UNAUTHORIZED.value,
         REJECTED_ID: AuthorizationStatus.REJECTED.value,
     }
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customer_by_telegram_id.side_effect = lambda user_id: (
         Customer(telegram_user_id=user_id, authorization_status=customers[user_id]) if user_id in customers else None
     )

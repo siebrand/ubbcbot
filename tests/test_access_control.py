@@ -5,7 +5,7 @@ order authorization outside the command router.
 """
 
 import json
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, create_autospec, patch
 
 import pytest
 
@@ -13,6 +13,7 @@ import handlers.webhook as webhook
 from handlers.customer.order_commands import CustomerOrderCommands
 from models.entities import OfferStatus
 from services.bot_service import BotService
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 SECRET = "a" * 64
@@ -85,7 +86,7 @@ class TestEditReplyAccess:
     @pytest.fixture
     def bot_service(self):
         service = BotService.__new__(BotService)
-        service.db = Mock()
+        service.db = create_autospec(DynamoDBService, instance=True)
         service.db.get_edit_context_by_chat_id.return_value = Mock(edit_type="cancel_order_reason", entity_id="order1")
         service.admin_user_id = ADMIN_ID
         service.environment = "test"
@@ -139,7 +140,7 @@ class TestUpdateDeduplication:
 
     def _service(self):
         service = BotService.__new__(BotService)
-        service.db = Mock()
+        service.db = create_autospec(DynamoDBService, instance=True)
         service.admin_user_id = ADMIN_ID
         service.environment = "test"
         service.command_router = Mock()
@@ -182,7 +183,7 @@ class TestOrderAuthorization:
 
     @pytest.fixture
     def handler(self):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_offer.return_value = Mock(offer_id=1, name="Beer", status=OfferStatus.ACTIVE.value)
         h = CustomerOrderCommands(db, ADMIN_ID, "test", "test_token")
         h._send_message = Mock(return_value={"success": True})

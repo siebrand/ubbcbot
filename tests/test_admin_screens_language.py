@@ -2,7 +2,7 @@
 
 import json
 from decimal import Decimal
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
@@ -11,6 +11,7 @@ from handlers.admin.import_handler import ImportHandler
 from handlers.admin.labeling_completion_handler import LabelingCompletionHandler
 from handlers.admin.test_commands import TestCommands as AdminTestCommands  # not a test class
 from models.entities import Box, Customer, Offer, OfferStatus, Order, OrderStatus
+from services.database import DynamoDBService
 from tests.constants import ADMIN_ID
 
 CUSTOMER = Customer(customer_id="c1", telegram_user_id=101, first_name="Jan", language="nl")
@@ -21,7 +22,7 @@ BOX_ID = "abcdef12-0000-4000-8000-000000000000"
 @pytest.fixture
 def db():
     """The admin reads English; the customer Dutch"""
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     admin = Customer(customer_id="a1", telegram_user_id=ADMIN_ID, language="en")
     db.get_customer_by_telegram_id.side_effect = lambda tid: {ADMIN_ID: admin, 101: CUSTOMER}.get(tid)
     return db

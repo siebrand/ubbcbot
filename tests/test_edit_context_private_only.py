@@ -5,7 +5,7 @@ a pending prompt is never read in a group, and a chat has at most one pending pr
 """
 
 from datetime import UTC, datetime, timedelta
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
@@ -21,7 +21,7 @@ CUSTOMER_ID = 4242
 
 class TestAdminCommandsAnswerPrivately:
     def _router(self, environment):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_customer_by_telegram_id.return_value = Mock(authorization_status="approved", language="nl")
         handlers = {name: Mock() for name in ("admin_commands", "supplier", "info", "user", "credit")}
         router = CommandRouter(db, ADMIN_ID, environment, handlers)
@@ -92,7 +92,7 @@ class TestAdminButtonsAnswerPrivately:
 
     @pytest.fixture
     def callback_handler(self, handlers):
-        db = Mock()
+        db = create_autospec(DynamoDBService, instance=True)
         db.get_customer_by_telegram_id.return_value = Mock(authorization_status="approved", language="nl")
         handler = CallbackHandler(db, ADMIN_ID, "test", "token", handlers, Mock())
         handler._answer_callback_query = Mock()

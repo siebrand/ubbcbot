@@ -1,12 +1,13 @@
 """Customer lookup by (partial) customer ID, used by /update_user and the other name-based admin commands."""
 
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from handlers.admin.user_commands import UserCommands
 from models.entities import AuthorizationStatus
+from services.database import DynamoDBService
 from utils.validation import ValidationUtils
 
 ADMIN_ID = 1
@@ -37,7 +38,7 @@ def customers():
 
 @pytest.fixture
 def validator(customers):
-    db = Mock()
+    db = create_autospec(DynamoDBService, instance=True)
     db.get_customers_by_status.side_effect = lambda status: customers if status == "approved" else []
     return ValidationUtils(db, lambda key, *a, **kw: key)
 
