@@ -30,8 +30,8 @@ LABEL_WIDTH_MM = 50
 LABEL_HEIGHT_MM = 25
 MARGIN_MM = 1
 
-# Can containers: a box of 12, holders of 4 and of 2. A remainder of BOX_FROM cans or more (10 = 4 + 4 + 2 and
-# 11 = 4 + 4 + 4 would take three holders) goes into a box that is not full; 9 stays 4 + 4 + 1.
+# Can containers: a box of 12, holders of 4 (only full) and of 2. A remainder of BOX_FROM cans or more (10 = 4 + 4 + 2
+# and 11 = 4 + 4 + 2 + 1 would take three holders or more) goes into a box that is not full; 9 stays 4 + 4 + 1.
 BOX = 12
 HOLDER_4 = 4
 HOLDER_2 = 2
@@ -482,9 +482,10 @@ def pack_cans(cans: int) -> list[tuple[int, int]]:
         return containers + [(BOX, rest)]
     fours, rest = divmod(rest, HOLDER_4)
     containers += [(HOLDER_4, HOLDER_4)] * fours
-    if rest == 3:
-        containers.append((HOLDER_4, 3))
-    elif rest:
+    # A holder of 4 only takes 4: the rest goes in holders of 2, the last one maybe with 1
+    twos, rest = divmod(rest, HOLDER_2)
+    containers += [(HOLDER_2, HOLDER_2)] * twos
+    if rest:
         containers.append((HOLDER_2, rest))
     return containers
 
