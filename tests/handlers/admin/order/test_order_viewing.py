@@ -84,16 +84,13 @@ class TestOrderViewing(unittest.TestCase):
 
         # Check header
         header = lines[0]
-        expected_headers = ["Naam", "Product", "Verpakking", "Prijs", "Locatie"]
+        expected_headers = ["Naam", "Product", "Prijs", "Locatie", "Verpakking"]
         self.assertEqual(header, ",".join(expected_headers))
 
         # Check data rows (should be 2 identical rows for quantity=2)
         for i in [1, 2]:
             data_row = lines[i]
-            self.assertIn('"John Doe"', data_row)
-            self.assertIn('"Test Beer","fles"', data_row)
-            self.assertIn("€10.50", data_row)
-            self.assertIn('"Venst"', data_row)
+            self.assertEqual(data_row, '"John Doe","Test Beer",€10.50,"Venst","fles"')
 
     def test_generate_pick_list_csv_weer_prefix(self):
         """Test CSV generation with Weer location prefix"""

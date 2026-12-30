@@ -175,10 +175,8 @@ class TestExport:
     def test_the_pick_list_has_the_packaging(self, viewing):
         lines = viewing._generate_pick_list_csv(self.orders()).strip().split("\n")
 
-        assert lines[0] == "Naam,Product,Verpakking,Prijs,Locatie"
-        assert '"Bier 1","blik"' in lines[1]
-        assert '"Bier 2","fles"' in lines[2]
-        assert '""' in lines[3]
+        assert lines[0] == "Naam,Product,Prijs,Locatie,Verpakking"
+        assert [line.rsplit(",", 1)[1] for line in lines[1:]] == ['"blik"', '"fles"', '""']
 
     def test_the_full_export_has_the_packaging(self, viewing):
         lines = viewing._generate_full_export_csv(self.orders()).strip().split("\n")

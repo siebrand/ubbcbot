@@ -164,7 +164,7 @@ class OrderViewing(BaseOrderHandler):
     def _generate_pick_list_csv(self, orders_data: list) -> str:
         """Generate pick list CSV content with normalized quantities (1 unit per row)"""
         # CSV headers
-        headers = ["Naam", "Product", "Verpakking", "Prijs", "Locatie"]
+        headers = ["Naam", "Product", "Prijs", "Locatie", "Verpakking"]
 
         csv_content = ",".join(headers) + "\n"
 
@@ -192,7 +192,7 @@ class OrderViewing(BaseOrderHandler):
                 # Expand order quantity to individual rows
                 for _ in range(int(order.quantity)):
                     csv_content += (
-                        f'"{display_name}","{offer_name}","{packaging}",€{order.unit_price:.2f},"{location_prefix}"\n'
+                        f'"{display_name}","{offer_name}",€{order.unit_price:.2f},"{location_prefix}","{packaging}"\n'
                     )
 
         return csv_content
