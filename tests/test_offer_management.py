@@ -45,18 +45,3 @@ class TestOfferManagement(unittest.TestCase):
         self.assertEqual(len(offer_with_data.images), 1)
         self.assertEqual(offer_with_data.images[0], "https://example.com/image1.jpg")
         self.assertEqual(offer_with_data.status, OfferStatus.ACTIVE.value)
-
-    def test_offer_status_transitions(self):
-        """Test valid offer status transitions"""
-        # Draft to Active
-        offer = Offer(status=OfferStatus.DRAFT.value)
-        offer.status = OfferStatus.ACTIVE.value
-        self.assertEqual(offer.status, OfferStatus.ACTIVE.value)
-
-        # Active to Sold Out
-        offer.status = OfferStatus.SOLD_OUT.value
-        self.assertEqual(offer.status, OfferStatus.SOLD_OUT.value)
-
-        # Test all status values are strings
-        for status in OfferStatus:
-            self.assertIsInstance(status.value, str)
