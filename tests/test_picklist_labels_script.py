@@ -1,0 +1,281 @@
+"""scripts/picklist_labels.py: the order and grouping of delivery labels from a pick list (made-up customers)."""
+
+import csv
+
+import picklist_labels as pl
+import pytest
+
+
+def bottle(customer, product):
+    return pl.Row(customer, product, True)
+
+
+def can(customer, product):
+    return pl.Row(customer, product, False)
+
+
+def texts(label):
+    return [[line.text for line in block.lines] for block in label.blocks]
+
+
+class TestSizes:
+    @pytest.mark.parametrize(
+        ("product", "sizes"),
+        [
+            ("Azvex Lolling (CUSTARDALE) 44cl", [(1, 44.0)]),
+            ("Verdant Putty 2027 / Nova Putty (NEDIPA) 2x44cl", [(2, 44.0)]),
+            ("Cloudwater Limited Barrel-Aged Set (BAIMPSTOUT) 6x37,5cl", [(6, 37.5)]),
+            ("Sierra Nevada Ruthless Rye / West Ghost (RYEIPA / WCIPA) 35,5cl / 47,3cl", [(1, 35.5), (1, 47.3)]),
+            ("Alvinne-Hopfengrund TBD (WILD) ??cl", [(1, None)]),
+            ("Nieuwjaarsborrel 2027", [(1, None)]),
+        ],
+    )
+    def test_what_one_unit_holds(self, product, sizes):
+        assert pl.parse_sizes(product) == sizes
+
+    def test_size_text(self):
+        assert [pl.size_text(s) for s in (44.0, 37.5, None)] == ["44cl", "37,5cl", "?cl"]
+
+
+class TestOfferNames:
+    def test_the_style_tag_and_size_are_left_out(self):
+        assert pl.base_words("Stadsbrouwerij Wageningen Grand Tsaar ((BA)OATMEALSTOUT) 3x33cl") == [
+            "Stadsbrouwerij",
+            "Wageningen",
+            "Grand",
+            "Tsaar",
+        ]
+
+    def test_a_parenthesized_part_in_lower_case_stays(self):
+        assert "(season" in pl.base_words("3 Fonteinen Pruim (season 22|23) Blend No. 18 (WILD) 75cl")
+
+    PRODUCTS = [
+        "Azvex Lolling (CUSTARDALE) 44cl",
+        "Azvex Leaf Sheep / Radiotrophic Fungus (PALE / IPA) 2x44cl",
+        "Azvex Seagull Queen (TIPA) 44cl",
+        "Funky Fluid BA Day 2026: Cuvee #1 (ABO) 37,5cl",
+        "Funky Fluid BA Day 2026: Cuvee #2 (ABO) 37,5cl",
+        "Zichovec x Moersleutel Winter Affair Gossip (IMPSTOUT) 44cl",
+        "Take Your Time Dolcita Citra / Double Flip (DIV) 4x33cl",
+        "Verdant Don't Fear the Ferryman (+ Cherry & Chocolate) (IMPSTOUT) 2x44cl",
+        "Verdant Don't Fear The Ferryman Coconut & Vanilla (IMPSTOUT) 44cl",
+    ]
+
+    def test_names(self):
+        names, warnings = pl.label_names(self.PRODUCTS)
+
+        assert names[self.PRODUCTS[0]] == "Azvex Lolling"
+        assert names[self.PRODUCTS[1]] == "Azvex Leaf Sheep"  # at least 12 characters
+        assert names[self.PRODUCTS[3]] == "Funky Fluid … Cuvee #1"  # the end tells them apart
+        assert names[self.PRODUCTS[5]] == "Zichovec x Moersleutel"  # not ending on a filler
+        assert names[self.PRODUCTS[6]] == "Take Your Time"
+        assert ")" not in names[self.PRODUCTS[7]].split("…")[-1][:2]  # never starting inside parentheses
+        assert warnings == []
+
+    def test_no_name_fits_another_offer(self):
+        names, _ = pl.label_names(self.PRODUCTS)
+
+        for product, name in names.items():
+            head, _, tail = name.partition(" … ")
+            for other in self.PRODUCTS:
+                if other == product:
+                    continue
+                words = " ".join(pl.base_words(other)).casefold()
+                assert not (words.startswith(head.casefold()) and words.endswith(tail.casefold())), (name, other)
+
+    def test_a_name_that_starts_another_gets_its_size(self):
+        names, warnings = pl.label_names(["Track Beamer (IPA) 44cl", "Track Beamer Frames (IPA) 2x44cl"])
+
+        assert names["Track Beamer (IPA) 44cl"] == "Track Beamer 44cl"
+        assert len(warnings) == 1
+
+
+class TestCustomerNames:
+    def test_the_short_form_of_the_bot(self):
+        assert pl.customer_names(["Anna Smit", "Kees", "Piet Jansen (pj)"]) == {
+            "Anna Smit": "Anna S",
+            "Kees": "Kees",
+            "Piet Jansen (pj)": "Piet J",
+        }
+
+    def test_a_particle_tells_two_apart_and_the_other_keeps_the_short_form(self):
+        names = pl.customer_names(["Bram Bergen", "Bram Bergen van"])
+
+        assert names == {"Bram Bergen": "Bram B", "Bram Bergen van": "Bram v B"}
+
+    def test_more_letters_when_particles_do_not_help(self):
+        assert pl.customer_names(["Anna Smit", "Anna Smeets", "Jan Vos van der", "Jan Vries de"]) == {
+            "Anna Smit": "Anna Smi",
+            "Anna Smeets": "Anna Sme",
+            "Jan Vos van der": "Jan vd V",
+            "Jan Vries de": "Jan d V",
+        }
+
+    def test_never_the_full_name_when_a_short_one_is_unique(self):
+        names = pl.customer_names(["Maximiliaan Berg-Jansen der van"])
+
+        assert names == {"Maximiliaan Berg-Jansen der van": "Maximiliaan B"}
+
+
+class TestSplits:
+    @pytest.mark.parametrize(
+        ("bottles", "strips"),
+        [(1, [1]), (2, [2]), (3, [3]), (4, [2, 2]), (5, [3, 2]), (6, [3, 3]), (7, [3, 2, 2]), (8, [3, 3, 2])],
+    )
+    def test_bottles_on_labels_of_3_or_2(self, bottles, strips):
+        assert pl.split_bottles(bottles) == strips
+        assert sum(strips) == bottles
+
+    @pytest.mark.parametrize(
+        ("cans", "containers"),
+        [
+            (1, [(2, 1)]),
+            (2, [(2, 2)]),
+            (3, [(4, 3)]),
+            (4, [(4, 4)]),
+            (6, [(4, 4), (2, 2)]),
+            (7, [(4, 4), (4, 3)]),
+            (8, [(4, 4), (4, 4)]),
+            (9, [(12, 9)]),
+            (12, [(12, 12)]),
+            (14, [(12, 12), (2, 2)]),
+            (23, [(12, 12), (12, 11)]),
+        ],
+    )
+    def test_cans_in_boxes_and_holders(self, cans, containers):
+        assert pl.pack_cans(cans) == containers
+        assert sum(n for _, n in containers) == cans
+
+
+class TestPlan:
+    def test_bottles_first_per_offer_then_customer_and_cans_per_customer_and_size(self):
+        rows = [
+            can("Kees Bakker", "Azvex Lolling (CUSTARDALE) 44cl"),
+            bottle("Kees Bakker", "Mogwaï Never Again (2023) (WILD) 33cl"),
+            bottle("Anna Smit", "Mogwaï Never Again (2023) (WILD) 33cl"),
+            bottle("Anna Smit", "Funky Fluid BA Day 2026: Cuvee #1 (ABO) 37,5cl"),
+            can("Anna Smit", "Birbant Whisper (DBIPA) 50cl"),
+        ]
+
+        plan = pl.plan_labels(rows)
+
+        assert [label.kind for label in plan.labels] == ["bottle", "bottle", "bottle", "can", "can"]
+        assert [texts(label)[0][:2] for label in plan.labels] == [
+            ["Anna S", "Funky Fluid BA"],
+            ["Anna S", "Mogwaï Never"],
+            ["Kees B", "Mogwaï Never"],
+            ["Anna S", "Houder 2: 1 × 50cl"],
+            ["Kees B", "Houder 2: 1 × 44cl"],
+        ]
+
+    def test_the_bottles_of_one_order_share_labels_with_a_counter(self):
+        rows = [bottle("Anna Smit", "De Meester BA Series (BABARLEYWINE) 3x33cl")] * 2
+
+        plan = pl.plan_labels(rows)
+
+        assert [len(label.blocks) for label in plan.labels] == [3, 3]
+        counters = [block.lines[0].right for label in plan.labels for block in label.blocks]
+        assert counters == [f"{n}/6" for n in range(1, 7)]
+
+    def test_cans_of_one_size_are_counted_together_over_offers(self):
+        rows = [
+            can("Anna Smit", "Verdant Putty 2027 (NEDIPA) 2x44cl"),
+            can("Anna Smit", "Verdant Putty 2027 (NEDIPA) 2x44cl"),
+            can("Anna Smit", "Azvex Lolling (CUSTARDALE) 44cl"),
+            can("Anna Smit", "Sierra Nevada Ruthless Rye / West Ghost (RYEIPA) 35,5cl / 47,3cl"),
+        ]
+
+        plan = pl.plan_labels(rows)
+
+        assert [texts(label)[0][1:] for label in plan.labels] == [
+            ["Houder 2: 1 × 35,5cl", "1× Sierra Nevada"],
+            ["Houder 4: 4 × 44cl", "4× Verdant Putty"],
+            ["Houder 2: 1 × 44cl", "1× Azvex Lolling"],
+            ["Houder 2: 1 × 47,3cl", "1× Sierra Nevada"],
+        ]
+        assert plan.cans == 7
+
+    def test_a_box_with_many_offers_continues_on_the_next_label(self):
+        products = [f"Brouwerij Nummer{n} (IPA) 44cl" for n in range(7)] + ["Brouwerij Nummer7 (IPA) 5x44cl"]
+        plan = pl.plan_labels([can("Anna Smit", product) for product in products])
+
+        assert len(plan.labels) == 2
+        assert texts(plan.labels[0])[0][1] == "Doos 12: 12 × 44cl"
+        assert texts(plan.labels[1])[0][1] == "Doos 12: 12 × 44cl (vervolg)"
+        assert len(plan.labels[0].blocks[0].lines) == 2 + pl.MAX_OFFER_LINES
+
+
+class TestReading:
+    @staticmethod
+    def write(tmp_path, rows, header=("Naam", "Product", "Prijs", "Locatie", "Verpakking")):
+        path = tmp_path / "picklist.csv"
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(header)
+            writer.writerows(rows)
+        return path
+
+    def test_the_packaging_column_decides(self, tmp_path):
+        path = self.write(
+            tmp_path,
+            [
+                ["Anna Smit", "Azvex Lolling (CUSTARDALE) 44cl", "€5.00", "Weers", "blik"],
+                ["Anna Smit", "Mogwaï Never Again (WILD) 33cl", "€9.00", "Weers", "fles"],
+            ],
+        )
+
+        rows, warnings = pl.read_picklist(path)
+
+        assert [row.bottle for row in rows] == [False, True]
+        assert warnings == []
+
+    def test_a_can_with_a_bottle_size_is_a_bottle(self, tmp_path):
+        path = self.write(tmp_path, [["Anna Smit", "La Calavera BRETTernity (MIXEDFERM) 37,5cl", "€9", "W", "blik"]])
+
+        rows, warnings = pl.read_picklist(path)
+
+        assert rows[0].bottle is True
+        assert len(warnings) == 1
+
+    def test_without_the_packaging_column_the_name_decides(self, tmp_path):
+        path = self.write(
+            tmp_path,
+            [["Anna Smit", "Hopfengrund Winegrowers Wit (WIT) 75cl", "€9", "W"]],
+            header=("Naam", "Product", "Prijs", "Locatie"),
+        )
+
+        rows, warnings = pl.read_picklist(path)
+
+        assert rows[0].bottle is True
+        assert len(warnings) == 1
+
+    def test_not_a_pick_list(self, tmp_path):
+        path = self.write(tmp_path, [["x"]], header=("order_id",))
+
+        with pytest.raises(SystemExit, match="geen picklijst"):
+            pl.read_picklist(path)
+
+
+class TestMain:
+    def test_printing_is_off(self, tmp_path, capsys):
+        path = tmp_path / "picklist.csv"
+        path.write_text("Naam,Product,Verpakking\nAnna Smit,Azvex Lolling 44cl,blik\n", encoding="utf-8")
+
+        assert pl.main([str(path), "--print"]) == 2
+        assert "staat uit" in capsys.readouterr().err
+        assert not (tmp_path / "picklist_etiketten.pdf").exists()
+
+    def test_the_pdf_has_a_50x25_page_per_label(self, tmp_path, capsys):
+        pytest.importorskip("reportlab")
+        path = tmp_path / "picklist.csv"
+        path.write_text(
+            "Naam,Product,Verpakking\nAnna Smit,De Meester BA Series 3x33cl,fles\nAnna Smit,Azvex Lolling 44cl,blik\n",
+            encoding="utf-8",
+        )
+
+        assert pl.main([str(path)]) == 0
+
+        pdf = (tmp_path / "picklist_etiketten.pdf").read_bytes()
+        assert pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page ") == 2
+        assert b"/MediaBox [ 0 0 141.7323 70.86614 ]" in pdf
+        assert "Totaal: 2 etiketten" in capsys.readouterr().out

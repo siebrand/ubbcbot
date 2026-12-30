@@ -1,0 +1,115 @@
+# Leveretiketten uit de picklijst: beslisregels
+
+`scripts/picklist_labels.py` maakt van een picklijst (de CSV van de orderexport) een PDF met leveretiketten van
+50x25 mm, één pagina per etiket, in de volgorde waarin ze gedrukt en geplakt worden. Dit document beschrijft de regels
+die de volgorde, de groepering en de tekst op de etiketten bepalen. Alle logica zit in het script; de bot verandert
+er niet door. Wie een regel in het script verandert, past dit document mee aan.
+
+```bash
+pip install -r scripts/labels-requirements.txt   # eenmalig: reportlab, alleen voor de PDF
+python scripts/picklist_labels.py ~/Downloads/orders_prod_active_….csv [--list-names] [-o etiketten.pdf]
+```
+
+De PDF komt naast de picklijst (`…_etiketten.pdf`), niet in de repository: hij bevat klantnamen. `--list-names` geeft
+per aanbieding de naam op de etiketten weer. Afdrukken (`--print`, naar `Munbyn_Printer_0`) staat uit tot
+`PRINTING_ENABLED` in het script expliciet op `True` wordt gezet.
+
+## Invoer
+
+- De picklijst heeft de kolommen `Naam`, `Product`, `Prijs`, `Locatie`, `Verpakking`, met één regel per besteld stuk.
+  `Prijs` en `Locatie` worden niet gebruikt.
+- **Fles of blik** volgt de kolom `Verpakking` (`fles`/`bottle`, `blik`/`can`). Uitzondering: staat er `blik` maar
+  heeft de naam 75cl of 37,5cl, dan is het een fles. Dat is dezelfde regel die de bot hanteert bij het aanmaken en
+  hernoemen. Een aanbieding uit de tijd vóór de verpakking werd opgeslagen, staat namelijk als blik in de lijst.
+  Zonder kolom of waarde beslist dezelfde naamregel. Het script meldt elk van deze gevallen.
+- **Inhoud van één stuk** komt uit de naam: `44cl` is 1 × 44cl, `2x44cl` is 2 × 44cl, `6x37,5cl` is 6 × 37,5cl en
+  `35,5cl / 47,3cl` is 1 × 35,5cl plus 1 × 47,3cl. `??cl` of een naam zonder maat telt als één stuk van onbekende
+  maat (`?cl`); het script meldt dat.
+
+## Volgorde
+
+1. **Eerst alle flessen**, dan alle blikken.
+2. **Flessen per opdracht.** Een opdracht is één klant met één aanbieding (alle bestelde stuks samen). De opdrachten
+   staan op aanbieding (alfabetisch op productnaam) en daarbinnen op klant. Zo plak je een aanbieding in één keer af.
+3. **Blikken per klant**, en per klant op maat (oplopend; onbekende maat als laatste).
+
+## Flessen: etiketten scheuren
+
+- Elke fles krijgt een eigen strook met de klantnaam, de aanbieding en een teller (`2/5`: fles 2 van de 5 van deze
+  opdracht).
+- Een etiket wordt in **3 of 2 stroken** verdeeld, horizontaal, met een stippellijn waarlangs je scheurt. Alle stroken
+  van een etiket horen bij dezelfde opdracht.
+- Verdeling van de flessen van een opdracht: zoveel mogelijk etiketten van 3, de rest op etiketten van 2, en nooit
+  een losse strook over: 4 = 2 + 2, 5 = 3 + 2, 7 = 3 + 2 + 2. Eén fles krijgt een heel etiket.
+- De maat van de fles speelt bij de verdeling geen rol.
+
+## Blikken: houders en dozen
+
+- Per klant en per maat worden alle blikken opgeteld, over alle aanbiedingen heen.
+- Ze gaan in **dozen van 12**, **houders van 4** en **houders van 2**:
+  1. Zoveel mogelijk volle dozen van 12.
+  2. Een rest van 9, 10 of 11 gaat in een doos (anders zijn er drie houders nodig).
+  3. Een kleinere rest gaat in houders van 4; daarna blijft 0 tot 3 over: 3 gaat in een houder van 4, 2 of 1 in een
+     houder van 2.
+  
+  Voorbeelden: 6 = 4 + 2, 7 = 4 + 4 (met 3), 14 = 12 + 2, 23 = 12 + 12 (met 11).
+- De blikken worden in de grootste houder eerst gelegd, de aanbieding met de meeste blikken eerst, zodat een
+  aanbieding in zo weinig mogelijk houders terechtkomt.
+- **Eén etiket per doos of houder**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant en maat),
+  het soort houder met de inhoud (`Houder 4: 3 × 44cl`) en per aanbieding het aantal (`2× Verdant Putty`). Passen er
+  niet meer dan 5 aanbiedingen op, dan gaan de overige verder op een volgend etiket met "(vervolg)".
+
+## Namen op de etiketten
+
+### Klanten
+
+Nooit de volledige naam. De kolom `Naam` is de voornaam gevolgd door de achternaam; de bot zet een tussenvoegsel
+achter de achternaam ("Bergen van") en soms een bijnaam tussen haakjes. Het script leest het eerste woord als
+voornaam, de tussenvoegsels (van, de, der, enzovoort) waar ze ook staan, laat de bijnaam weg, en de rest is de
+achternaam.
+
+- Iedere klant begint met de korte vorm van de bot: **voornaam en de eerste letter van de achternaam** (`Bram B`).
+- Hebben twee klanten in de picklijst dezelfde korte naam, dan krijgen eerst de klanten met een tussenvoegsel dat
+  erbij, als beginletters (`Bram v B`, `Jan vd V`). De ander houdt de korte naam (`Bram B`).
+- Is het dan nog niet uniek, dan krijgen de klanten die de naam delen er telkens een letter van de achternaam bij
+  (`Anna Smi` en `Anna Sme`), tot de namen verschillen.
+- Twee klanten met precies dezelfde volledige naam zijn in de picklijst niet te onderscheiden: de lijst voegt ze al
+  samen tot één klant.
+- Een voornaam van meer woorden is in de picklijst niet van de achternaam te scheiden: alleen het eerste woord geldt
+  als voornaam. De naam is dan nog steeds uniek, maar wijkt af van de korte vorm in de bot.
+
+### Aanbiedingen
+
+De naam van een aanbieding op het etiket is **nooit dubbelzinnig**: hij past bij geen enkele andere aanbieding uit
+dezelfde picklijst.
+
+- De stijlaanduiding tussen haakjes (alleen hoofdletters: `(WILD)`, `(PALE / IPA)`, `((BA)OATMEALSTOUT)`) en de maat
+  (`2x44cl`) vallen weg. Haakjes met kleine letters blijven (`(season 16|17)`, `(Blend No. 3)`).
+- De etiketnaam bestaat uit de eerste woorden (minstens twee) en eventueel `…` met de laatste woorden:
+  `Azvex Lolling`, `Funky Fluid … Cuvee #1`, `3 Fonteinen … No. 6`.
+- Hij is eenduidig als geen andere aanbieding met dezelfde eerste woorden begint en (bij `…`) op dezelfde laatste
+  woorden eindigt.
+- Van alle eenduidige namen wint de kortste, met deze voorwaarden:
+  - Een ingekorte naam heeft minstens 12 tekens (`Azvex Leaf Sheep`, niet `Azvex Leaf`).
+  - Het eerste deel eindigt niet op een vulwoord (x, the, de, van, …) of op een woord zonder twee letters of cijfers
+    (`Zichovec x Moersleutel`, niet `Zichovec x`).
+  - Geen deel begint of eindigt midden tussen haakjes.
+  - Het deel na `…` heeft een woord van minstens twee letters (`Cuvee #1`, niet `#1`).
+  - `…` telt voor 6 extra tekens: alleen de eerste woorden winnen, tenzij `…` echt korter is.
+- Is de hele naam ook het begin van een andere naam, dan komt de maat erachter (`Track Beamer 44cl`); het script
+  meldt dat.
+
+## Opmaak
+
+- Pagina 50 x 25 mm, rondom 1 mm marge (ook binnen elke strook), Arial Narrow (Helvetica als die er niet is).
+- Klantnaam vet, aanbieding en houder normaal. Is er weinig tekst, dan wordt die groter (tot 1,6 keer); past een
+  regel niet in de breedte, dan wordt die kleiner (niet onder 5 pt).
+- Tekens die het lettertype niet heeft (zoals een emoji in een naam) vallen weg; een letter met een accent die
+  ontbreekt, wordt de letter zonder accent.
+
+## Nog te bepalen
+
+- Of de maat van een fles invloed moet hebben (bijvoorbeeld een heel etiket voor 75cl).
+- Of blikken per maat en dan per klant beter werkt dan per klant en dan per maat.
+- Of de voornaam apart in de picklijst moet komen, zodat een voornaam van meer woorden de korte vorm van de bot
+  krijgt.

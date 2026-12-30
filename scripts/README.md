@@ -2,6 +2,21 @@
 
 This directory contains utility scripts for analyzing and managing the UBBC Bot data.
 
+## picklist_labels.py
+
+Delivery labels (50x25 mm, one PDF page per label) from a pick list of the order export: the bottles first (per
+offer and customer, a strip per bottle on labels torn in 3 or 2), then the cans per customer and size (a label per
+box of 12 or holder of 4 or 2). Customers and offers get short names that are unique within the pick list. The rules
+are in [docs/picklist-labels.md](../docs/picklist-labels.md).
+
+```bash
+pip install -r scripts/labels-requirements.txt   # once: reportlab, for the PDF only
+python3 scripts/picklist_labels.py ~/Downloads/orders_prod_active_….csv --list-names
+```
+
+The PDF is written next to the pick list, never in the repository (it has customer names). Printing (`--print`) is
+switched off until `PRINTING_ENABLED` is set in the script.
+
 ## rename_supplier.py
 
 Renames a supplier and every offer that points to it. Offers refer to their supplier by its short name

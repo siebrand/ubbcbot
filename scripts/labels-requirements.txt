@@ -1,0 +1,2 @@
+# Only for scripts/picklist_labels.py (the PDF); the bot and its tests do not need it
+reportlab==5.2.0
