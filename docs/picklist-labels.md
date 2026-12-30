@@ -71,10 +71,9 @@ het eerste etiket (hoogstens 10). De commando's en wat Bluetooth nodig heeft, st
   23 = 12 + 12 (met 11).
 - De blikken worden in de grootste houder eerst gelegd, de aanbieding met de meeste blikken eerst, zodat een
   aanbieding in zo weinig mogelijk houders terechtkomt.
-- **Eén deel per doos, houder of los blik**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant,
-  over alle maten), het soort houder met de inhoud (`Houder 4: 4 × 44cl`, `Los blik: 1 × 44cl`) en per aanbieding
-  het aantal (`2× Verdant Putty`). De houders van een klant met meer maten komen verspreid uit de printer; aan de
-  teller zie je of je ze allemaal hebt.
+- **Eén deel per doos, houder of los blik**: de klantnaam met een teller (`1/3`: houder 1 van de 3 van deze klant
+  in deze maat; die komen achter elkaar uit de printer), het soort houder met de inhoud (`Houder 4: 4 × 44cl`,
+  `Los blik: 1 × 44cl`) en per aanbieding het aantal (`2× Verdant Putty`).
 - De delen komen in de volgorde hierboven naast elkaar op de etiketten: een deel komt naast het vorige als alle delen
   van dat etiket dan nog passen (hoogstens 3). Eén etiket kan dus houders van verschillende klanten hebben; de
   klantnaam staat op elk deel.
