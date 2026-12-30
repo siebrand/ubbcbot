@@ -12,6 +12,16 @@ _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 @pytest.fixture(autouse=True)
+def default_aws_environment(monkeypatch):
+    """Every test has a fake region and fake credentials, so no test depends on ~/.aws (missing on CI) and botocore
+    never falls back to the instance metadata service (169.254.169.254) to find credentials."""
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-1")
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+
+
+@pytest.fixture(autouse=True)
 def network_attempts(monkeypatch):
     """No test reaches the network: every connection (and name lookup) to another host is refused and recorded,
     and a test that made one fails, also when the code under test swallowed the error (TelegramClient returns a
