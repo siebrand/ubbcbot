@@ -810,11 +810,11 @@ def _expand(text: str) -> list[str]:
     variants = [text]
     if "{callback_prefix}" in text:
         variants = [text.replace("{callback_prefix}", prefix) for prefix in WORKFLOW_PREFIXES]
-    return [
-        re.sub(r"\{([^}]*)\}", lambda m, style=style: _sample(m.group(1), style), variant)
-        for variant in variants
-        for style in ID_STYLES
-    ]
+
+    def fill(variant: str, style) -> str:
+        return re.sub(r"\{([^}]*)\}", lambda m: _sample(m.group(1), style), variant)
+
+    return [fill(variant, style) for variant in variants for style in ID_STYLES]
 
 
 def _callback_literals() -> list[str]:

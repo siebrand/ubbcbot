@@ -142,7 +142,7 @@ def where(chat_id: int, user_id: int, environment: str) -> SimpleNamespace:
 def resolve(row: Row, place: SimpleNamespace) -> tuple:
     rest = row.text.split()[1:]
     values = {T: place.target, CH: place.chat, AD: place.admin, P: place.private, U: place.user}
-    resolved = []
+    resolved: list = []
     for arg in row.args:
         if arg is ARGS:
             resolved.append(rest)

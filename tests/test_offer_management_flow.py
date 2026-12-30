@@ -317,7 +317,7 @@ class TestCancelOfferWhileOrdersChange:
     def run_with(handler, change):
         """Confirm the cancel; ``change`` runs right after the first read of the open orders"""
         read = handler._active_orders
-        changed = []
+        changed: list[bool] = []
 
         def active_orders(offer_id):
             orders = read(offer_id)

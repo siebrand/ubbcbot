@@ -49,7 +49,7 @@ for check in "${CHECKS[@]}"; do
   case "$check" in
     ruff) run ruff ruff check . ;;
     format) run format ruff format --check . ;;
-    mypy) run mypy mypy src ;;
+    mypy) run mypy mypy src tests ;;
     bandit) run bandit bandit -q -r src -c pyproject.toml ;;
     audit) run audit pip-audit -r src/requirements.txt -r tests/requirements.txt --progress-spinner off ;;
     compile) run compile "$PYTHON" -m compileall -q src ;;

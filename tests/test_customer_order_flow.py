@@ -408,7 +408,7 @@ class TestARequestOverSeveralBoxes:
             Customer(telegram_user_id=5151, first_name="Piet", authorization_status=AuthorizationStatus.APPROVED.value)
         )
         read = db.get_boxes_by_offer
-        reads = []
+        reads: list[bool] = []
 
         def boxes_then_piet_orders(offer_id):
             boxes = read(offer_id)

@@ -9,9 +9,9 @@ import unittest
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import Mock, patch
 
-# Add src to path for imports
 from handlers.admin.order.base_order_handler import BaseOrderHandler
 from handlers.admin.order.order_cancellation import OrderCancellation
 from handlers.admin.order.order_placement import OrderPlacement
@@ -54,7 +54,7 @@ def _order(status="pending"):
 
 
 class CustomerDisplayNameTestBase(unittest.TestCase):
-    handler_class = None
+    handler_class: Any = None
 
     def setUp(self):
         self.db = Mock()

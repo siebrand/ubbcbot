@@ -51,7 +51,7 @@ Or run the tools directly:
 ```bash
 ruff check .            # add --fix to apply safe fixes
 ruff format .           # rewrites files; use --check to only report
-mypy src
+mypy src tests
 bandit -r src -c pyproject.toml
 pip-audit -r src/requirements.txt -r tests/requirements.txt
 ```

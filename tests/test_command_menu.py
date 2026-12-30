@@ -30,7 +30,9 @@ def _names(menu: str) -> set[str]:
 
 def _admin_id(environment: str) -> int:
     samconfig = (ROOT / "samconfig.toml").read_text()
-    return int(re.search(rf"Environment={environment} AdminUserId=(\d+)", samconfig).group(1))
+    found = re.search(rf"Environment={environment} AdminUserId=(\d+)", samconfig)
+    assert found, f"no AdminUserId for {environment} in samconfig.toml"
+    return int(found.group(1))
 
 
 def _dry_run(environment: str) -> list[tuple[str, dict]]:

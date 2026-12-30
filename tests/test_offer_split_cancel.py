@@ -153,7 +153,12 @@ def test_an_offer_without_a_split(db, boxes):
 
 def test_the_images_of_the_copy_are_removed(db, boxes, monkeypatch):
     removed = []
-    monkeypatch.setattr(db.images, "delete_offer_images", lambda offer_id: removed.append(offer_id) or True)
+
+    def delete_offer_images(offer_id):
+        removed.append(offer_id)
+        return True
+
+    monkeypatch.setattr(db.images, "delete_offer_images", delete_offer_images)
     split(db, "copy")
 
     assert db.cancel_split(12) is SplitWrite.DONE

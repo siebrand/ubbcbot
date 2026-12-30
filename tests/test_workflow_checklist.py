@@ -64,7 +64,7 @@ class Screen:
     """What the handler showed last: its text and keyboard, and whether it edited the message in place"""
 
     def __init__(self, handler):
-        self.shown = []
+        self.shown: list[tuple] = []
 
         def edit(chat_id, message_id, text, parse_mode=None, reply_markup=None):
             self.shown.append(("edit", text, reply_markup))
