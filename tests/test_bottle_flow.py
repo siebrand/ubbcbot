@@ -224,8 +224,16 @@ class TestExport:
     def test_the_pick_list_has_the_packaging(self, viewing):
         lines = viewing._generate_pick_list_csv(self.orders()).strip().split("\n")
 
-        assert lines[0] == "Naam,Product,Prijs,Locatie,Verpakking"
+        assert lines[0] == "Naam,Voornaam,Product,Prijs,Locatie,Verpakking"
         assert [line.rsplit(",", 1)[1] for line in lines[1:]] == ['"blik"', '"fles"', '""']
+
+    def test_the_pick_list_has_the_first_name_on_its_own(self, viewing):
+        henk_jan = Customer(first_name="Henk Jan", last_name="Ensing", location="Venster")
+        orders = [(henk_jan, Order(offer_id=1, quantity=1, unit_price=Decimal("2.50")))]
+
+        lines = viewing._generate_pick_list_csv(orders).strip().split("\n")
+
+        assert lines[1].startswith('"Henk Jan Ensing","Henk Jan",')
 
     def test_the_full_export_has_the_packaging(self, viewing):
         lines = viewing._generate_full_export_csv(self.orders()).strip().split("\n")

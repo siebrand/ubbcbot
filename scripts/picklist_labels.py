@@ -6,8 +6,8 @@ The rules that decide the order and the grouping are in docs/picklist-labels.md;
     test_env/bin/python scripts/picklist_labels.py PICKLIST.csv [-o LABELS.pdf] [--list-names] [--sample]
         [--print [usb|bluetooth]]
 
-The input is the pick list of the order export (columns Naam, Product, Prijs, Locatie, Verpakking; one row per unit
-ordered). The output is a PDF with one 50x25 mm page per label, next to the pick list unless -o says otherwise.
+The input is the pick list of the order export (columns Naam, Voornaam, Product, Prijs, Locatie, Verpakking; one row
+per unit ordered). The output is a PDF with one 50x25 mm page per label, next to the pick list unless -o says otherwise.
 --print sends the labels to the printer: the PDF over USB, or a TSPL bitmap per label over Bluetooth LE.
 
 It runs in test_env: the PDF needs reportlab and Bluetooth bleak, which tests/requirements.txt pins
@@ -88,6 +88,7 @@ class Row:
     customer: str
     product: str
     bottle: bool
+    first_name: str = ""  # the Voornaam column; empty in a pick list from before that column
 
 
 @dataclass
@@ -158,7 +159,7 @@ def rows_from_records(records) -> tuple[list[Row], list[str]]:
             guessed[product] = f"Verpakking onbekend: op basis van de naam als {'fles' if bottle else 'blik'} behandeld"
         if parse_sizes(product) == [(1, None)]:
             guessed.setdefault(product, "Geen maat in de naam: één stuk van onbekende maat (?cl)")
-        rows.append(Row(customer, product, bottle))
+        rows.append(Row(customer, product, bottle, (record.get("Voornaam") or "").strip()))
     warnings = [f"{reason}: {product}" for product, reason in sorted(guessed.items())]
     return rows, warnings
 
@@ -273,24 +274,33 @@ def label_names(products) -> tuple[dict[str, str], list[str]]:
 # --- Customer names ------------------------------------------------------------------------------------------------
 
 
-def _name_parts(full: str) -> tuple[str, list[str], str]:
-    """(first name, particles, surname) of a pick list name: the first word is the first name, particles (van, de,
-    der) are those words wherever they stand (the bot keeps them after the surname: "Bergen van"), a nickname in
-    parentheses is left out, the rest is the surname"""
-    words = [word for word in full.split() if not (word.startswith("(") or word.endswith(")"))]
+def _name_parts(full: str, first_name: str = "") -> tuple[str, list[str], str]:
+    """(first name, particles, surname) of a pick list name: the first name is the Voornaam column when the name
+    starts with it (Henk Jan), otherwise the first word; particles (van, de, der) are those words wherever they stand
+    (the bot keeps them after the surname: "Bergen van"), a nickname in parentheses is left out, the rest is the
+    surname"""
+
+    def without_nickname(text: str) -> list[str]:
+        return [word for word in text.split() if not (word.startswith("(") or word.endswith(")"))]
+
+    words = without_nickname(full)
     if not words:
         return full.strip() or "?", [], ""
-    first, rest = words[0], words[1:]
+    given = without_nickname(first_name)
+    if given and words[: len(given)] == given:
+        first, rest = " ".join(given), words[len(given) :]
+    else:
+        first, rest = words[0], words[1:]
     particles = [word for word in rest if word.casefold() in PARTICLES]
     surname = " ".join(word for word in rest if word.casefold() not in PARTICLES)
     return first, particles, surname
 
 
-def _name_levels(full: str) -> list[tuple[str, int]]:
+def _name_levels(full: str, first_name: str = "") -> list[tuple[str, int]]:
     """The names of a customer from short to long, each with the number of surname letters in it: first name and the
     initial of the surname (as the bot writes a customer in the group), then with the particles (Bram v B), then more
     letters of the surname"""
-    first, particles, surname = _name_parts(full)
+    first, particles, surname = _name_parts(full, first_name)
     if not surname:
         return [(" ".join([first, *particles]), 0)]
     infix = "".join(word[0] for word in particles)
@@ -305,13 +315,14 @@ def _name_levels(full: str) -> list[tuple[str, int]]:
     return unique
 
 
-def customer_names(customers) -> dict[str, str]:
+def customer_names(customers, first_names: dict[str, str] | None = None) -> dict[str, str]:
     """A short name per customer that no other customer of the pick list has. Everyone starts with the shortest form.
     Of the customers who share a name, those who only need their particles added (Bram v B) take that step first, so
     the other keeps the short name (Bram B); when there are none, they all take the next, longer form. This goes on
     until no two are the same, or there is no longer form (two customers with the same full name are one customer in
-    the pick list anyway)."""
-    levels = {customer: _name_levels(customer) for customer in customers}
+    the pick list anyway). ``first_names`` has the first name of a customer (the Voornaam column) when known."""
+    first_names = first_names or {}
+    levels = {customer: _name_levels(customer, first_names.get(customer, "")) for customer in customers}
     level = dict.fromkeys(levels, 0)
     while True:
         names = {customer: levels[customer][level[customer]][0] for customer in levels}
@@ -593,7 +604,9 @@ def plan_labels(rows: list[Row], typesetter: Typesetter | None = None) -> Plan:
     typesetter = typesetter or Typesetter()
     plan = Plan()
     plan.names, plan.warnings = label_names(dict.fromkeys(row.product for row in rows))
-    plan.customers = customer_names(dict.fromkeys(row.customer for row in rows))
+    plan.customers = customer_names(
+        dict.fromkeys(row.customer for row in rows), {row.customer: row.first_name for row in rows if row.first_name}
+    )
     _bottle_labels(rows, plan, typesetter)
     _can_labels(rows, plan, typesetter)
     return plan

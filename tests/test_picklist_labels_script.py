@@ -98,6 +98,28 @@ class TestCustomerNames:
             "Piet Jansen (pj)": "Piet J",
         }
 
+    def test_a_first_name_of_several_words_from_the_voornaam_column(self):
+        names = pl.customer_names(["Henk Jan Ensing", "Anna Smit"], {"Henk Jan Ensing": "Henk Jan"})
+
+        assert names == {"Henk Jan Ensing": "Henk Jan E", "Anna Smit": "Anna S"}
+
+    def test_without_the_voornaam_column_the_first_word_is_the_first_name(self):
+        assert pl.customer_names(["Henk Jan Ensing"]) == {"Henk Jan Ensing": "Henk J"}
+
+    def test_a_voornaam_the_name_does_not_start_with_is_not_used(self):
+        assert pl.customer_names(["Henk Jan Ensing"], {"Henk Jan Ensing": "Piet"}) == {"Henk Jan Ensing": "Henk J"}
+
+    def test_the_voornaam_column_is_read(self, tmp_path):
+        path = tmp_path / "picklijst.csv"
+        path.write_text(
+            "Naam,Voornaam,Product,Prijs,Locatie,Verpakking\n"
+            '"Henk Jan Ensing","Henk Jan","Azvex Lolling 44cl",€2.50,"","blik"\n',
+            encoding="utf-8",
+        )
+        rows, _ = pl.read_picklist(path)
+
+        assert pl.plan_labels(rows).customers == {"Henk Jan Ensing": "Henk Jan E"}
+
     def test_a_particle_tells_two_apart_and_the_other_keeps_the_short_form(self):
         names = pl.customer_names(["Bram Bergen", "Bram Bergen van"])
 

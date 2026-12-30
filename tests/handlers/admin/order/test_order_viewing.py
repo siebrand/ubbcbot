@@ -78,13 +78,13 @@ class TestOrderViewing(unittest.TestCase):
 
         # Check header
         header = lines[0]
-        expected_headers = ["Naam", "Product", "Prijs", "Locatie", "Verpakking"]
+        expected_headers = ["Naam", "Voornaam", "Product", "Prijs", "Locatie", "Verpakking"]
         self.assertEqual(header, ",".join(expected_headers))
 
         # Check data rows (should be 2 identical rows for quantity=2)
         for i in [1, 2]:
             data_row = lines[i]
-            self.assertEqual(data_row, '"John Doe","Test Beer",€10.50,"Venst","fles"')
+            self.assertEqual(data_row, '"John Doe","John","Test Beer",€10.50,"Venst","fles"')
 
     def test_generate_pick_list_csv_name_without_prefix(self):
         """The name is never prefixed, whatever the pickup location"""
@@ -109,7 +109,7 @@ class TestOrderViewing(unittest.TestCase):
         csv_content = self.handler._generate_pick_list_csv(orders_data)
 
         lines = csv_content.strip().split("\n")
-        self.assertEqual(lines[1], '"Jane Smith","Test Beer",€12.00,"Weers","blik"')
+        self.assertEqual(lines[1], '"Jane Smith","Jane","Test Beer",€12.00,"Weers","blik"')
 
     @patch.object(OrderViewing, "_export_orders_by_status")
     def test_handle_export_orders_with_filter(self, mock_export):

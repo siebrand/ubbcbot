@@ -19,8 +19,8 @@ het eerste etiket (hoogstens 10). De commando's en wat Bluetooth nodig heeft, st
 
 ## Invoer
 
-- De picklijst heeft de kolommen `Naam`, `Product`, `Prijs`, `Locatie`, `Verpakking`, met één regel per besteld stuk.
-  `Prijs` en `Locatie` worden niet gebruikt.
+- De picklijst heeft de kolommen `Naam`, `Voornaam`, `Product`, `Prijs`, `Locatie`, `Verpakking`, met één regel per
+  besteld stuk. `Prijs` en `Locatie` worden niet gebruikt.
 - **Fles of blik** volgt de kolom `Verpakking` (`fles`/`bottle`, `blik`/`can`). Uitzondering: staat er `blik` maar
   heeft de naam 75cl of 37,5cl, dan is het een fles. Dat is dezelfde regel die de bot hanteert bij het aanmaken en
   hernoemen. Een aanbieding uit de tijd vóór de verpakking werd opgeslagen, staat namelijk als blik in de lijst.
@@ -53,7 +53,7 @@ het eerste etiket (hoogstens 10). De commando's en wat Bluetooth nodig heeft, st
 - De delen gaan in de volgorde hierboven naast elkaar op de etiketten: een deel komt naast het vorige als alle delen
   van dat etiket dan nog passen (hoogstens 3). Eén etiket kan dus flessen van verschillende klanten en aanbiedingen
   hebben; de klantnaam en de aanbieding staan op elk deel.
-- De maat van de fles speelt bij de verdeling geen rol.
+- De maat van de fles speelt bij de verdeling geen rol: ook een fles van 75cl krijgt een deel, geen heel etiket.
 
 ## Blikken: houders en dozen
 
@@ -84,19 +84,19 @@ het eerste etiket (hoogstens 10). De commando's en wat Bluetooth nodig heeft, st
 ### Klanten
 
 Nooit de volledige naam. De kolom `Naam` is de voornaam gevolgd door de achternaam; de bot zet een tussenvoegsel
-achter de achternaam ("Bergen van") en soms een bijnaam tussen haakjes. Het script leest het eerste woord als
-voornaam, de tussenvoegsels (van, de, der, enzovoort) waar ze ook staan, laat de bijnaam weg, en de rest is de
-achternaam.
+achter de achternaam ("Bergen van") en soms een bijnaam tussen haakjes. De kolom `Voornaam` heeft de voornaam apart.
+Het script neemt die als voornaam, ook als hij uit meer woorden bestaat (`Henk Jan`). Ontbreekt de kolom (een
+picklijst van vóór die kolom), dan geldt het eerste woord als voornaam. Verder leest het de tussenvoegsels (van, de,
+der, enzovoort) waar ze ook staan, laat het de bijnaam weg, en is de rest de achternaam.
 
-- Iedere klant begint met de korte vorm van de bot: **voornaam en de eerste letter van de achternaam** (`Bram B`).
+- Iedere klant begint met de korte vorm van de bot: **voornaam en de eerste letter van de achternaam** (`Bram B`,
+  `Henk Jan E`).
 - Hebben twee klanten in de picklijst dezelfde korte naam, dan krijgen eerst de klanten met een tussenvoegsel dat
   erbij, als beginletters (`Bram v B`, `Jan vd V`). De ander houdt de korte naam (`Bram B`).
 - Is het dan nog niet uniek, dan krijgen de klanten die de naam delen er telkens een letter van de achternaam bij
   (`Anna Smi` en `Anna Sme`), tot de namen verschillen.
 - Twee klanten met precies dezelfde volledige naam zijn in de picklijst niet te onderscheiden: de lijst voegt ze al
   samen tot één klant.
-- Een voornaam van meer woorden is in de picklijst niet van de achternaam te scheiden: alleen het eerste woord geldt
-  als voornaam. De naam is dan nog steeds uniek, maar wijkt af van de korte vorm in de bot.
 
 ### Aanbiedingen
 
@@ -133,7 +133,4 @@ dezelfde picklijst.
 
 ## Nog te bepalen
 
-- Of de maat van een fles invloed moet hebben (bijvoorbeeld een heel etiket voor 75cl).
 - Of blikken per maat en dan per klant beter werkt dan per klant en dan per maat.
-- Of de voornaam apart in de picklijst moet komen, zodat een voornaam van meer woorden de korte vorm van de bot
-  krijgt.

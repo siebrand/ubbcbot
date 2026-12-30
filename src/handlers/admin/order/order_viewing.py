@@ -162,9 +162,10 @@ class OrderViewing(BaseOrderHandler):
         return {"status": "success"}
 
     def _generate_pick_list_csv(self, orders_data: list) -> str:
-        """Generate pick list CSV content with normalized quantities (1 unit per row)"""
-        # CSV headers
-        headers = ["Naam", "Product", "Prijs", "Locatie", "Verpakking"]
+        """Generate pick list CSV content with normalized quantities (1 unit per row). Voornaam is the first name on
+        its own: the delivery labels (scripts/picklist_labels.py) cannot tell a first name of several words (Henk Jan)
+        from the surname in Naam."""
+        headers = ["Naam", "Voornaam", "Product", "Prijs", "Locatie", "Verpakking"]
 
         csv_content = ",".join(headers) + "\n"
 
@@ -185,11 +186,13 @@ class OrderViewing(BaseOrderHandler):
                 offer_name = offer.name if offer else self._t("unknown", user_id=self.admin_user_id)
                 packaging = self._packaging_name(offer)
                 location_prefix = (customer.location or "")[:5]
+                first_name = (customer.first_name or "").strip()
 
                 # Expand order quantity to individual rows
                 for _ in range(int(order.quantity)):
                     csv_content += (
-                        f'"{customer_name}","{offer_name}",€{order.unit_price:.2f},"{location_prefix}","{packaging}"\n'
+                        f'"{customer_name}","{first_name}","{offer_name}",€{order.unit_price:.2f},'
+                        f'"{location_prefix}","{packaging}"\n'
                     )
 
         return csv_content
