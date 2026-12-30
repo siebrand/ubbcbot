@@ -5,6 +5,7 @@ from typing import Any
 from handlers.base_handler import BaseHandler
 from models.entities import EditContext
 from services.credit_service import CreditService
+from utils.customer_args import split_customer
 from utils.pagination import PaginationUtils
 from utils.validation import ValidationUtils
 
@@ -29,8 +30,6 @@ def parse_credit_amount(text: str) -> Decimal | None:
     return amount
 
 
-# A quoted name (straight or curly quotes, as Telegram clients insert them) or a bare word
-_TOKEN = re.compile(r"(?<!\S)[\"“”„‟]([^\"“”„‟]*)[\"“”„‟](?!\S)|(\S+)")
 # A word that is meant as the amount: a number, with an optional sign and decimals (parse_credit_amount checks it)
 _NUMBER = re.compile(r"^[-+]?\d+(?:[.,]\d+)?$")
 
@@ -39,19 +38,11 @@ def split_credit_args(args: list[str]) -> tuple[str, str, str] | None:
     """Customer, amount and reason of ``/credit <customer> <amount> [reason]``. The customer may be several words
     (``frank k 17.4``) or quoted (``"frank k" 17.4``): unquoted, it ends at the first word that is a number. None
     when there is no customer or no amount."""
-    tokens = [
-        (m.group(1), True) if m.group(2) is None else (m.group(2), False) for m in _TOKEN.finditer(" ".join(args))
-    ]
-    if tokens and tokens[0][1]:
-        name_end = 1
-    else:
-        name_end = next((i for i, (text, _) in enumerate(tokens) if i > 0 and _NUMBER.match(text)), len(tokens))
-    if name_end >= len(tokens):
+    parts = split_customer(args, _NUMBER.match)
+    if parts is None or not parts[1]:
         return None
-    name = " ".join(text for text, _ in tokens[:name_end]).strip().lstrip("@")
-    if not name:
-        return None
-    return name, tokens[name_end][0], " ".join(text for text, _ in tokens[name_end + 1 :])
+    name, rest = parts
+    return name, rest[0], " ".join(rest[1:])
 
 
 class CreditCommands(BaseHandler):

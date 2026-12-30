@@ -1,11 +1,16 @@
+import re
 from typing import Any
 
 from models.entities import ACTIVE_ORDER_STATUSES, EditContext, OfferStatus
 from services.box_status_manager import BoxStatusManager
+from utils.customer_args import split_customer
 
 from .base_order_handler import BaseOrderHandler
 
 ADMIN_ORDER_LIMIT = 20  # units the admin may order for one customer per offer (/order_for)
+
+# An offer number or a quantity after the customer of /order_for
+_WHOLE_NUMBER = re.compile(r"[0-9]+")
 
 
 class OrderPlacement(BaseOrderHandler):
@@ -28,44 +33,28 @@ class OrderPlacement(BaseOrderHandler):
             self._send_message(chat_id, message, reply_markup=keyboard)
             return {"status": "awaiting_input"}
 
-        # Direct command usage with arguments
-        if len(args) >= 2:
-            return self._parse_order_for_command(chat_id, user_id, args)
+        # /order_for <customer> [offer_id [quantity]]: the customer may be several words or quoted ("richa d")
+        parts = split_customer(args, _WHOLE_NUMBER.fullmatch)
+        if parts is None or len(parts[1]) > 2 or not all(_WHOLE_NUMBER.fullmatch(word) for word in parts[1]):
+            self._send_message(chat_id, self._t("invalid_format", chat_id))
+            return {"status": "invalid_format"}
+        identifier, numbers = parts
 
-        # Username provided - find customer and show offers
-        identifier = " ".join(args)
+        quantity = int(numbers[1]) if len(numbers) > 1 else 1
+        if quantity <= 0:
+            self._send_message(chat_id, self._t("quantity_must_positive", chat_id))
+            return {"status": "invalid_quantity"}
+
         customer, error = self._find_customer_with_disambiguation(
             identifier, chat_id, "order_for_user_select", status_filter="approved"
         )
-
         if error:
             return error
 
-        return self._show_offers_for_order_for(chat_id, customer)
-
-    def _parse_order_for_command(self, chat_id: int, user_id: int, args: list) -> dict[str, Any]:
-        """Parse direct command format: /order_for username offer_id [quantity]"""
-        try:
-            username = args[0]
-            offer_id = int(args[1])
-            quantity = int(args[2]) if len(args) > 2 else 1
-
-            if quantity <= 0:
-                self._send_message(chat_id, self._t("quantity_must_positive", chat_id))
-                return {"status": "invalid_quantity"}
-
-            # Find target customer
-            customer, error = self._find_customer_with_disambiguation(
-                username, chat_id, "order_for_user_select", status_filter="approved"
-            )
-            if error:
-                return error
-
-            return self._execute_order_for_customer(chat_id, customer, offer_id, quantity)
-
-        except ValueError:
-            self._send_message(chat_id, self._t("invalid_format", chat_id))
-            return {"status": "invalid_format"}
+        if not numbers:
+            # Only the customer: the offer is chosen with buttons
+            return self._show_offers_for_order_for(chat_id, customer)
+        return self._execute_order_for_customer(chat_id, customer, int(numbers[0]), quantity)
 
     def _show_offers_for_order_for(self, chat_id: int, customer) -> dict[str, Any]:
         """Show active offers for order_for workflow"""

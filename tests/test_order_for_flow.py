@@ -113,6 +113,52 @@ class TestOnlyApprovedCustomersAreMatched:
         assert [o.customer_id for o in db.get_orders_by_offer(7)] == [guest.customer_id]
 
 
+class TestOneLineForm:
+    """/order_for <customer> [offer [quantity]]: the customer may be several words, or quoted"""
+
+    @pytest.fixture
+    def richa(self, db):
+        return db.create_customer(
+            Customer(
+                telegram_user_id=301,
+                first_name="Richa",
+                last_name="Dekker",
+                authorization_status=AuthorizationStatus.APPROVED.value,
+            )
+        )
+
+    @pytest.mark.parametrize(
+        "args",
+        [
+            ['"richa', 'd"', "7"],  # quoted, as Telegram splits it
+            ["“richa", "d”", "7"],  # curly quotes
+            ["richa", "d", "7"],  # unquoted: the name ends at the offer number
+        ],
+    )
+    def test_a_name_of_two_words(self, db, placement, telegram, richa, args):
+        result = placement.handle_create_order_for(ADMIN_ID, ADMIN_ID, args)
+
+        assert result == {"status": "success"}
+        assert [(o.customer_id, o.quantity) for o in db.get_orders_by_offer(7)] == [(richa.customer_id, 1)]
+
+    def test_with_a_quantity(self, db, placement, telegram, richa):
+        placement.handle_create_order_for(ADMIN_ID, ADMIN_ID, ['"richa', 'd"', "7", "3"])
+
+        assert [o.quantity for o in db.get_orders_by_offer(7)] == [3]
+
+    def test_a_name_of_two_words_without_an_offer_lists_the_offers(self, db, placement, telegram, richa):
+        result = placement.handle_create_order_for(ADMIN_ID, ADMIN_ID, ["richa", "d"])
+
+        assert result == {"status": "success"}
+        assert "Richa Dekker" in sent_to(telegram, ADMIN_ID)[-1]  # "choose an offer for …", the offers as buttons
+        assert db.get_orders_by_offer(7) == []
+
+    @pytest.mark.parametrize("args", [['"richa', 'd"', "zeven"], ['"richa', 'd"', "7", "3", "4"], ['""', "7"]])
+    def test_what_is_not_an_offer_and_a_quantity_is_refused(self, db, placement, telegram, richa, args):
+        assert placement.handle_create_order_for(ADMIN_ID, ADMIN_ID, args) == {"status": "invalid_format"}
+        assert db.get_orders_by_offer(7) == []
+
+
 class TestOrderFor:
     def test_the_order_is_placed_announced_and_confirmed(self, db, placement, telegram):
         jan = add_customer(db, 101, "Jan")

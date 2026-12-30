@@ -221,8 +221,8 @@ has every admin command.
   confirmation). With `force` also ordered orders between boxes that are ordered at the wholesaler; those boxes keep
   their status and stay, also when they end up empty. Without `force`, the answer says when `force` would move something
 - `/process_wholesale <offer_id>` - Start wholesale ordering process (button confirmation)
-- `/create_order_for <username> <offer_id> [quantity]` - Place order for another user (20-unit admin limit, alias:
-  /order_for)
+- `/create_order_for <customer> <offer_id> [quantity]` - Place order for a customer (20-unit admin limit, alias:
+  /order_for); the customer may be several words (`richa d 1150`) or quoted (`"richa d" 1150`)
 - `/bin_for <customer> <rule> [note: <text>]` - Add a BIN rule for an approved customer or a guest (customer as in
   `/order_for`; when more than one matches, a button per customer to choose from). The rule as in `/bin_add`,
   quantity 1 to 3; everything after `note:` is the note, which the customer sees in `/bin`. The only way a guest gets
