@@ -82,6 +82,8 @@ class CallbackHandler:
         self.router.register(
             r"^confirm_process_wholesale_(\d+)_(\d+)$",
             lambda match, ctx: self._handle_confirm_wholesale_wrapper(ctx["chat_id"], match.group(1), match.group(2)),
+            # The summary above the buttons has done its work: the result replaces it
+            keyboard=DELETE_MESSAGE,
         )
         self.router.register(
             r"^confirm_cancel_offer_(\d+)$",
@@ -247,10 +249,13 @@ class CallbackHandler:
         self.router.register(
             r"^wholesale_select_(\d+)$",
             lambda match, ctx: self.handlers["offer"].handle_process_wholesale(ctx["chat_id"], [match.group(1)]),
+            # The list of offers is replaced by the summary of the chosen one
+            keyboard=DELETE_MESSAGE,
         )
         self.router.register(
             r"^custom_wholesale_quantity_(\d+)$",
             lambda match, ctx: self.handlers["offer"].handle_custom_wholesale_quantity(ctx["chat_id"], match.group(1)),
+            keyboard=DELETE_MESSAGE,
         )
         self.router.register(
             r"^publish_offer_(\d+)$",
@@ -578,9 +583,11 @@ class CallbackHandler:
         )
 
         # Admin lists. Older buttons carry no filter (page_suppliers_2): that was always the active list.
-        register(
+        # /process_wholesale: another page replaces the list
+        self.router.register(
             r"^page_process_wholesale_(\d+)$",
             lambda m, ctx: self.handlers["offer"].handle_process_wholesale_page(ctx["chat_id"], int(m.group(1))),
+            keyboard=DELETE_MESSAGE,
         )
         register(
             r"^page_suppliers_(\d+)$",

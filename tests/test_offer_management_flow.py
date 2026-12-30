@@ -12,7 +12,7 @@ import pytest
 
 from handlers.admin.offer import management
 from handlers.admin.offer.management import OfferManagementHandler
-from models.entities import AuthorizationStatus, Box, Customer, Offer, OfferStatus, Order
+from models.entities import AuthorizationStatus, Box, Customer, Offer, OfferStatus, Order, Supplier
 from services.database import DynamoDBService
 from services.user_cache import UserCache
 from tests.constants import ADMIN_ID
@@ -234,6 +234,15 @@ class TestWholesaleSelection:
     def test_no_pending_orders(self, db, handler):
         assert handler.handle_process_wholesale(ADMIN_ID, []) == {"status": "no_offers"}
 
+    def test_a_line_is_number_supplier_name_then_the_counts(self, db, handler, three_orders):
+        db.update_offer(7, {"supplier_name": "MB"})
+        db.create_supplier(Supplier(name="MB"))
+
+        handler.handle_process_wholesale(ADMIN_ID, [])
+
+        line = messages_to(handler, ADMIN_ID)[-1].splitlines()[-1]
+        assert line == "🍺 7 MB Pils • 3 best. • 9 stuks • 2 colli's"
+
 
 class TestCancelOffer:
     def test_every_open_order_is_cancelled_its_customer_told_and_the_boxes_removed(self, db, handler, three_orders):
@@ -411,6 +420,24 @@ class TestCustomWholesaleQuantityPrompt:
         assert handler.handle_custom_wholesale_quantity_answer(ADMIN_ID, "7", "2") == {"status": "success"}
 
         assert {db.get_order(o).status for o in ("o1", "o2", "o3")} == {"ordered"}
+
+
+class TestWholesaleResult:
+    def test_the_result_names_the_offer(self, db, handler, three_orders):
+        handler.handle_confirm_process_wholesale(ADMIN_ID, ["7", "2"])
+
+        assert messages_to(handler, ADMIN_ID)[-1].startswith("✅ 7 ")
+        assert "Pils besteld: 2 colli's" in messages_to(handler, ADMIN_ID)[-1]
+
+    def test_one_box_is_singular(self, db, handler, three_orders):
+        handler.handle_confirm_process_wholesale(ADMIN_ID, ["7", "1"])
+
+        assert "Pils besteld: 1 colli\n" in messages_to(handler, ADMIN_ID)[-1]
+
+    def test_the_custom_quantity_question_names_the_offer(self, db, handler):
+        handler.handle_custom_wholesale_quantity(ADMIN_ID, "7")
+
+        assert "Pils" in messages_to(handler, ADMIN_ID)[-1]
 
 
 class TestNextOfferButton:

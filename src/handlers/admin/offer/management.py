@@ -103,7 +103,9 @@ class OfferManagementHandler(OfferBaseHandler):
             edit_context_manager.store_edit_context(chat_id, "custom_wholesale_quantity", offer_id)
 
             # Prompt for custom quantity
-            message = self._t("enter_custom_wholesale_quantity", offer_id=offer_id)
+            message = self._t(
+                "enter_custom_wholesale_quantity", chat_id, offer=self._wholesale_offer_label(offer, chat_id)
+            )
             self._send_message(chat_id, message)
             return {"status": "awaiting_input"}
 
@@ -259,8 +261,9 @@ class OfferManagementHandler(OfferBaseHandler):
         summary = self._t(
             "offer_fulfilled_summary",
             chat_id,
-            offer_id=offer.offer_id,
+            offer=self._wholesale_offer_label(offer, chat_id),
             boxes=boxes_ordered,
+            box_word=self._t("box" if boxes_ordered == 1 else "boxes", chat_id),
             fulfilled_orders=len(plan.fulfilled),
             fulfilled_units=sum(order.quantity for order in plan.fulfilled),
         )
@@ -298,6 +301,13 @@ class OfferManagementHandler(OfferBaseHandler):
         if deleted_boxes > 0:
             summary += "\n" + self._t("cleaned_empty_boxes", chat_id, count=deleted_boxes)
         return summary
+
+    def _wholesale_offer_label(self, offer, chat_id: int, supplier_names: set | None = None) -> str:
+        """An offer as the wholesale screens write it: number, supplier, name (1150 MB The Goat … 75cl)"""
+        if supplier_names is None:
+            supplier_names = {supplier.name for supplier in self.db.list_suppliers()}
+        supplier = offer.supplier_name if offer.supplier_name in supplier_names else self._t("unknown", chat_id)
+        return f"{offer.offer_id} {supplier} {offer.name}"
 
     def _first_name(self, customer_id: str, chat_id: int) -> str:
         customer = self.db.get_customer(customer_id)
@@ -344,14 +354,13 @@ class OfferManagementHandler(OfferBaseHandler):
 
         supplier_names = {supplier.name for supplier in self.db.list_suppliers()}
         for offer, order_count, total_units in page_offers:
-            known = offer.supplier_name in supplier_names
-            supplier_name = offer.supplier_name if known else self._t("unknown", chat_id)
             needed = boxes_needed(total_units, offer.wholesale_box_size)
             boxes_text = self._t("box", chat_id) if needed == 1 else self._t("boxes", chat_id)
 
             message += (
-                f"🍺 {offer.name} ({offer.offer_id}) • {order_count} {self._t('orders_abbrev', chat_id)} • "
-                f"{total_units} {self._t('units', chat_id)} • {needed} {boxes_text} • {supplier_name}\n"
+                f"🍺 {self._wholesale_offer_label(offer, chat_id, supplier_names)} • "
+                f"{order_count} {self._t('orders_abbrev', chat_id)} • "
+                f"{total_units} {self._t('units', chat_id)} • {needed} {boxes_text}\n"
             )
             keyboard_buttons.append(
                 [

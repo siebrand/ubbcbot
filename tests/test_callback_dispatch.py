@@ -515,6 +515,22 @@ class TestCustomerBin:
 
         env.handler._delete_message.assert_called_once()
 
+    @pytest.mark.parametrize(
+        "data",
+        [
+            "page_process_wholesale_2",
+            "wholesale_select_7",
+            "custom_wholesale_quantity_7",
+            "confirm_process_wholesale_7_2",
+        ],
+    )
+    def test_a_wholesale_step_replaces_the_message_before_it(self, data):
+        env = make_env()
+
+        tap(env, data)
+
+        env.handler._delete_message.assert_called_once()
+
 
 # --- authorization ------------------------------------------------------------------------------------
 
